@@ -30,3 +30,6 @@ ratsnest.txt
 sim/models/
 sim/*.txt
 sim/*.raw
+
+# PlatformIO-Zwischendateien
+.pio/
