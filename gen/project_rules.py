@@ -21,9 +21,9 @@ def main(route=False):
     r.update({"min_clearance": 0.127, "min_track_width": 0.15, "min_through_hole_diameter": 0.2,
               "min_via_diameter": 0.45, "min_via_annular_width": 0.1, "min_copper_edge_clearance": 0.3,
               "min_hole_clearance": 0.2, "min_hole_to_hole": 0.25})
-    # Beschriftungsüberlappungen sind rein kosmetisch (der Fertiger schneidet Bestückungsdruck über Pads frei)
+    # Bestückungsdruck über Pads schneidet der Fertiger frei; Überlappungen von Beschriftung werden gemeldet
     sev = d["board"]["design_settings"].setdefault("rule_severities", {})
-    sev.update({"silk_overlap": "ignore", "silk_over_copper": "ignore", "silk_edge_clearance": "ignore"})
+    sev.update({"silk_overlap": "warning", "silk_over_copper": "ignore", "silk_edge_clearance": "warning"})
     ns = d["net_settings"]
     default = ns["classes"][0]
     default.update({"clearance": 0.165 if route else 0.15, "track_width": 0.2, "via_diameter": 0.6, "via_drill": 0.3})

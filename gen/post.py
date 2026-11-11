@@ -281,6 +281,53 @@ def hand_tracks(board):
         _track(board, pcbnew.VECTOR2I(MM(x1), MM(y1)), pcbnew.VECTOR2I(MM(x2), MM(y2)), 0.15, setnet)
 
 
+def place_refs(board):
+    """Bauteilbezeichner so setzen, dass sie weder Bauteile noch einander überdecken.
+
+    Kandidaten: über, unter, rechts, links des Bauteils. Findet sich kein freier Platz,
+    wird der Bezeichner im Bestückungsdruck ausgeblendet (er bleibt in den Fertigungsdaten).
+    """
+    def box(bb, grow=0.0):
+        return (TOMM(bb.GetLeft()) - grow, TOMM(bb.GetTop()) - grow, TOMM(bb.GetRight()) + grow, TOMM(bb.GetBottom()) + grow)
+
+    def hit(a, b):
+        return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+    fps = list(board.GetFootprints())
+    bodies = {f.GetReference(): box(f.GetBoundingBox(False), 0.05) for f in fps}
+    w, h = zones.BOARD_W, zones.BOARD_H
+    placed, hidden = [], 0
+    # große Bauteile zuerst, dann der Reihe nach
+    for f in sorted(fps, key=lambda f: -(bodies[f.GetReference()][2] - bodies[f.GetReference()][0])):
+        ref = f.Reference()
+        name = f.GetReference()
+        if name.startswith("H"):
+            continue
+        ref.SetVisible(True)
+        ref.SetTextAngleDegrees(0)
+        ref.SetLayer(pcbnew.F_SilkS)
+        b = bodies[name]
+        cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+        tw, th = 0.72 * len(name) + 0.2, 1.0
+        cands = [(cx, b[1] - th / 2 - 0.15), (cx, b[3] + th / 2 + 0.15),
+                 (b[2] + tw / 2 + 0.15, cy), (b[0] - tw / 2 - 0.15, cy)]
+        ok = False
+        for x, y in cands:
+            t = (x - tw / 2, y - th / 2, x + tw / 2, y + th / 2)
+            if t[0] < OX + 0.6 or t[1] < OY + 0.6 or t[2] > OX + w - 0.6 or t[3] > OY + h - 0.6:
+                continue
+            if any(hit(t, o) for n, o in bodies.items() if n != name) or any(hit(t, o) for o in placed):
+                continue
+            ref.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+            placed.append(t)
+            ok = True
+            break
+        if not ok:
+            ref.SetVisible(False)
+            hidden += 1
+    print("Bezeichner platziert:", len(placed), "| ausgeblendet:", hidden)
+
+
 def main():
     step = sys.argv[1] if len(sys.argv) > 1 else "finish"
     board = pcbnew.LoadBoard(PCB)
@@ -289,6 +336,7 @@ def main():
         hand_tracks(board)
     else:
         add_pours(board)
+        place_refs(board)
         nets = {n: board.FindNet(n) for n in GND}
         zones.add(board, nets, tags=("B",))
         # Unbeschaltete Pins bekommen dieselben Platzhalter-Netze wie im Schaltplan (für den Schaltplan-Abgleich)

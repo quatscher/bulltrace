@@ -1,0 +1,69 @@
+* BullTrace Analogkette - Grundprüfung mit idealisierten Verstärkern
+* Werte wie in gen/design.py (Stand 11/2026). Prüft Pegel, Verstärkung und Filtergang.
+* Verstärker: INA849 als ideale Differenzstufe G = 1 + 6k/60.4, OPA2192 als Einpol-Modell (GBW 10 MHz)
+
+.param G=100.338
+
+* --- Brücke: Speisung 4.096 V, zwei Messstreifen 350R (extern), Ergänzung R40/R41 auf der Platine
+VEXC  exc 0 4.096
+* Messstreifen im P-Zweig mit Dehnung: 350R * (1 + d), d ueber Vsig eingepraegt (AC-Quelle in Serie)
+RGP   exc  sgp 350
+VSIG  sgp  sig_p AC 1m DC 0 PULSE(0 1.5m 0.2m 0.2m 0.8m 0.1m 10m)
+R40   sig_p 0 350
+RGN   exc  sig_n 350
+R41   sig_n 0 350
+
+* --- Eingangsschutz/Filter
+R42   sig_p inp 220
+R43   sig_n inn 220
+C50   inp 0 220p
+C51   inn 0 220p
+C52   inp inn 2.2n
+
+* --- INA849 (ideal), REF = 2.048 V
+VREF  inaref 0 2.048
+EINA  ina_out inaref inp inn {G}
+
+* --- Sallen-Key Stufe 1
+R60   ina_out f1m 4.75k
+R61   f1m f1p 1.82k
+C70   f1m f1o 2.2n
+C71   f1p 0 1.5n
+XU9A  f1p f1o f1o OPA
+
+* --- Sallen-Key Stufe 2
+R62   f1o f2m 3.16k
+R63   f2m f2p 887
+C72   f2m fout 10n
+C73   f2p 0 1n
+XU9B  f2p fout fout OPA
+
+* --- ADC-Eingang
+R70   fout adc 68
+C83   adc 0 10n
+
+.subckt OPA inp inn out
+* Einpol-Verstärker: A0 = 1e6, GBW = 10 MHz, Ausgangswiderstand 30 Ohm
+E1  n1 0 inp inn 1e6
+R1  n1 n2 1k
+C1  n2 0 15.9u
+E2  n3 0 n2 0 1
+RO  n3 out 30
+.ends
+
+.control
+op
+print v(sig_p) v(sig_n) v(ina_out) v(fout) v(adc)
+ac dec 50 100 1meg
+meas ac g1k    find vdb(adc) at=1k
+meas ac g20k   find vdb(adc) at=20k
+meas ac g30k   find vdb(adc) at=30k
+meas ac g50k   find vdb(adc) at=50k
+meas ac g100k  find vdb(adc) at=100k
+meas ac f3db   when vdb(adc)=30.6 fall=1
+tran 2u 3m
+meas tran vmax max v(adc)
+meas tran vmin min v(adc)
+quit
+.endc
+.end
