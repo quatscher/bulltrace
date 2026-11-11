@@ -22,6 +22,7 @@
 static const int PIN_CS = 10, PIN_MOSI = 11, PIN_SCK = 12, PIN_MISO = 13, PIN_DRDY = 14;
 static const int PIN_CLK = 9, PIN_RST = 8, PIN_CAL1 = 4, PIN_CAL2 = 5;
 static const int PIN_LED_A = 6, PIN_LED_B = 7, PIN_BUTTON = 15, PIN_VBAT = 1;
+static const int PIN_EMU = 17;                    // nur im Zeittest: erzeugt die "Daten bereit"-Impulse
 static const int PIN_ANA_EN = 16;                 // schaltet den 3,0-V-Analogregler (Bruecken + Wandler) ein
 
 // ---- Wandler ----
@@ -84,7 +85,23 @@ static inline int32_t word24(const uint8_t *p) {
   return ((int32_t)((uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8)) >> 8;
 }
 
+#ifdef DRDY_EMULATION
+static void emuRate() {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcAttach(PIN_EMU, (uint32_t)sampleRate(), 8);
+  ledcWrite(PIN_EMU, 128);
+#else
+  ledcSetup(1, (uint32_t)sampleRate(), 8);
+  ledcAttachPin(PIN_EMU, 1);
+  ledcWrite(1, 128);
+#endif
+}
+#endif
+
 static void applyRate() {
+#ifdef DRDY_EMULATION
+  emuRate();
+#endif
   // CLOCK: alle vier Kanaele an, hochaufloesender Modus (PWR = 10b); OSR 128 = 000b, 256 = 001b, 64 = TBM-Bit
   uint16_t v = 0x0F02;
   if (osr == 256) v |= 1 << 2;
@@ -113,6 +130,10 @@ static void acqTask(void *) {
   bool triggered = false;
   for (;;) {
     if (pendingOsr) { osr = pendingOsr; pendingOsr = 0; applyRate(); last = esp_timer_get_time(); }
+#ifdef DRDY_EMULATION
+    // Zeittest ohne Wandler: Rechtecksignal von PIN_EMU, eine Abtastung je fallender Flanke
+    while (!gpio_get_level((gpio_num_t)PIN_DRDY)) { }
+#endif
     while (gpio_get_level((gpio_num_t)PIN_DRDY)) { }      // auf "Daten bereit" warten
     frame(tx, rx);
     int64_t now = esp_timer_get_time();
@@ -282,6 +303,12 @@ void setup() {
   if (!ring || !cap) { Serial.println("# FEHLER: kein Speicher (PSRAM)"); while (true) delay(1000); }
 
   bool ok = adcInit();
+#ifdef DRDY_EMULATION
+  Serial.println("# ZEITTEST ohne Wandler: Drahtbruecke GPIO17 -> GPIO14 stecken, dann 'selftest', 'rate 62', 'selftest'.");
+  Serial.println("# Bewertet werden nur rate_ist, late und max_gap_us; die Messwerte sind bedeutungslos.");
+  Serial.println("# Ohne Drahtbruecke bleibt das Geraet hier stehen und wartet auf Impulse.");
+  ok = true;
+#endif
   digitalWrite(PIN_LED_B, ok ? LOW : HIGH);       // rot = Wandler antwortet nicht
   disableCore0WDT();                              // der Aufnahme-Task belegt Kern 0 vollstaendig
   xTaskCreatePinnedToCore(acqTask, "acq", 8192, nullptr, configMAX_PRIORITIES - 1, nullptr, 0);
