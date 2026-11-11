@@ -36,6 +36,18 @@ def run(netlist):
     ng.ngSpice_Command.argtypes = [ctypes.c_char_p]
     path = os.path.abspath(netlist).replace("\\", "/")
     os.chdir(os.path.dirname(os.path.abspath(netlist)))
+    # XSPICE-Codemodelle laden (u. a. der Schalter, in den ngspice die PSpice-VSWITCH-Modelle uebersetzt).
+    # ngspice vertraegt im Pfad keine Leerzeichen, deshalb werden die Dateien neben die Modelle kopiert.
+    import shutil
+    cm_src = os.path.join(os.path.dirname(KICAD_BIN), "lib", "ngspice")
+    cm_dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "cm")
+    os.makedirs(cm_dst, exist_ok=True)
+    for cm in sorted(os.listdir(cm_src)):
+        if cm.endswith(".cm"):
+            if not os.path.exists(os.path.join(cm_dst, cm)):
+                shutil.copy(os.path.join(cm_src, cm), cm_dst)
+            ng.ngSpice_Command(("codemodel " + os.path.join(cm_dst, cm).replace(os.sep, "/")).encode())
+    ng.ngSpice_Command(b"set ngbehavior=psa")   # TI-Modelle sind im PSpice-Dialekt geschrieben
     ng.ngSpice_Command(("source " + path).encode())
     return lines
 

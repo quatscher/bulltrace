@@ -25,3 +25,8 @@ logs/
 *.ses
 *.dsn
 ratsnest.txt
+
+# Hersteller-Simulationsmodelle (TI, nicht weiterverteilen): siehe sim/README.md
+sim/models/
+sim/*.txt
+sim/*.raw
