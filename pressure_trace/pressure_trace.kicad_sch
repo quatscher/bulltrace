@@ -1,0 +1,434 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "1532d1e3-2227-4e05-98ce-701ef23bfc11")
+	(paper "A4")
+	(title_block
+		(title "BullTrace / Pressure Trace")
+		(company "BullTrace")
+	)
+	(lib_symbols)
+	(sheet
+		(at 25.4 38.1)
+		(size 50.8 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "fb9b57c9-a1a3-5b0a-9ca2-26d9403a71b6")
+		(property "Sheetname" "01_power_supply"
+			(at 25.4 37.4 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "01_power_supply.kicad_sch"
+			(at 25.4 64.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pressure_trace"
+				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11"
+					(page "2")
+				)
+			)
+		)
+	)
+	(text "Stromversorgung: USB-C, LiPo, 5 V, 3,3 V, +/-15 V, +/-12 V, Referenz"
+		(exclude_from_sim no)
+		(at 27.94 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "e6fdbe57-ae53-50a4-aff1-1041c86c76b3")
+	)
+	(sheet
+		(at 88.9 38.1)
+		(size 50.8 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "f69d07e0-d586-5fae-85ed-57164b6b9368")
+		(property "Sheetname" "02_dms_input"
+			(at 88.9 37.4 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "02_dms_input.kicad_sch"
+			(at 88.9 64.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pressure_trace"
+				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11"
+					(page "3")
+				)
+			)
+		)
+	)
+	(text "DMS-Eingang: Brueckenergaenzung, HF-Filter, Eingangsschutz"
+		(exclude_from_sim no)
+		(at 91.44 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "072746c4-fac9-502c-a869-76bbe350e637")
+	)
+	(sheet
+		(at 152.4 38.1)
+		(size 50.8 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "c5a8cf81-4997-5ad0-8b29-c6940d3ced09")
+		(property "Sheetname" "03_amplifier"
+			(at 152.4 37.4 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "03_amplifier.kicad_sch"
+			(at 152.4 64.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pressure_trace"
+				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11"
+					(page "4")
+				)
+			)
+		)
+	)
+	(text "Instrumentenverstaerker INA849 (G = 100)"
+		(exclude_from_sim no)
+		(at 154.94 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "44539280-b34d-507e-b843-7a998d610e08")
+	)
+	(sheet
+		(at 215.9 38.1)
+		(size 50.8 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "d5709285-892f-56e1-98c6-03db79b9272b")
+		(property "Sheetname" "04_filter"
+			(at 215.9 37.4 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "04_filter.kicad_sch"
+			(at 215.9 64.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pressure_trace"
+				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11"
+					(page "5")
+				)
+			)
+		)
+	)
+	(text "Anti-Alias-Filter: Sallen-Key 4. Ordnung, Butterworth 30 kHz"
+		(exclude_from_sim no)
+		(at 218.44 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "9bc3de0e-dc60-5b58-b851-8fde105c2cb7")
+	)
+	(sheet
+		(at 25.4 88.9)
+		(size 50.8 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "897468bd-ab59-5a8d-a8b1-fb1fb4ce6059")
+		(property "Sheetname" "05_adc"
+			(at 25.4 88.2 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "05_adc.kicad_sch"
+			(at 25.4 115.1 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pressure_trace"
+				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11"
+					(page "6")
+				)
+			)
+		)
+	)
+	(text "ADC ADS8866 (16 Bit, 100 kSPS, 3-Draht-Betrieb)"
+		(exclude_from_sim no)
+		(at 27.94 101.6 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "b1e2f157-53da-55f7-93d3-fa42c1706a27")
+	)
+	(sheet
+		(at 88.9 88.9)
+		(size 50.8 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "593b049f-0951-5d0d-8095-56abf75b41e5")
+		(property "Sheetname" "06_teensy"
+			(at 88.9 88.2 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "06_teensy.kicad_sch"
+			(at 88.9 115.1 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pressure_trace"
+				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11"
+					(page "7")
+				)
+			)
+		)
+	)
+	(text "Teensy 4.1 (gesteckt auf Buchsenleisten)"
+		(exclude_from_sim no)
+		(at 91.44 101.6 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "2e83813e-b5ed-5d5f-9da0-fbc369558f80")
+	)
+	(sheet
+		(at 152.4 88.9)
+		(size 50.8 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "2c5f752c-f88d-5393-8549-c5c30025c9bb")
+		(property "Sheetname" "07_esp32"
+			(at 152.4 88.2 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "07_esp32.kicad_sch"
+			(at 152.4 115.1 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pressure_trace"
+				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11"
+					(page "8")
+				)
+			)
+		)
+	)
+	(text "ESP32-S3-WROOM-1U Funk-Koprozessor"
+		(exclude_from_sim no)
+		(at 154.94 101.6 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "5e06370f-2f3a-5c20-b7c0-91f67a521807")
+	)
+	(sheet
+		(at 215.9 88.9)
+		(size 50.8 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "e3432c26-7397-5740-88d2-90d6b0af35b6")
+		(property "Sheetname" "08_connectors"
+			(at 215.9 88.2 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "08_connectors.kicad_sch"
+			(at 215.9 115.1 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pressure_trace"
+				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11"
+					(page "9")
+				)
+			)
+		)
+	)
+	(text "Sensorstecker, Sternpunkt, LEDs, Taster, Testpunkte"
+		(exclude_from_sim no)
+		(at 218.44 101.6 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "da501f46-af79-52a9-904b-c2079f0bb9b9")
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

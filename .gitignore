@@ -1,0 +1,27 @@
+# Erzeugte Ausgaben (lassen sich mit gen/build.py und den PCB-Skripten neu erzeugen)
+build/
+__pycache__/
+
+# KiCad: lokale Zustände, Sicherungen, Sperrdateien
+*.kicad_prl
+*.lck
+~*
+fp-info-cache
+pressure_trace/pressure_trace-backups/
+pressure_trace/.history/
+*-bak
+*.bak
+
+# Simulationsausgaben
+*.raw
+*.db
+signal_chain*.log
+signal_chain*.txt
+
+# Archive
+*.zip
+logs/
+*.rpt
+*.ses
+*.dsn
+ratsnest.txt
