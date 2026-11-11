@@ -49,7 +49,7 @@ def courtyard_size(f):
     return pcbnew.ToMM(bb.GetWidth()), pcbnew.ToMM(bb.GetHeight()), pcbnew.ToMM(bb.GetCenter().x), pcbnew.ToMM(bb.GetCenter().y)
 
 
-def build(placement, outline=(120.0, 80.0), origin=(100.0, 60.0)):
+def build(placement, outline=(120.0, 80.0), origin=(100.0, 60.0), holes=None):
     d = design.build()
     d.compute_globals()
     board = pcbnew.CreateEmptyBoard()
@@ -108,7 +108,7 @@ def build(placement, outline=(120.0, 80.0), origin=(100.0, 60.0)):
             f.SetPosition(vec(ox + w + 20 + (len(missing) % 12) * 12, oy + (len(missing) // 12) * 12))
 
     # Befestigungsloecher M3
-    for i, (hx, hy) in enumerate([(4, 4), (w - 4, 4), (4, h - 4), (w - 4, h - 4)]):
+    for i, (hx, hy) in enumerate(holes or [(4, 4), (w - 4, 4), (4, h - 4), (w - 4, h - 4)]):
         f = load_fp("MountingHole:MountingHole_3.2mm_M3")
         f.SetReference("H%d" % (i + 1)); f.SetValue("M3")
         f.Reference().SetVisible(False)
