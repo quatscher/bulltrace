@@ -1,4 +1,6 @@
 * BullTrace — Noise Analysis
+* VERALTET (Stand April 2026): rechnet mit G=820 und der INA128-Formel sowie alten Filterwerten.
+* Passt nicht mehr zur Schaltung in gen/design.py; Neuaufbau der Simulation steht aus.
 * =========================================================
 * Computes input-referred noise of the full signal chain:
 * DMS bridge → INA849 (G=820) → 4th-order SK LPF → ADS8866

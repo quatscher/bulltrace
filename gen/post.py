@@ -220,7 +220,7 @@ def stitch(board):
                         continue
                     via = pcbnew.PCB_VIA(board)
                     via.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
-                    via.SetWidth(pcbnew.F_Cu, MM(VIA_D)) if hasattr(via, "SetFrontWidth") or True else None
+                    via.SetWidth(pcbnew.F_Cu, MM(VIA_D))
                     via.SetDrill(MM(VIA_DRILL))
                     via.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
                     via.SetNet(p.GetNet())

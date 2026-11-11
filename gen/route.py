@@ -1,4 +1,4 @@
-"""Autorouting mit Freerouting, danach Masseflächen auf der Unterseite und Füllen.
+r"""Autorouting mit Freerouting, danach Masseflächen auf der Unterseite und Füllen.
 
     "C:\Program Files\KiCad\10.0\bin\python.exe" gen/route.py [Durchläufe]
 """
@@ -10,7 +10,6 @@ import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import zones  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 PCB = os.path.join(ROOT, "pressure_trace", "pressure_trace.kicad_pcb")

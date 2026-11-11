@@ -1,4 +1,6 @@
 * BullTrace Analog Signal Chain — AC + Noise Simulation
+* VERALTET (Stand April 2026): rechnet mit G=820 und der INA128-Formel sowie alten Filterwerten.
+* Passt nicht mehr zur Schaltung in gen/design.py; Neuaufbau der Simulation steht aus.
 * =========================================================
 * DMS bridge → INA849 (G=820) → 4th-order SK LPF → ADS8866 input
 *
