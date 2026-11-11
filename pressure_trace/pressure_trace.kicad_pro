@@ -338,6 +338,10 @@
     "netclass_patterns": [
       {
         "netclass": "Power",
+        "pattern": "CHG_VCC"
+      },
+      {
+        "netclass": "Power",
         "pattern": "+3V3_ADC"
       },
       {
@@ -419,10 +423,6 @@
       {
         "netclass": "Medium",
         "pattern": "+VBUS"
-      },
-      {
-        "netclass": "Medium",
-        "pattern": "CHG_VCC"
       },
       {
         "netclass": "Medium",

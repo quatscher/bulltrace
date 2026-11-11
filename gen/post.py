@@ -23,7 +23,7 @@ OX, OY = zones.ORIGIN
 
 # (Netz, Bauteile deren Pads dieses Netzes die Fläche aufspannen)
 POURS = [
-    ("BST_SW", ["L1", "U2"]),
+    ("BST_SW", ["L1", "U2", "R7", "C6"]),
     ("+VSYS", ["L1", "C3", "C4", "U2"]),
     ("+5V_DIG", ["U2", "C8", "C9", "C10", "C12"]),
     ("+5V_DIG", ["U4", "C17"]),
@@ -45,6 +45,7 @@ STUB_CLR = 0.16   # Abstand der Stichleitung zu fremdem Kupfer (Regel: 0,15 mm)
 # Massepins, die direkt unter dem Gehäuse an die Kühlfläche (Exposed Pad) desselben ICs gehen
 TO_EP = [("U5", "8", "11"), ("U4", "9", "25"), ("U4", "11", "25"), ("U4", "2", "25"), ("U4", "3", "25"), ("U4", "19", "25")]
 GND = ("AGND", "DGND")
+WIDE = ("+VSYS", "+VBAT", "BAT_RAW")
 
 
 def point_in_poly(x, y, poly):
@@ -100,7 +101,8 @@ class Obstacles:
 
     def free(self, x, y, radius, net, pad_margin_same=0.15):
         for r, n in self.rects:
-            need = radius + (CLR if n != net else pad_margin_same)
+            # an Pads breiter Stromnetze mehr Abstand lassen: dort kommt spaeter eine 1-mm-Bahn an
+            need = radius + ((CLR + (0.45 if n in WIDE else 0.0)) if n != net else pad_margin_same)
             if dist_rect(x, y, r) < need:
                 return False
         for x1, y1, x2, y2, hw, n in self.segs:
@@ -238,29 +240,54 @@ def stitch(board):
     print("Masse-Durchkontaktierungen:", added, "| ohne Platz:", " ".join(failed) or "-")
 
 
+def _pad(board, ref, num):
+    return [p for p in board.FindFootprintByReference(ref).Pads() if p.GetNumber() == num][0]
+
+
+def hand_tracks(board):
+    """Verbindungen, die der Autorouter nicht verlässlich legt. Sie werden VOR dem Routing gesetzt,
+    damit der Router sie respektiert und den Platz nicht anderweitig belegt."""
+    # TPS61088: Pins 1 (VCC) und 10 (SS) an den Stirnseiten, Akku-Eingang Spule -> Eingangskondensator
+    for ra, pa, rb, pb, width in (("C5", "1", "U2", "1", 0.2), ("U2", "10", "C7", "1", 0.2),
+                                  ("U2", "13", "U2", "12", 0.2), ("L1", "1", "C3", "1", 1.0)):
+        a, b = _pad(board, ra, pa), _pad(board, rb, pb)
+        _track(board, a.GetPosition(), b.GetPosition(), width, a.GetNet())
+    # VIN-Pin 9 (nur IC-Versorgung, kleiner Strom) an seinen Abblockkondensator C4, und C4 an C3
+    vsys = board.FindNet("+VSYS")
+    c4, c3, p9 = _pad(board, "C4", "1").GetPosition(), _pad(board, "C3", "1").GetPosition(), _pad(board, "U2", "9").GetPosition()
+    def P(x, y):
+        return pcbnew.VECTOR2I(MM(x), MM(y))
+    xa = TOMM(p9.x) - 0.15
+    for a, b, w in ((c4, P(xa, TOMM(c4.y) - 0.8), 0.25), (P(xa, TOMM(c4.y) - 0.8), P(xa, TOMM(p9.y) + 0.65), 0.25),
+                    (P(xa, TOMM(p9.y) + 0.65), p9, 0.25),
+                    (c3, P(TOMM(c3.x), TOMM(c3.y) + 1.6), 0.4), (P(TOMM(c3.x), TOMM(c3.y) + 1.6), P(TOMM(c4.x), TOMM(c3.y) + 1.6), 0.4),
+                    (P(TOMM(c4.x), TOMM(c3.y) + 1.6), c4, 0.4)):
+        _track(board, a, b, w, vsys)
+    # Bootstrap-Kondensator C6 an Pin 8
+    c6, p8 = _pad(board, "C6", "1").GetPosition(), _pad(board, "U2", "8").GetPosition()
+    knee = P(TOMM(p8.x) - 0.75, TOMM(p8.y))
+    _track(board, c6, knee, 0.2, _pad(board, "C6", "1").GetNet())
+    _track(board, knee, p8, 0.2, _pad(board, "C6", "1").GetNet())
+    # MODE/NC-Pins 12, 13 des TPS61088 an die benachbarte Masse-Durchkontaktierung
+    p12 = _pad(board, "U2", "12")
+    pos = p12.GetPosition()
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == "DGND"]
+    near = min(vias, key=lambda v: (v.GetPosition().x - pos.x) ** 2 + (v.GetPosition().y - pos.y) ** 2)
+    _track(board, pos, near.GetPosition(), 0.2, p12.GetNet())
+    # SET-Pin des LT3094 zum SET-Kondensator: schmale Bahn zwischen Masse-Durchkontaktierung und Pin 7
+    setnet = board.FindNet("LDO_N_SET")
+    pts = [(159.45, 94.675), (159.7, 94.76), (160.9, 94.76), (161.975, 94.775)]
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        _track(board, pcbnew.VECTOR2I(MM(x1), MM(y1)), pcbnew.VECTOR2I(MM(x2), MM(y2)), 0.15, setnet)
+
+
 def main():
     step = sys.argv[1] if len(sys.argv) > 1 else "finish"
     board = pcbnew.LoadBoard(PCB)
     if step == "stitch":
         stitch(board)
+        hand_tracks(board)
     else:
-        # zwei kurze Verbindungen, die der Autorouter am TPS61088 nicht legt (Pins 1 und 10 an den Stirnseiten)
-        for (ra, pa), (rb, pb) in ((("C5", "1"), ("U2", "1")), (("U2", "10"), ("C7", "1"))):
-            a = [p for p in board.FindFootprintByReference(ra).Pads() if p.GetNumber() == pa][0]
-            b = [p for p in board.FindFootprintByReference(rb).Pads() if p.GetNumber() == pb][0]
-            _track(board, a.GetPosition(), b.GetPosition(), 0.2, a.GetNet())
-        # MODE/NC-Pins 12, 13 des TPS61088 an die benachbarte Masse-Durchkontaktierung
-        u2 = {p.GetNumber(): p for p in board.FindFootprintByReference("U2").Pads() if p.GetNumber() in ("12", "13")}
-        _track(board, u2["13"].GetPosition(), u2["12"].GetPosition(), 0.2, u2["12"].GetNet())
-        pos = u2["12"].GetPosition()
-        vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == "DGND"]
-        near = min(vias, key=lambda v: (v.GetPosition().x - pos.x) ** 2 + (v.GetPosition().y - pos.y) ** 2)
-        _track(board, pos, near.GetPosition(), 0.2, u2["12"].GetNet())
-        # SET-Pin des LT3094 zum SET-Kondensator: schmale Bahn zwischen Masse-Durchkontaktierung und Pin 7
-        setnet = board.FindNet("LDO_N_SET")
-        pts = [(159.45, 94.675), (159.7, 94.76), (160.9, 94.76), (161.975, 94.775)]
-        for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
-            _track(board, pcbnew.VECTOR2I(MM(x1), MM(y1)), pcbnew.VECTOR2I(MM(x2), MM(y2)), 0.15, setnet)
         add_pours(board)
         nets = {n: board.FindNet(n) for n in GND}
         zones.add(board, nets, tags=("B",))

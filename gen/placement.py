@@ -46,7 +46,9 @@ def pack(x0, y0, x1, items, gap=0.45):
 at("J1", 4.4, 14.0, 270)                       # USB-C, Öffnung zur linken Kante
 pack(10.3, 9.0, 15.8, [("R1", "R0402"), ("R2", "R0402"), ("R4", "R0402"), ("R3", "R0805"), ("C1", "C0805")])
 at("U1", 20.5, 13.0)
-pack(25.0, 9.0, 28.5, [("C2", "C0805"), ("R5", "R0402"), ("D1", "0603"), ("R6", "R0402"), ("D2", "0603")])
+at("C2", 26.2, 10.0)
+# Lade-LEDs als Reihe unter dem Laderegler (in der engen Spalte daneben kam der Router nicht durch)
+pack(16.5, 17.6, 28.0, [("R5", "R0402"), ("D1", "0603"), ("R6", "R0402"), ("D2", "0603")])
 
 # ── Akku / Schalter ──
 at("J2", 7.5, 30.0, 270)
@@ -55,15 +57,17 @@ at("J5", 18.5, 32.0)
 
 # ── 5-V-Wandler ──
 at("U2", 38.0, 14.0)
-at("L1", 32.2, 13.0)
-at("C3", 31.8, 18.3)
-at("C4", 35.15, 18.0)
+at("L1", 31.1, 13.0)
+at("C3", 31.8, 19.6)
+at("C4", 35.15, 19.4, 180)   # +VSYS-Pad rechts, direkt unter Pin 9
+at("R7", 35.1, 10.7, 180)     # FSW-Widerstand: FSW-Pad rechts neben Pin 3, SW-Pad an der Spule
+at("C6", 34.8, 17.4, 180)     # Bootstrap-Kondensator: BOOT-Pad rechts neben Pin 8
 at("C5", 37.0, 9.6, 90)        # VCC-Kondensator direkt an Pin 1
 at("C7", 37.25, 18.2, 270)     # Softstart-Kondensator direkt an Pin 10
 at("C8", 42.2, 13.5, 90)
 at("C9", 44.8, 13.5, 90)
 at("C10", 47.4, 13.5, 90)
-pack(33.0, 5.2, 48.5, [("C6", "C0402"), ("R7", "R0402"), ("R8", "R0402"), ("R9", "R0402"),
+pack(33.0, 5.2, 48.5, [("R12", "0603"), ("R8", "R0402"), ("R9", "R0402"),
                        ("C11", "C0402"), ("R10", "R0402"), ("R11", "R0402"), ("C12", "0603")])
 
 # ── +-15-V-Wandler ──
@@ -117,7 +121,9 @@ at("C35", 63.5, 45.5)
 at("C36", 58.0, 47.3)
 at("U13", 68.5, 44.6)
 at("U14", 74.5, 44.6)
-pack(77.5, 41.0, 92.0, [("C37", "0603"), ("C38", "C0402"), ("C39", "C0805"), ("C40", "C0402"), ("C41", "C0805")])
+pack(77.5, 41.0, 92.0, [("C37", "0603"), ("C39", "C0805"), ("C41", "C0805")])
+at("C38", 71.4, 45.6, 90)     # Bypass-Kondensator direkt an Pin 4 von U13
+at("C40", 77.3, 45.6, 90)     # Bypass-Kondensator direkt an Pin 4 von U14
 
 # ── Sensoranschluss, Eingangsschutz, INA849 (unten links) ──
 at("J3", 30.0, 75.5, 180)                      # Pin 1 rechts; SIG- (Pin 4) links von SIG+ (Pin 3)
@@ -174,4 +180,15 @@ at("U11", 102.0, 34.0)
 at("D7", 106.0, 69.6)
 at("C90", 100.5, 69.6)
 at("C91", 97.0, 69.6)
-pack(88.0, 72.0, 112.0, [("TP%d" % i, "TP") for i in range(1, 15)], gap=0.5)
+# Testpunkte der Digital-/Rohspannungen als Feld unter dem Teensy
+pack(88.0, 72.0, 112.0, [("TP%d" % i, "TP") for i in (2, 5, 6, 12, 13)], gap=0.5)
+# Analoge Testpunkte direkt an der Quelle (kurze Leitungen, keine Antennen quer über die Platine)
+at("TP1", 50.0, 62.0)     # AGND
+at("TP3", 49.5, 37.0)     # +12V_CLEAN
+at("TP4", 65.8, 38.6)     # -12V_CLEAN
+at("TP7", 52.0, 41.5)     # +4V096_REF
+at("TP8", 24.0, 44.0)     # INA_OUT
+at("TP9", 48.5, 55.5)     # FILTER_OUT
+at("TP10", 70.9, 41.5)    # +5V_A
+at("TP11", 84.0, 45.5)    # +3V3_A
+at("TP14", 42.0, 62.0)    # INA_REF

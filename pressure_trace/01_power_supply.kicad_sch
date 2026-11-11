@@ -8099,7 +8099,7 @@
 		)
 		(uuid "c6f9505e-e1dc-5ba7-8b58-2400e4290bda")
 	)
-	(global_label "+VSYS"
+	(global_label "BST_EN"
 		(shape bidirectional)
 		(at 73.66 271.78 180)
 		(effects
@@ -9502,8 +9502,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "b2588787-5dfa-5d4e-b589-0b32b346791a")
-		(property "Reference" "R7"
+		(uuid "0ab6e330-0732-5ac8-85aa-80698c15338f")
+		(property "Reference" "R12"
 			(at 177.8 341.63 0)
 			(effects
 				(font
@@ -9512,7 +9512,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "324k_1%"
+		(property "Value" "100k"
 			(at 177.8 344.17 0)
 			(effects
 				(font
@@ -9521,7 +9521,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 175.26 342.9 0)
 			(hide yes)
 			(effects
@@ -9549,15 +9549,15 @@
 			)
 		)
 		(pin "1"
-			(uuid "fbcf319b-23e5-5eac-8546-26e608f3f297")
+			(uuid "badc563a-29d9-575b-851c-37485f14eff6")
 		)
 		(pin "2"
-			(uuid "aad57c7c-ce7c-536b-a2df-e2b796677fd0")
+			(uuid "6ade9385-8948-5a87-848e-abbb05c43e50")
 		)
 		(instances
 			(project "pressure_trace"
 				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11/fb9b57c9-a1a3-5b0a-9ca2-26d9403a71b6"
-					(reference "R7")
+					(reference "R12")
 					(unit 1)
 				)
 			)
@@ -9572,9 +9572,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3a54957c-4754-5628-9589-a7ae5211000e")
+		(uuid "8cea49c2-15e6-59dd-9f30-2ac2a033ab03")
 	)
-	(global_label "BST_FSW"
+	(global_label "+VSYS"
 		(shape bidirectional)
 		(at 175.26 336.55 90)
 		(effects
@@ -9583,7 +9583,7 @@
 			)
 			(justify left)
 		)
-		(uuid "9601cc29-c92d-59d2-a2a5-479a9f0018dd")
+		(uuid "e213bb30-5adf-55bc-b069-c5515f50430a")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 175.26 336.55 0)
 			(hide yes)
@@ -9603,9 +9603,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0445231a-2e9c-5729-a141-45b4cf15150f")
+		(uuid "adbae2da-ec9e-5851-a71f-fd0e8027fa87")
 	)
-	(global_label "BST_SW"
+	(global_label "BST_EN"
 		(shape bidirectional)
 		(at 175.26 349.25 270)
 		(effects
@@ -9614,7 +9614,7 @@
 			)
 			(justify right)
 		)
-		(uuid "6bcf6c51-512f-5b85-9912-66bc87282866")
+		(uuid "97018ede-0695-5016-a3fb-818f3e187628")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 175.26 349.25 0)
 			(hide yes)
@@ -9633,8 +9633,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "aca59486-2553-5926-b1e3-e0b92fd88fdc")
-		(property "Reference" "R8"
+		(uuid "b2588787-5dfa-5d4e-b589-0b32b346791a")
+		(property "Reference" "R7"
 			(at 200.66 341.63 0)
 			(effects
 				(font
@@ -9643,7 +9643,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "130k_1%"
+		(property "Value" "324k_1%"
 			(at 200.66 344.17 0)
 			(effects
 				(font
@@ -9680,15 +9680,15 @@
 			)
 		)
 		(pin "1"
-			(uuid "c01bf15f-b163-5c8b-ac1d-54d432290c95")
+			(uuid "fbcf319b-23e5-5eac-8546-26e608f3f297")
 		)
 		(pin "2"
-			(uuid "e580e13e-420b-5064-be3c-55d0d4888a17")
+			(uuid "aad57c7c-ce7c-536b-a2df-e2b796677fd0")
 		)
 		(instances
 			(project "pressure_trace"
 				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11/fb9b57c9-a1a3-5b0a-9ca2-26d9403a71b6"
-					(reference "R8")
+					(reference "R7")
 					(unit 1)
 				)
 			)
@@ -9703,9 +9703,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9c48ef59-37c4-5efd-9432-8649f3b2a551")
+		(uuid "3a54957c-4754-5628-9589-a7ae5211000e")
 	)
-	(global_label "BST_ILIM"
+	(global_label "BST_FSW"
 		(shape bidirectional)
 		(at 198.12 336.55 90)
 		(effects
@@ -9714,7 +9714,7 @@
 			)
 			(justify left)
 		)
-		(uuid "3e44a6ae-c044-56c7-8b9f-01afd3cdbf4b")
+		(uuid "9601cc29-c92d-59d2-a2a5-479a9f0018dd")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 198.12 336.55 0)
 			(hide yes)
@@ -9734,9 +9734,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8853690d-28c3-55e5-abc8-8927c17fccfa")
+		(uuid "0445231a-2e9c-5729-a141-45b4cf15150f")
 	)
-	(global_label "DGND"
+	(global_label "BST_SW"
 		(shape bidirectional)
 		(at 198.12 349.25 270)
 		(effects
@@ -9745,7 +9745,7 @@
 			)
 			(justify right)
 		)
-		(uuid "16815ae0-eed8-5d18-ac72-b0b005b7eb9e")
+		(uuid "6bcf6c51-512f-5b85-9912-66bc87282866")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 198.12 349.25 0)
 			(hide yes)
@@ -9764,8 +9764,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "01f9f85e-694c-5234-bba0-89248d773139")
-		(property "Reference" "R9"
+		(uuid "aca59486-2553-5926-b1e3-e0b92fd88fdc")
+		(property "Reference" "R8"
 			(at 223.52 341.63 0)
 			(effects
 				(font
@@ -9774,7 +9774,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "12k"
+		(property "Value" "130k_1%"
 			(at 223.52 344.17 0)
 			(effects
 				(font
@@ -9811,15 +9811,15 @@
 			)
 		)
 		(pin "1"
-			(uuid "ee43b056-b96a-5c56-9062-26a24030049b")
+			(uuid "c01bf15f-b163-5c8b-ac1d-54d432290c95")
 		)
 		(pin "2"
-			(uuid "97f9995a-9d8f-505b-9dc6-fba58686c4d9")
+			(uuid "e580e13e-420b-5064-be3c-55d0d4888a17")
 		)
 		(instances
 			(project "pressure_trace"
 				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11/fb9b57c9-a1a3-5b0a-9ca2-26d9403a71b6"
-					(reference "R9")
+					(reference "R8")
 					(unit 1)
 				)
 			)
@@ -9834,9 +9834,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9fd62425-0411-5d26-95c4-2c967a87f610")
+		(uuid "9c48ef59-37c4-5efd-9432-8649f3b2a551")
 	)
-	(global_label "BST_COMP"
+	(global_label "BST_ILIM"
 		(shape bidirectional)
 		(at 220.98 336.55 90)
 		(effects
@@ -9845,7 +9845,7 @@
 			)
 			(justify left)
 		)
-		(uuid "c4285cbd-62a3-53f1-9b4b-8c9541261029")
+		(uuid "3e44a6ae-c044-56c7-8b9f-01afd3cdbf4b")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 220.98 336.55 0)
 			(hide yes)
@@ -9865,9 +9865,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "513059af-bc11-5fcc-90ea-96282da03bce")
+		(uuid "8853690d-28c3-55e5-abc8-8927c17fccfa")
 	)
-	(global_label "BST_COMP_RC"
+	(global_label "DGND"
 		(shape bidirectional)
 		(at 220.98 349.25 270)
 		(effects
@@ -9876,7 +9876,7 @@
 			)
 			(justify right)
 		)
-		(uuid "94d2c860-1d7d-5c6f-b9d3-8e26bfeb5f6c")
+		(uuid "16815ae0-eed8-5d18-ac72-b0b005b7eb9e")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 220.98 349.25 0)
 			(hide yes)
@@ -9888,15 +9888,15 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:C")
+		(lib_id "Device:R")
 		(at 243.84 342.9 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "d079fabd-1d4e-5cdf-9bd8-4f82367e12ec")
-		(property "Reference" "C11"
+		(uuid "01f9f85e-694c-5234-bba0-89248d773139")
+		(property "Reference" "R9"
 			(at 246.38 341.63 0)
 			(effects
 				(font
@@ -9905,7 +9905,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "6n8"
+		(property "Value" "12k"
 			(at 246.38 344.17 0)
 			(effects
 				(font
@@ -9914,7 +9914,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 243.84 342.9 0)
 			(hide yes)
 			(effects
@@ -9934,6 +9934,137 @@
 		)
 		(property "Description" ""
 			(at 243.84 342.9 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ee43b056-b96a-5c56-9062-26a24030049b")
+		)
+		(pin "2"
+			(uuid "97f9995a-9d8f-505b-9dc6-fba58686c4d9")
+		)
+		(instances
+			(project "pressure_trace"
+				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11/fb9b57c9-a1a3-5b0a-9ca2-26d9403a71b6"
+					(reference "R9")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 243.84 339.09)
+			(xy 243.84 336.55)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9fd62425-0411-5d26-95c4-2c967a87f610")
+	)
+	(global_label "BST_COMP"
+		(shape bidirectional)
+		(at 243.84 336.55 90)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "c4285cbd-62a3-53f1-9b4b-8c9541261029")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 243.84 336.55 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 243.84 346.71)
+			(xy 243.84 349.25)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "513059af-bc11-5fcc-90ea-96282da03bce")
+	)
+	(global_label "BST_COMP_RC"
+		(shape bidirectional)
+		(at 243.84 349.25 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "94d2c860-1d7d-5c6f-b9d3-8e26bfeb5f6c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 243.84 349.25 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 266.7 342.9 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "d079fabd-1d4e-5cdf-9bd8-4f82367e12ec")
+		(property "Reference" "C11"
+			(at 269.24 341.63 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "6n8"
+			(at 269.24 344.17 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+			(at 266.7 342.9 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 266.7 342.9 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 266.7 342.9 0)
 			(hide yes)
 			(effects
 				(font
@@ -9958,8 +10089,8 @@
 	)
 	(wire
 		(pts
-			(xy 243.84 339.09)
-			(xy 243.84 336.55)
+			(xy 266.7 339.09)
+			(xy 266.7 336.55)
 		)
 		(stroke
 			(width 0)
@@ -9969,137 +10100,6 @@
 	)
 	(global_label "BST_COMP_RC"
 		(shape bidirectional)
-		(at 243.84 336.55 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "aa66f7ba-a879-5f0b-9bdd-5e2f1fc76504")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 243.84 336.55 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(wire
-		(pts
-			(xy 243.84 346.71)
-			(xy 243.84 349.25)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "479f632b-275c-5572-a583-5cfff2404a2b")
-	)
-	(global_label "DGND"
-		(shape bidirectional)
-		(at 243.84 349.25 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "16d9a92d-f28d-5bb6-aa4f-5e7451373a6b")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 243.84 349.25 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 266.7 342.9 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "fe72fbaf-a2f0-50b6-8dc7-515871e6ea9a")
-		(property "Reference" "R10"
-			(at 269.24 341.63 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "182k_1%"
-			(at 269.24 344.17 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
-			(at 266.7 342.9 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 266.7 342.9 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 266.7 342.9 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "e7f3a5a4-bf00-5a63-8d73-4f1a5eb617ff")
-		)
-		(pin "2"
-			(uuid "5320a713-a06c-5812-802e-d6993b423d1d")
-		)
-		(instances
-			(project "pressure_trace"
-				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11/fb9b57c9-a1a3-5b0a-9ca2-26d9403a71b6"
-					(reference "R10")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(wire
-		(pts
-			(xy 266.7 339.09)
-			(xy 266.7 336.55)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "832090d1-7f2a-5121-a23c-fdc7dcf8284b")
-	)
-	(global_label "+5V_DIG"
-		(shape bidirectional)
 		(at 266.7 336.55 90)
 		(effects
 			(font
@@ -10107,7 +10107,7 @@
 			)
 			(justify left)
 		)
-		(uuid "2a84eaa8-59a5-56b5-bb63-9b1bd4dbe03f")
+		(uuid "aa66f7ba-a879-5f0b-9bdd-5e2f1fc76504")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 266.7 336.55 0)
 			(hide yes)
@@ -10127,9 +10127,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3b6a4b70-cdb7-5435-8a95-04c50e172a50")
+		(uuid "479f632b-275c-5572-a583-5cfff2404a2b")
 	)
-	(global_label "BST_FB"
+	(global_label "DGND"
 		(shape bidirectional)
 		(at 266.7 349.25 270)
 		(effects
@@ -10138,7 +10138,7 @@
 			)
 			(justify right)
 		)
-		(uuid "6f53622e-e96d-5878-924f-102d4c90965e")
+		(uuid "16d9a92d-f28d-5bb6-aa4f-5e7451373a6b")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 266.7 349.25 0)
 			(hide yes)
@@ -10157,8 +10157,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "62d8d8ff-acec-56a4-8283-0bd0bac4e8db")
-		(property "Reference" "R11"
+		(uuid "fe72fbaf-a2f0-50b6-8dc7-515871e6ea9a")
+		(property "Reference" "R10"
 			(at 292.1 341.63 0)
 			(effects
 				(font
@@ -10167,7 +10167,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "57k6_1%"
+		(property "Value" "182k_1%"
 			(at 292.1 344.17 0)
 			(effects
 				(font
@@ -10204,15 +10204,15 @@
 			)
 		)
 		(pin "1"
-			(uuid "2c449fbb-8be2-5257-a87f-448eaf258785")
+			(uuid "e7f3a5a4-bf00-5a63-8d73-4f1a5eb617ff")
 		)
 		(pin "2"
-			(uuid "6bb9f618-fb01-51e2-817e-1bd7f25f27b7")
+			(uuid "5320a713-a06c-5812-802e-d6993b423d1d")
 		)
 		(instances
 			(project "pressure_trace"
 				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11/fb9b57c9-a1a3-5b0a-9ca2-26d9403a71b6"
-					(reference "R11")
+					(reference "R10")
 					(unit 1)
 				)
 			)
@@ -10227,9 +10227,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "61407bf4-2da2-5fa1-8cb5-0bd6572b7d94")
+		(uuid "832090d1-7f2a-5121-a23c-fdc7dcf8284b")
 	)
-	(global_label "BST_FB"
+	(global_label "+5V_DIG"
 		(shape bidirectional)
 		(at 289.56 336.55 90)
 		(effects
@@ -10238,7 +10238,7 @@
 			)
 			(justify left)
 		)
-		(uuid "9ad7de52-0e65-504d-bdce-6a5a8eedf895")
+		(uuid "2a84eaa8-59a5-56b5-bb63-9b1bd4dbe03f")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 289.56 336.55 0)
 			(hide yes)
@@ -10258,9 +10258,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6ecfc81d-27ea-5b02-b352-e3d562804845")
+		(uuid "3b6a4b70-cdb7-5435-8a95-04c50e172a50")
 	)
-	(global_label "DGND"
+	(global_label "BST_FB"
 		(shape bidirectional)
 		(at 289.56 349.25 270)
 		(effects
@@ -10269,7 +10269,7 @@
 			)
 			(justify right)
 		)
-		(uuid "3b6d711f-5126-5ea9-85c6-1c5ed8c1546b")
+		(uuid "6f53622e-e96d-5878-924f-102d4c90965e")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 289.56 349.25 0)
 			(hide yes)
@@ -10281,15 +10281,15 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:C")
+		(lib_id "Device:R")
 		(at 312.42 342.9 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "0828f212-23e2-524d-9351-ddfe0760965f")
-		(property "Reference" "C8"
+		(uuid "62d8d8ff-acec-56a4-8283-0bd0bac4e8db")
+		(property "Reference" "R11"
 			(at 314.96 341.63 0)
 			(effects
 				(font
@@ -10298,7 +10298,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "22uF_16V_X7R"
+		(property "Value" "57k6_1%"
 			(at 314.96 344.17 0)
 			(effects
 				(font
@@ -10307,7 +10307,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 312.42 342.9 0)
 			(hide yes)
 			(effects
@@ -10335,15 +10335,15 @@
 			)
 		)
 		(pin "1"
-			(uuid "28ecce82-958d-5197-ad28-764279d1e4ff")
+			(uuid "2c449fbb-8be2-5257-a87f-448eaf258785")
 		)
 		(pin "2"
-			(uuid "2c64379b-57a0-599c-8951-22fc2e391ff0")
+			(uuid "6bb9f618-fb01-51e2-817e-1bd7f25f27b7")
 		)
 		(instances
 			(project "pressure_trace"
 				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11/fb9b57c9-a1a3-5b0a-9ca2-26d9403a71b6"
-					(reference "C8")
+					(reference "R11")
 					(unit 1)
 				)
 			)
@@ -10358,9 +10358,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "bde13d8f-f996-5147-8d2c-5877b5f2e4f7")
+		(uuid "61407bf4-2da2-5fa1-8cb5-0bd6572b7d94")
 	)
-	(global_label "+5V_DIG"
+	(global_label "BST_FB"
 		(shape bidirectional)
 		(at 312.42 336.55 90)
 		(effects
@@ -10369,7 +10369,7 @@
 			)
 			(justify left)
 		)
-		(uuid "7339593d-0c52-52bd-bf54-d0344665df00")
+		(uuid "9ad7de52-0e65-504d-bdce-6a5a8eedf895")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 312.42 336.55 0)
 			(hide yes)
@@ -10389,7 +10389,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "42d9d099-56b4-50e4-9685-a8faa148fd83")
+		(uuid "6ecfc81d-27ea-5b02-b352-e3d562804845")
 	)
 	(global_label "DGND"
 		(shape bidirectional)
@@ -10400,7 +10400,7 @@
 			)
 			(justify right)
 		)
-		(uuid "599ee067-79a6-5809-af48-e2df62abda27")
+		(uuid "3b6d711f-5126-5ea9-85c6-1c5ed8c1546b")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 312.42 349.25 0)
 			(hide yes)
@@ -10419,8 +10419,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "139d5cb5-4bd2-5409-8b38-b19f5cf041bf")
-		(property "Reference" "C9"
+		(uuid "0828f212-23e2-524d-9351-ddfe0760965f")
+		(property "Reference" "C8"
 			(at 337.82 341.63 0)
 			(effects
 				(font
@@ -10466,15 +10466,15 @@
 			)
 		)
 		(pin "1"
-			(uuid "9828dfd7-085d-500c-8ac6-b1bc76d43853")
+			(uuid "28ecce82-958d-5197-ad28-764279d1e4ff")
 		)
 		(pin "2"
-			(uuid "7ab192eb-2a89-5f2b-bfaf-024ae85dfe4e")
+			(uuid "2c64379b-57a0-599c-8951-22fc2e391ff0")
 		)
 		(instances
 			(project "pressure_trace"
 				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11/fb9b57c9-a1a3-5b0a-9ca2-26d9403a71b6"
-					(reference "C9")
+					(reference "C8")
 					(unit 1)
 				)
 			)
@@ -10489,7 +10489,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "610b54fb-a994-58a8-a2d2-502a7ad987b5")
+		(uuid "bde13d8f-f996-5147-8d2c-5877b5f2e4f7")
 	)
 	(global_label "+5V_DIG"
 		(shape bidirectional)
@@ -10500,7 +10500,7 @@
 			)
 			(justify left)
 		)
-		(uuid "ad477b95-54ca-58e2-9620-20a801a515bf")
+		(uuid "7339593d-0c52-52bd-bf54-d0344665df00")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 335.28 336.55 0)
 			(hide yes)
@@ -10520,7 +10520,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "50eb9460-5930-56e9-9553-197248549016")
+		(uuid "42d9d099-56b4-50e4-9685-a8faa148fd83")
 	)
 	(global_label "DGND"
 		(shape bidirectional)
@@ -10531,7 +10531,7 @@
 			)
 			(justify right)
 		)
-		(uuid "5076a368-85ef-5ec7-baf5-1d4423a0a084")
+		(uuid "599ee067-79a6-5809-af48-e2df62abda27")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 335.28 349.25 0)
 			(hide yes)
@@ -10550,8 +10550,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "faf2f479-a37c-5f94-84c4-810109820ff1")
-		(property "Reference" "C10"
+		(uuid "139d5cb5-4bd2-5409-8b38-b19f5cf041bf")
+		(property "Reference" "C9"
 			(at 40.64 410.21 0)
 			(effects
 				(font
@@ -10597,15 +10597,15 @@
 			)
 		)
 		(pin "1"
-			(uuid "0388c5d8-5554-5e74-87a1-706061e722ac")
+			(uuid "9828dfd7-085d-500c-8ac6-b1bc76d43853")
 		)
 		(pin "2"
-			(uuid "b1e2d5a8-f233-542f-bfb5-c980aba32452")
+			(uuid "7ab192eb-2a89-5f2b-bfaf-024ae85dfe4e")
 		)
 		(instances
 			(project "pressure_trace"
 				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11/fb9b57c9-a1a3-5b0a-9ca2-26d9403a71b6"
-					(reference "C10")
+					(reference "C9")
 					(unit 1)
 				)
 			)
@@ -10620,7 +10620,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cb021255-40fa-5ca6-b5bd-1b1d48635168")
+		(uuid "610b54fb-a994-58a8-a2d2-502a7ad987b5")
 	)
 	(global_label "+5V_DIG"
 		(shape bidirectional)
@@ -10631,7 +10631,7 @@
 			)
 			(justify left)
 		)
-		(uuid "311c3c5e-e366-5e82-8fad-10d84bdf1d16")
+		(uuid "ad477b95-54ca-58e2-9620-20a801a515bf")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 38.1 405.13 0)
 			(hide yes)
@@ -10651,7 +10651,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6114abe1-426f-5291-a280-b1b05ac06732")
+		(uuid "50eb9460-5930-56e9-9553-197248549016")
 	)
 	(global_label "DGND"
 		(shape bidirectional)
@@ -10662,7 +10662,7 @@
 			)
 			(justify right)
 		)
-		(uuid "21107348-3e7e-523a-bddc-86bbb151466d")
+		(uuid "5076a368-85ef-5ec7-baf5-1d4423a0a084")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 38.1 417.83 0)
 			(hide yes)
@@ -10681,8 +10681,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "23dc0363-b27f-57a9-ab3b-51062fbd1974")
-		(property "Reference" "C12"
+		(uuid "faf2f479-a37c-5f94-84c4-810109820ff1")
+		(property "Reference" "C10"
 			(at 63.5 410.21 0)
 			(effects
 				(font
@@ -10691,7 +10691,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "1uF_16V"
+		(property "Value" "22uF_16V_X7R"
 			(at 63.5 412.75 0)
 			(effects
 				(font
@@ -10700,7 +10700,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
 			(at 60.96 411.48 0)
 			(hide yes)
 			(effects
@@ -10720,6 +10720,137 @@
 		)
 		(property "Description" ""
 			(at 60.96 411.48 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "0388c5d8-5554-5e74-87a1-706061e722ac")
+		)
+		(pin "2"
+			(uuid "b1e2d5a8-f233-542f-bfb5-c980aba32452")
+		)
+		(instances
+			(project "pressure_trace"
+				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11/fb9b57c9-a1a3-5b0a-9ca2-26d9403a71b6"
+					(reference "C10")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 60.96 407.67)
+			(xy 60.96 405.13)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "cb021255-40fa-5ca6-b5bd-1b1d48635168")
+	)
+	(global_label "+5V_DIG"
+		(shape bidirectional)
+		(at 60.96 405.13 90)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "311c3c5e-e366-5e82-8fad-10d84bdf1d16")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 60.96 405.13 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 60.96 415.29)
+			(xy 60.96 417.83)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6114abe1-426f-5291-a280-b1b05ac06732")
+	)
+	(global_label "DGND"
+		(shape bidirectional)
+		(at 60.96 417.83 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "21107348-3e7e-523a-bddc-86bbb151466d")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 60.96 417.83 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 83.82 411.48 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "23dc0363-b27f-57a9-ab3b-51062fbd1974")
+		(property "Reference" "C12"
+			(at 86.36 410.21 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "1uF_16V"
+			(at 86.36 412.75 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+			(at 83.82 411.48 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 83.82 411.48 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 83.82 411.48 0)
 			(hide yes)
 			(effects
 				(font
@@ -10744,8 +10875,8 @@
 	)
 	(wire
 		(pts
-			(xy 60.96 407.67)
-			(xy 60.96 405.13)
+			(xy 83.82 407.67)
+			(xy 83.82 405.13)
 		)
 		(stroke
 			(width 0)
@@ -10755,7 +10886,7 @@
 	)
 	(global_label "+5V_DIG"
 		(shape bidirectional)
-		(at 60.96 405.13 90)
+		(at 83.82 405.13 90)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -10764,7 +10895,7 @@
 		)
 		(uuid "b63e2961-bef5-5efe-9951-f8688f7558f4")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 60.96 405.13 0)
+			(at 83.82 405.13 0)
 			(hide yes)
 			(effects
 				(font
@@ -10775,8 +10906,8 @@
 	)
 	(wire
 		(pts
-			(xy 60.96 415.29)
-			(xy 60.96 417.83)
+			(xy 83.82 415.29)
+			(xy 83.82 417.83)
 		)
 		(stroke
 			(width 0)
@@ -10786,7 +10917,7 @@
 	)
 	(global_label "DGND"
 		(shape bidirectional)
-		(at 60.96 417.83 270)
+		(at 83.82 417.83 270)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -10795,7 +10926,7 @@
 		)
 		(uuid "17d22f65-7b9e-5964-9fe1-6f4af5c5e2ec")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 60.96 417.83 0)
+			(at 83.82 417.83 0)
 			(hide yes)
 			(effects
 				(font
@@ -10806,7 +10937,7 @@
 	)
 	(symbol
 		(lib_id "power:PWR_FLAG")
-		(at 83.82 411.48 0)
+		(at 106.68 411.48 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom no)
@@ -10814,7 +10945,7 @@
 		(dnp no)
 		(uuid "4d2a8a09-aa3f-52fb-9d32-493d1722f699")
 		(property "Reference" "#FLG07"
-			(at 86.36 410.21 0)
+			(at 109.22 410.21 0)
 			(hide yes)
 			(effects
 				(font
@@ -10824,7 +10955,7 @@
 			)
 		)
 		(property "Value" "PWR_FLAG"
-			(at 86.36 412.75 0)
+			(at 109.22 412.75 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10833,7 +10964,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 83.82 411.48 0)
+			(at 106.68 411.48 0)
 			(hide yes)
 			(effects
 				(font
@@ -10842,7 +10973,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 83.82 411.48 0)
+			(at 106.68 411.48 0)
 			(hide yes)
 			(effects
 				(font
@@ -10851,7 +10982,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 83.82 411.48 0)
+			(at 106.68 411.48 0)
 			(hide yes)
 			(effects
 				(font
@@ -10873,8 +11004,8 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 411.48)
-			(xy 83.82 414.02)
+			(xy 106.68 411.48)
+			(xy 106.68 414.02)
 		)
 		(stroke
 			(width 0)
@@ -10884,7 +11015,7 @@
 	)
 	(global_label "+5V_DIG"
 		(shape bidirectional)
-		(at 83.82 414.02 270)
+		(at 106.68 414.02 270)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -10893,7 +11024,7 @@
 		)
 		(uuid "218eb122-9ad7-5756-9b65-4b3f4780f151")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 83.82 414.02 0)
+			(at 106.68 414.02 0)
 			(hide yes)
 			(effects
 				(font

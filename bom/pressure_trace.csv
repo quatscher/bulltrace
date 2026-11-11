@@ -52,6 +52,7 @@
 "R9","12k","Resistor_SMD:R_0402_1005Metric","1"
 "R10","182k_1%","Resistor_SMD:R_0402_1005Metric","1"
 "R11","57k6_1%","Resistor_SMD:R_0402_1005Metric","1"
+"R12","100k","Resistor_SMD:R_0603_1608Metric","1"
 "R20,R46","100R","Resistor_SMD:R_0402_1005Metric","2"
 "R22","1M0_1%","Resistor_SMD:R_0402_1005Metric","1"
 "R23","88k7_1%","Resistor_SMD:R_0402_1005Metric","1"

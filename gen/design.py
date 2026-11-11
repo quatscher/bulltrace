@@ -103,7 +103,7 @@ def sheet01(d):
             "Vout = 1,204 V x (1 + 182k/57,6k) = 5,01 V. L1: Saettigungsstrom > Strombegrenzung (130k -> ca. 7,5 A).\n"
             "LAYOUT: SW-Knoten so klein wie moeglich, C3/C4 direkt an VIN, C8-C10 direkt an VOUT/PGND, Masseflaeche unter dem IC.")
     s.ic("U2", "TPS61088", "TPS61088RHLR", "Package_DFN_QFN:Texas_VQFN-RHL-20_ThermalVias",
-         {"9": "+VSYS", "2": "+VSYS", "13": "DGND", "10": "BST_SS", "18": "BST_COMP", "19": "BST_ILIM",
+         {"9": "+VSYS", "2": "BST_EN", "13": "DGND", "10": "BST_SS", "18": "BST_COMP", "19": "BST_ILIM",
           "3": "BST_FSW", "1": "BST_VCC", "11": "DGND", "12": "DGND",
           "4": "BST_SW", "5": "BST_SW", "6": "BST_SW", "7": "BST_SW", "8": "BST_BOOT",
           "14": "+5V_DIG", "15": "+5V_DIG", "16": "+5V_DIG", "17": "BST_FB", "20": "DGND", "21": "DGND"})
@@ -113,6 +113,7 @@ def sheet01(d):
     s.c("C5", "2u2_10V", "BST_VCC", "DGND", fp=C0603)
     s.c("C6", "100nF", "BST_BOOT", "BST_SW")
     s.c("C7", "47nF", "BST_SS", "DGND")
+    s.r("R12", "100k", "+VSYS", "BST_EN", fp=R0603)   # EN ueber Widerstand: kein breiter Leiter am feinen Pin
     s.r("R7", "324k_1%", "BST_FSW", "BST_SW")
     s.r("R8", "130k_1%", "BST_ILIM", "DGND")
     s.r("R9", "12k", "BST_COMP", "BST_COMP_RC")
