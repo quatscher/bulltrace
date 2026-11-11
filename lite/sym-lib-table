@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "pressure_trace_custom")(type "KiCad")(uri "${KIPRJMOD}/lib/pressure_trace_custom.kicad_sym")(options "")(descr "BullTrace Lite"))
+)

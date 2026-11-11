@@ -1,0 +1,174 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "dae1afdd-d800-595d-8ec2-af9d74a72df7")
+	(paper "A4")
+	(title_block
+		(title "BullTrace / Pressure Trace")
+		(company "BullTrace")
+	)
+	(lib_symbols)
+	(sheet
+		(at 25.4 38.1)
+		(size 50.8 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "551b6b0f-1ca7-590b-a998-574ce666c149")
+		(property "Sheetname" "L1_power"
+			(at 25.4 37.4 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "L1_power.kicad_sch"
+			(at 25.4 64.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "bulltrace_lite"
+				(path "/dae1afdd-d800-595d-8ec2-af9d74a72df7"
+					(page "2")
+				)
+			)
+		)
+	)
+	(text "Versorgung: USB-C, Lader, LiPo, 3,3 V digital, 3,0 V analog"
+		(exclude_from_sim no)
+		(at 27.94 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "9f1a8385-71b9-51ab-92f8-5ef0ae22867c")
+	)
+	(sheet
+		(at 88.9 38.1)
+		(size 50.8 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "63235578-e889-58fa-ab9d-1055afc804d6")
+		(property "Sheetname" "L2_mcu"
+			(at 88.9 37.4 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "L2_mcu.kicad_sch"
+			(at 88.9 64.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "bulltrace_lite"
+				(path "/dae1afdd-d800-595d-8ec2-af9d74a72df7"
+					(page "3")
+				)
+			)
+		)
+	)
+	(text "ESP32-S3: Steuerung, USB, Funk, Bedienung"
+		(exclude_from_sim no)
+		(at 91.44 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "a2daa1a3-3860-516e-b7ce-a9a6aa731f57")
+	)
+	(sheet
+		(at 152.4 38.1)
+		(size 50.8 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "7ebaed94-6f48-51c0-9d74-8cb10be266a4")
+		(property "Sheetname" "L3_frontend"
+			(at 152.4 37.4 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "L3_frontend.kicad_sch"
+			(at 152.4 64.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "bulltrace_lite"
+				(path "/dae1afdd-d800-595d-8ec2-af9d74a72df7"
+					(page "4")
+				)
+			)
+		)
+	)
+	(text "Messkette: zwei Viertelbruecken, Kalibriersprung, ADS131M04"
+		(exclude_from_sim no)
+		(at 154.94 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "e3bbc4e7-819b-524c-b195-5f5f9a591d0d")
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)
