@@ -39,12 +39,14 @@ def sheet_frontend(d, bridge):
         s.c("C%d0" % (n + 1), "10uF_16V", exc, "GND", fp=C0805)
         p, m = bridge(s, n, exc)
         # Eingangsfilter und Schutz: 220R je Leitung, 4n7 differentiell (ca. 43 kHz), BAV199 gegen die Analogversorgung
-        s.r("R%d6" % (n + 1), "220R_0.1%", p, "AIN%d_P" % n, fp=R0603)
+        # Die Leitung zum Stecker ist geteilt: 110R, Klemmdiode, 110R - so begrenzt der zweite Widerstand den Strom in den Wandler
+        s.r("R%d6" % (n + 1), "110R_0.1%", p, "CL%d_P" % n, fp=R0603)
+        s.r("R7%d" % n, "110R_0.1%", "CL%d_P" % n, "AIN%d_P" % n, fp=R0603)
         s.r("R%d7" % (n + 1), "220R_0.1%", m, "AIN%d_N" % n, fp=R0603)
         s.c("C%d1" % (n + 1), "4n7_C0G", "AIN%d_P" % n, "AIN%d_N" % n, fp=C0603)
         s.c("C%d2" % (n + 1), "470pF_C0G", "AIN%d_P" % n, "GND")
         s.c("C%d3" % (n + 1), "470pF_C0G", "AIN%d_N" % n, "GND")
-        s.ic("D%d" % (4 + n), "BAV199", "BAV199", SOT23, {"COM": "AIN%d_P" % n, "K": "+3V0_A", "A": "GND"})
+        s.ic("D%d" % (4 + n), "BAV199", "BAV199", SOT23, {"COM": "CL%d_P" % n, "K": "+3V0_A", "A": "GND"})
         # Brueckenspeisung geteilt durch 4 an einen Wandlerkanal mit Verstaerkung 1 (Bereich +/-1,2 V)
         s.r("R%d8" % (n + 1), "3k0_0.1%", exc, "EXC%d_MON" % n, fp=R0603)
         s.r("R%d9" % (n + 1), "1k0_0.1%", "EXC%d_MON" % n, "GND", fp=R0603)
@@ -68,5 +70,9 @@ def sheet_frontend(d, bridge):
     s.r("R61", "33R", "ADC_MISO_R", "ADC_MISO")
     s.r("R62", "10k", "+3V3", "ADC_RST")
     s.r("R63", "10k", "+3V3", "ADC_CS")
-    for i, net in enumerate(["GND", "+3V3", "+3V0_A", "EXC1", "EXC2", "+VSYS"]):
+    # definierte Pegel, solange der ESP32 im Reset oder Download-Modus ist (Datenblatt 9.1.1)
+    s.r("R64", "100k", "ADC_CLK", "GND")
+    s.r("R65", "100k", "ADC_SCK", "GND")
+    s.r("R66", "100k", "ADC_MOSI", "GND")
+    for i, net in enumerate(["GND", "+3V3", "+3V0_A", "EXC1", "EXC2", "+VBAT"]):
         s.tp("TP%d" % (i + 1), net)

@@ -22,12 +22,14 @@
 static const int PIN_CS = 10, PIN_MOSI = 11, PIN_SCK = 12, PIN_MISO = 13, PIN_DRDY = 14;
 static const int PIN_CLK = 9, PIN_RST = 8, PIN_CAL1 = 4, PIN_CAL2 = 5;
 static const int PIN_LED_A = 6, PIN_LED_B = 7, PIN_BUTTON = 15, PIN_VBAT = 1;
+static const int PIN_ANA_EN = 16;                 // schaltet den 3,0-V-Analogregler (Bruecken + Wandler) ein
 
 // ---- Wandler ----
 static const uint32_t ADC_CLK_HZ = 8000000;       // vom ESP32 erzeugt (Nennwert des Chips: 8,192 MHz)
 static const int GAIN_BRIDGE = 32;                // Kanal 0/1
 static const double VREF = 1.2;                   // interne Referenz
-static const double EXC_DIVIDER = 4.0;            // 3k0 / 1k0 vor Kanal 2/3
+// 3k0 / 1k0 vor Kanal 2/3; der Wandlereingang (ca. 338 kOhm bei 8 MHz, Datenblatt 6.5) belastet den Teiler (750 Ohm) um 0,22 %
+static const double EXC_DIVIDER = 4.0 * (1.0 + 750.0 / 338000.0);
 static const uint16_t REG_ID = 0x00, REG_CLOCK = 0x03, REG_GAIN = 0x04;
 static const int WORDS = 6, FRAME_BYTES = WORDS * 3;   // Status + 4 Kanaele + CRC, je 24 Bit
 
@@ -122,9 +124,9 @@ static void acqTask(void *) {
     ring[w & (RING - 1)] = s;
     wr = w + 1;
 
-    statSamples++;
+    statSamples = statSamples + 1;
     if (gap > statMaxGap) statMaxGap = gap;
-    if (gap > (uint32_t)(1.5e6 / sampleRate())) statLate++;
+    if (gap > (uint32_t)(1.5e6 / sampleRate())) statLate = statLate + 1;
 
     double dev = fabs((double)s.ch[0] - baseline);
     if (!triggered) {
@@ -176,7 +178,7 @@ static double vbat() { return analogReadMilliVolts(PIN_VBAT) * 2e-3; }
 
 static void cmdStatus() {
   Serial.printf("rate_sps=%.1f osr=%d armed=%d threshold_uV=%.0f vbat_V=%.2f samples=%u late=%u max_gap_us=%u\n",
-                sampleRate(), osr, armed, threshold_uV, vbat(), statSamples, statLate, statMaxGap);
+                sampleRate(), (int)osr, (int)armed, (double)threshold_uV, vbat(), (unsigned)statSamples, (unsigned)statLate, (unsigned)statMaxGap);
 }
 
 static void cmdSelftest() {
@@ -186,7 +188,7 @@ static void cmdSelftest() {
   Stats st = measure((uint32_t)sampleRate() / 2);
   double measured = (statSamples - n0) * 1e6 / (double)(esp_timer_get_time() - t0);
   Serial.printf("selftest rate_soll=%.1f rate_ist=%.1f late=%u max_gap_us=%u vbat_V=%.2f\n",
-                sampleRate(), measured, statLate, statMaxGap, vbat());
+                sampleRate(), measured, (unsigned)statLate, (unsigned)statMaxGap, vbat());
   for (int c = 0; c < 2; c++) {
     double exc = excVolts(st.mean[2 + c]);
     Serial.printf("  kanal%d ruhe_uV=%.1f rauschen_uV=%.2f bruecke_V=%.4f abgleich_ppm=%.0f\n", c + 1,
@@ -216,7 +218,7 @@ static void cmdDump() {
   if (!capLen) { Serial.println("keine Aufnahme"); return; }
   double dt_us = 1e6 / sampleRate();
   Serial.printf("# bulltrace_lite v0 rate_sps=%.1f osr=%d gain=%d samples=%u pre=%u vbat_V=%.2f\n",
-                sampleRate(), osr, GAIN_BRIDGE, capLen, capPre, vbat());
+                sampleRate(), (int)osr, GAIN_BRIDGE, (unsigned)capLen, (unsigned)capPre, vbat());
   Serial.println("# t_us,kanal1_uV,kanal2_uV,bruecke1_V,bruecke2_V   (Rohwerte, Ruhepegel nicht abgezogen)");
   for (uint32_t i = 0; i < capLen; i++) {
     const Sample &s = cap[i];
@@ -245,6 +247,7 @@ static void handle(String line) {
 
 void setup() {
   Serial.begin(115200);
+  pinMode(PIN_ANA_EN, OUTPUT); digitalWrite(PIN_ANA_EN, HIGH);   // Analogversorgung ein
   pinMode(PIN_RST, OUTPUT); digitalWrite(PIN_RST, HIGH);
   pinMode(PIN_CAL1, OUTPUT); digitalWrite(PIN_CAL1, LOW);
   pinMode(PIN_CAL2, OUTPUT); digitalWrite(PIN_CAL2, LOW);
@@ -253,7 +256,7 @@ void setup() {
   pinMode(PIN_DRDY, INPUT);
   delay(1500);                                    // Zeit, die serielle Verbindung zu oeffnen
 
-  // Takt fuer den Wandler: 8 MHz Rechteck, muss dauernd laufen
+  // Takt fuer den Wandler: 8 MHz Rechteck (80 MHz / 10, ganzzahlig geteilt), muss dauernd laufen - kein Light-Sleep
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
   ledcAttach(PIN_CLK, ADC_CLK_HZ, 2);
   ledcWrite(PIN_CLK, 2);

@@ -2,7 +2,7 @@
 
 Zweck: mit möglichst wenig Elektronik echte Druckkurven am Lauf aufnehmen (Patronenlager und Mündung gleichzeitig)
 und dabei klären, ob dieser einfache Aufbau für den Abgleich mit der Ballistik-Simulation genügt.
-Stand 11.11.2026: Schaltplan geprüft (ERC 0/0), Platine erster Wurf. **Noch nichts gebaut, keine Firmware.**
+Stand 11.11.2026: Schaltplan und Platine geprüft (ERC 0/0, DRC ohne Befund), unabhängig gegengeprüft, Firmware übersetzt. **Noch nichts gebaut oder gemessen.**
 
 Quelle der Wahrheit: `gen/design_lite.py`, `gen/design_lite_adc.py`. Erzeugen und prüfen:
 
@@ -49,12 +49,35 @@ KP="/c/Program Files/KiCad/10.0/bin/python.exe"
 5. Kalibriersprung und Selbsttest (Rauschen, Brückenabgleich, Brückenspannung, Akkuspannung) per Befehl.
 6. Rohdaten als Datei über USB ausgeben (Zeit, Kanal 0–3, Akku), später über Funk.
 
+## Unabhängige Gegenprüfung (11.11.2026)
+
+Gegen die Datenblätter geprüft: keine Pinout-, Footprint- oder Verdrahtungsfehler; alle verwendeten ESP32-Pins sind frei
+von Boot-Funktionen. Eingearbeitet:
+
+- Der Schiebeschalter (nur 50 mA belastbar) liegt nicht mehr im Strompfad, sondern schaltet die Freigabe der Regler.
+- Die Leitung vom Stecker zum Wandler ist geteilt (110 Ω, Klemmdiode, 110 Ω).
+- Der Analogregler wird vom ESP32 geschaltet (ANA_EN, IO16); definierte Pegel an Takt und SPI während des Resets.
+- Firmware korrigiert die Belastung des Brückenspannungs-Teilers durch den Wandlereingang (0,22 %).
+
+Nachgerechnete Arbeitspunkte: Brücke 1,85 V, Mittenspannung 0,925 V (Grenze des Wandlers 1,2 V); Streifen abgezogen:
+1,12 V, weiterhin zulässig. Kalibriersprung −1,615 mV ≙ 1747 µε. Signal bei 740 µε: 0,684 mV → 201:1 bei 31 kSPS, 123:1 bei 62 kSPS.
+
+## Bedienhinweise, die sich aus der Schaltung ergeben
+
+- **Akku ist Pflicht.** Ohne Akku läuft das Gerät am USB nicht stabil (der Lader schaltet bei kleiner Last ab).
+- **Zum Programmieren einschalten**, zum Laden ausschalten (sonst beendet der Lader die Ladung nicht).
+- **Nie USB anstecken, wenn der Akku verpolt angeschlossen ist** – der Verpolschutz wirkt dann nicht vollständig.
+  Polung des Akkusteckers vor dem ersten Anschließen gegen die Platine prüfen (JST-PH-Akkus sind nicht einheitlich belegt).
+- Unter etwa 3,6 V Akkuspannung reicht der 3,3-V-Regler für Funk-Sendespitzen nicht mehr.
+
 ## Offene Punkte und Risiken
+
+- Firmware `firmware/lite/` übersetzt, ist aber auf Hardware noch nicht gelaufen.
+- Kein Überspannungsschutz für Entladungen direkt am Streifenstecker außer den Klemmdioden.
+- Die 10-µF-Kondensatoren an den Brückenspeisungen können bei Erschütterung mikrofonisch wirken.
 
 - Zeitauflösung: schnelle Anteile über etwa 8–16 kHz sieht dieses Gerät nicht. Liegt die gemessene Anstiegszeit
   nahe an der Einschwingzeit des Wandlers, war das Signal schneller als das Gerät.
 - Ob der ESP32 den Takt sauber genug liefert und 31–62 kHz Abholrate zuverlässig schafft, ist nicht belegt.
 - Funk und USB sitzen wenige Zentimeter neben Mikrovolt-Signalen.
-- LP5907 und ME6211: Pinbelegung aus der KiCad-Bibliothek, nicht am Datenblatt gegengeprüft. Vor dem Bestellen prüfen.
 - Bestellnummern bis auf Wandler, ESP32, ME6211, LP5907, TP4056 offen.
-- Keine unabhängige Gegenprüfung wie beim großen Entwurf.

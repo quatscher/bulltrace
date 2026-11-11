@@ -1984,9 +1984,36 @@
 			)
 		)
 	)
-	(no_connect
-		(at 76.2 93.98)
-		(uuid "2472ead5-5a4d-5a8e-ace6-093ffd40326a")
+	(wire
+		(pts
+			(xy 76.2 93.98)
+			(xy 73.66 93.98)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fa0e26c7-98b8-5116-96f7-90fb428a8188")
+	)
+	(global_label "ANA_EN"
+		(shape bidirectional)
+		(at 73.66 93.98 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "a2d0d8b1-f499-5096-b25f-a1bfdf951e23")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 73.66 93.98 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 	)
 	(no_connect
 		(at 106.68 53.34)

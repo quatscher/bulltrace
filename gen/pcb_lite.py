@@ -42,10 +42,10 @@ route.OUT = OUT
 post.GND = ("GND",)
 post.WIDE = ()
 post.TO_EP = []
-post.POURS = [("+VBUS", ["J1", "C1", "U2"]), ("+VBAT", ["U2", "C2", "Q1", "SW1"])]
+post.POURS = [("+VBUS", ["J1", "C1", "U2"]), ("+VBAT", ["U2", "C2"])]
 project_rules.PRO = os.path.join(PROJECT_DIR, "bulltrace_lite.kicad_pro")
 project_rules.HIGH = []
-project_rules.MEDIUM = ["+VBUS", "+VBAT", "BAT_RAW", "+VSYS"]
+project_rules.MEDIUM = ["+VBUS", "+VBAT", "BAT_RAW"]
 # +3V3 nur 0,3 mm: geht an viele kleine Pads; der ESP32 zieht kurzzeitig ca. 0,35 A (ca. 25 mV Abfall)
 project_rules.POWER = ["+3V3", "+3V0_A", "EXC1", "EXC2", "GND"]
 
@@ -84,7 +84,7 @@ def placement():
     at("U3", 33.0, 9.0)
     pack(36.5, 6.0, 47.5, [("C3", "C0805"), ("C4", "0603"), ("C5", "C0805"), ("C6", "0603")])
     at("U4", 33.0, 17.5)
-    pack(36.5, 15.5, 47.5, [("C7", "0603"), ("C8", "0603"), ("R6", "R0402"), ("R7", "R0402"), ("C9", "C0402")])
+    pack(36.5, 15.5, 47.5, [("C7", "0603"), ("C8", "0603"), ("R6", "R0402"), ("R7", "R0402"), ("C9", "C0402"), ("R8", "R0402"), ("R9", "R0402")])
     # ESP32 rechts, Antenne zeigt nach rechts ueber den kupferfreien Rand
     at("U5", 76.5, 25.0, 270)
     at("SW2", 52.0, 5.0)
@@ -96,13 +96,13 @@ def placement():
     # Wandler in der Mitte: Analogpins links, Digitalpins rechts zum ESP32
     at("U6", 56.0, 28.0)
     pack(52.6, 19.4, 63.0, [("C60", "0603"), ("C62", "C0402"), ("C61", "0603"), ("R60", "R0402"), ("R61", "R0402"),
-                            ("R62", "R0402"), ("R63", "R0402")])
+                            ("R62", "R0402"), ("R63", "R0402"), ("R64", "R0402"), ("R65", "R0402"), ("R66", "R0402")])
     # Brueckenkanaele links vom Wandler, Streifenanschluesse an der Unterkante
     for n, y0 in ((1, 20.5), (2, 29.0)):
         k = n + 1
         pack(23.0, y0, 51.2, [("R%d5" % k, "0603"), ("C%d0" % k, "C0805"), ("R%d0" % k, "R0805"), ("R%d1" % k, "R0805"),
                               ("R%d2" % k, "R0805"), ("Q%d" % k, "SOT23"), ("D%d" % (4 + n), "SOT23"),
-                              ("R%d3" % k, "0603"), ("R%d4" % k, "R0402"), ("R%d6" % k, "0603"), ("R%d7" % k, "0603"),
+                              ("R%d3" % k, "0603"), ("R%d4" % k, "R0402"), ("R%d6" % k, "0603"), ("R7%d" % n, "0603"), ("R%d7" % k, "0603"),
                               ("C%d1" % k, "0603"), ("C%d2" % k, "C0402"), ("C%d3" % k, "C0402"), ("R%d8" % k, "0603"),
                               ("R%d9" % k, "0603"), ("C%d4" % k, "C0402")])
     at("J3", 31.0, 43.6)

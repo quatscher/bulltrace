@@ -41,7 +41,8 @@ def sheet_power(d):
     s.block("1.1 USB-C (Strom, Programmieren, Daten) und LiPo-Lader",
             "CC1/CC2 je 5,1 k nach Masse. D+/D- gehen direkt an den ESP32-S3 (eingebautes USB), U1 schuetzt vor Entladungen.\n"
             "TP4056: 3k0 -> ca. 400 mA Ladestrom (fuer Akkus ab ca. 800 mAh). Akku mit eigener Schutzschaltung verwenden.\n"
-            "Q1 = Verpolschutz, SW1 = Ein/Aus (trennt den Akku vom Geraet, Laden geht auch im ausgeschalteten Zustand).")
+            "Q1 = Verpolschutz. SW1 = Ein/Aus: schaltet nur die Freigabe der Regler (der Schalter vertraegt nur 50 mA), Ruhestrom aus < 2 uA.\n"
+            "Akku ist Pflicht: ohne Akku laeuft das Geraet am USB nicht stabil. Zum Laden ausschalten. NIE USB anstecken, wenn der Akku verpolt ist.")
     s.ic("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "USB_C_16P",
          "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12",
          {"A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "SH": "GND",
@@ -56,7 +57,8 @@ def sheet_power(d):
     s.ic("Q1", "PMOS_GSD", "AO3401A", SOT23, {"G": "GND", "D": "BAT_RAW", "S": "+VBAT"})
     s.ic("J2", "CONN_2P_MP", "JST-PH_Akku", PH2, {"1": "BAT_RAW", "2": "GND", "MP": "GND"})
     s.ic("SW1", "SW_SPDT_SH", "MSK12C02", "Button_Switch_SMD:SW_SPDT_Shouhan_MSK12C02",
-         {"COM": "+VBAT", "A": "+VSYS", "B": None, "SHELL": "GND"})
+         {"COM": "EN_SYS", "A": "+VBAT", "B": "GND", "SHELL": "GND"})
+    s.r("R8", "1M", "EN_SYS", "GND")
     s.r("R1", "5k1", "USB_CC1", "GND")
     s.r("R2", "5k1", "USB_CC2", "GND")
     s.c("C1", "10uF_16V", "+VBUS", "GND", fp=C0805)
@@ -66,21 +68,24 @@ def sheet_power(d):
     s.led("D1", "LED_rot_Laden", "CHG_LED_R", "CHG_LED_RA", fp=LED0603)
     s.r("R5", "1k", "+VBUS", "CHG_LED_GA")
     s.led("D2", "LED_gruen_Voll", "CHG_LED_G", "CHG_LED_GA", fp=LED0603)
-    s.flag("+VBUS"); s.flag("+VBAT"); s.flag("BAT_RAW"); s.flag("+VSYS"); s.flag("GND")
+    s.flag("+VBUS"); s.flag("+VBAT"); s.flag("BAT_RAW"); s.flag("GND")
 
     s.block("1.2 Regler: 3,3 V fuer den ESP32, 3,0 V rauscharm fuer Bruecken und Wandler",
             "U3 ME6211C33 (500 mA). U4 LP5907-3.0 (rauscharm, 250 mA) speist NUR Bruecken und Analogteil des Wandlers.\n"
+            "U4 wird vom ESP32 eingeschaltet (ANA_EN): Bruecken und Wandler ziehen ca. 15 mA nur waehrend der Messung.\n"
+            "Unter ca. 3,6 V Akkuspannung reicht U3 fuer Funk-Sendespitzen nicht mehr: Firmware schaltet den Funk dann nicht ein.\n"
             "3,0 V statt 3,3 V: bleibt auch bei fast leerem Akku (3,3 V) noch geregelt.\n"
             "R6/R7: halbe Akkuspannung an den ESP32 (Ladezustand).")
-    s.ic("U3", "LDO_SOT235", "ME6211C33M5G", SOT235, {"IN": "+VSYS", "EN": "+VSYS", "GND": "GND", "OUT": "+3V3", "NC": None})
-    s.ic("U4", "LDO_SOT235", "LP5907MFX-3.0", SOT235, {"IN": "+VSYS", "EN": "+VSYS", "GND": "GND", "OUT": "+3V0_A", "NC": None})
-    s.c("C3", "10uF_16V", "+VSYS", "GND", fp=C0805)
-    s.c("C4", "1uF_16V", "+VSYS", "GND", fp=C0603)
+    s.ic("U3", "LDO_SOT235", "ME6211C33M5G", SOT235, {"IN": "+VBAT", "EN": "EN_SYS", "GND": "GND", "OUT": "+3V3", "NC": None})
+    s.ic("U4", "LDO_SOT235", "LP5907MFX-3.0", SOT235, {"IN": "+VBAT", "EN": "ANA_EN", "GND": "GND", "OUT": "+3V0_A", "NC": None})
+    s.r("R9", "100k", "ANA_EN", "GND")
+    s.c("C3", "10uF_16V", "+VBAT", "GND", fp=C0805)
+    s.c("C4", "1uF_16V", "+VBAT", "GND", fp=C0603)
     s.c("C5", "10uF_16V", "+3V3", "GND", fp=C0805)
     s.c("C6", "1uF_16V", "+3V3", "GND", fp=C0603)
-    s.c("C7", "1uF_16V", "+VSYS", "GND", fp=C0603)
+    s.c("C7", "1uF_16V", "+VBAT", "GND", fp=C0603)
     s.c("C8", "2u2_16V", "+3V0_A", "GND", fp=C0603)
-    s.r("R6", "100k_1%", "+VSYS", "VBAT_SENSE")
+    s.r("R6", "100k_1%", "EN_SYS", "VBAT_SENSE")
     s.r("R7", "100k_1%", "VBAT_SENSE", "GND")
     s.c("C9", "100nF", "VBAT_SENSE", "GND")
     s.flag("+3V3"); s.flag("+3V0_A")
@@ -97,7 +102,7 @@ def sheet_mcu(d):
                  "13": "USB_DN", "14": "USB_DP",
                  "18": "ADC_CS", "19": "ADC_MOSI", "20": "ADC_SCK", "21": "ADC_MISO", "22": "ADC_DRDY",
                  "17": "ADC_CLK", "12": "ADC_RST",
-                 "4": "CAL1", "5": "CAL2", "6": "LED_A", "7": "LED_B", "8": "BUTTON", "39": "VBAT_SENSE"})
+                 "4": "CAL1", "5": "CAL2", "6": "LED_A", "7": "LED_B", "8": "BUTTON", "39": "VBAT_SENSE", "9": "ANA_EN"})
     s.ic("U5", "RF_Module:ESP32-S3-WROOM-1", "ESP32-S3-WROOM-1-N16R8", "RF_Module:ESP32-S3-WROOM-1", nets)
     s.c("C10", "22uF_10V", "+3V3", "GND", fp=C0805)
     s.c("C11", "100nF", "+3V3", "GND")

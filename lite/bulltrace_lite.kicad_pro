@@ -367,10 +367,6 @@
       {
         "netclass": "Medium",
         "pattern": "BAT_RAW"
-      },
-      {
-        "netclass": "Medium",
-        "pattern": "+VSYS"
       }
     ]
   },
