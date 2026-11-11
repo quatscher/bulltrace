@@ -89,6 +89,8 @@ def build(placement, outline=(120.0, 80.0), origin=(100.0, 60.0)):
         f.SetReference(ref)
         f.SetValue(part.value)
         f.SetPath(pcbnew.KIID_PATH("/%s/%s" % (sheet.uuid, kigen.uid(sheet.name, "sym", ref))))
+        if part.dnp:
+            f.SetDNP(True)      # Alternativbestueckung: Footprint vorhanden, wird nicht bestueckt
         board.Add(f)
         pinmap = d.resolve(part)
         for pad in f.Pads():

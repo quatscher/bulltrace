@@ -281,6 +281,22 @@ def hand_tracks(board):
         _track(board, pcbnew.VECTOR2I(MM(x1), MM(y1)), pcbnew.VECTOR2I(MM(x2), MM(y2)), 0.15, setnet)
 
 
+def remove_dangling(board):
+    """Leiterbahnstummel entfernen, die der Autorouter bei Nachläufen gelegentlich stehen lässt."""
+    removed = 0
+    for _ in range(6):
+        board.BuildConnectivity()
+        conn = board.GetConnectivity()
+        bad = [t for t in board.GetTracks()
+               if t.Type() == pcbnew.PCB_TRACE_T and conn.TestTrackEndpointDangling(t, False)]
+        if not bad:
+            break
+        for t in bad:
+            board.Remove(t)
+        removed += len(bad)
+    print("entfernte Leiterbahnstummel:", removed)
+
+
 def place_refs(board):
     """Bauteilbezeichner so setzen, dass sie weder Bauteile noch einander überdecken.
 
@@ -330,7 +346,16 @@ def place_refs(board):
 
 def main():
     step = sys.argv[1] if len(sys.argv) > 1 else "finish"
+    if step == "finish":
+        # Stummel in einem eigenen Prozess entfernen: nach dem Loeschen von Bahnen liefert pcbnew
+        # im selben Prozess ungueltige Objekte.
+        import subprocess
+        subprocess.run([sys.executable, os.path.abspath(__file__), "clean"], check=True)
     board = pcbnew.LoadBoard(PCB)
+    if step == "clean":
+        remove_dangling(board)
+        pcbnew.SaveBoard(PCB, board)
+        return
     if step == "stitch":
         stitch(board)
         hand_tracks(board)

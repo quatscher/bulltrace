@@ -73,6 +73,7 @@ def sheet01(d):
 
     s.block("1.1 USB-C-Ladeeingang und LiPo-Lader (TP4056, ca. 580 mA)",
             "CC1/CC2 je 5,1 k nach Masse (USB-C-Senke). CE an VCC, TEMP an Masse (kein NTC).\n"
+            "Akku MUSS eine eigene Schutzschaltung haben (kein Unterspannungsschutz auf der Platine). Zum Laden Geraet ausschalten.\n"
             "Q1 = Verpolschutz Akku. J5 = externer Ein/Aus-Schalter (Gehäuse), schaltet +VBAT auf +VSYS.")
     s.ic("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "USB_C_16P",
          "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12",
@@ -110,7 +111,7 @@ def sheet01(d):
     s.l("L1", "2u2_Isat>=9A", "+VSYS", "BST_SW", fp="Inductor_SMD:L_Coilcraft_XAL5030-XXX")
     s.c("C3", "22uF_10V_X7R", "+VSYS", "DGND", fp=C1206)
     s.c("C4", "100nF", "+VSYS", "DGND")
-    s.c("C5", "2u2_10V", "BST_VCC", "DGND", fp=C0603)
+    s.c("C5", "4u7_16V", "BST_VCC", "DGND", fp=C0603)
     s.c("C6", "100nF", "BST_BOOT", "BST_SW")
     s.c("C7", "47nF", "BST_SS", "DGND")
     s.r("R12", "100k", "+VSYS", "BST_EN", fp=R0603)   # EN ueber Widerstand: kein breiter Leiter am feinen Pin
@@ -125,6 +126,10 @@ def sheet01(d):
     s.c("C10", "22uF_16V_X7R", "+5V_DIG", "DGND", fp=C1206)
     s.c("C12", "1uF_16V", "+5V_DIG", "DGND", fp=C0603)
     s.flag("+5V_DIG")
+    # Akkuspannung halbiert an den Teensy (Pin 14 = A0): Firmware kann vor Tiefentladung warnen
+    s.r("R13", "100k_1%", "+VSYS", "VBAT_SENSE", fp=R0603)
+    s.r("R14", "100k_1%", "VBAT_SENSE", "DGND")
+    s.c("C92", "100nF", "VBAT_SENSE", "DGND")
 
     s.block("1.3 3,3-V-Logikversorgung AMS1117-3.3 (ESP32 + ADC-Digitalseite)",
             "Tab = VOUT (nicht Masse!). Ausgang braucht Tantal 22 uF. Der 3V3-Pin des Teensy bleibt unbeschaltet.")
@@ -135,9 +140,9 @@ def sheet01(d):
     s.c("C15", "100nF", "+3V3", "DGND")
     s.flag("+3V3")
 
-    s.block("1.4 +/-15-V-Wandler TPS65131 (Aufwaerts + invertierend, je 4,7 uH und Schottky)",
-            "+: 1,213 V x (1 + 1M/88,7k) = +14,9 V.   -: -1,213 V x 1,3M/107k = -14,7 V (R25 geht an VREF, nicht an Masse).\n"
-            "PSP/PSN an Masse = feste Frequenz. ENP/ENN liegen an der gefilterten Versorgung PN_VIN. Netznamen +12V_RAW/-12V_RAW = Rohspannungen (ca. +/-15 V) vor den LDOs.\n"
+    s.block("1.4 +/-14-V-Wandler TPS65131 (Aufwaerts + invertierend, je 4,7 uH und Schottky)",
+            "+: 1,213 V x (1 + 1M/95,3k) = +13,9 V.   -: -1,213 V x 1,24M/107k = -14,1 V (R25 geht an VREF, nicht an Masse). IC-Grenze: +/-15 V.\n"
+            "Notbetrieb bei Stoerproblemen: R20 entfernen (Wandler aus) und +/-14 V vom Labornetzteil an TP12/TP13 einspeisen. PSP/PSN an Masse = feste Frequenz. ENP/ENN liegen an der gefilterten Versorgung PN_VIN. Netznamen +12V_RAW/-12V_RAW = Rohspannungen (ca. +/-14 V) vor den LDOs.\n"
             "LAYOUT: Spulen, Dioden, Ein- und Ausgangskondensatoren so dicht wie moeglich am IC, durchgehende Masseflaeche unter dem IC.")
     s.ic("U4", "TPS65131", "TPS65131RGER", "Package_DFN_QFN:VQFN-24-1EP_4x4mm_P0.5mm_EP2.45x2.45mm_ThermalVias",
          {"4": "PN_VIN", "5": "+5V_DIG", "6": "+5V_DIG", "8": "PN_VIN", "10": "PN_VIN", "9": "DGND", "11": "DGND",
@@ -157,11 +162,11 @@ def sheet01(d):
     s.c("C20", "10nF", "PN_CP", "DGND")
     s.c("C21", "4n7_C0G", "PN_CN", "DGND", fp=C0603)
     s.r("R22", "1M0_1%", "+12V_RAW", "PN_FBP")
-    s.r("R23", "88k7_1%", "PN_FBP", "DGND")
+    s.r("R23", "95k3_1%", "PN_FBP", "DGND")
     s.c("C22", "6p8_C0G", "+12V_RAW", "PN_FBP")
-    s.r("R24", "1M3_1%", "-12V_RAW", "PN_FBN")
+    s.r("R24", "1M24_1%", "-12V_RAW", "PN_FBN")
     s.r("R25", "107k_1%", "PN_FBN", "PN_VREF")
-    s.c("C23", "5p6_C0G", "-12V_RAW", "PN_FBN")
+    s.c("C23", "6p2_C0G", "-12V_RAW", "PN_FBN")
     s.c("C24", "10uF_25V_X7R", "+12V_RAW", "DGND", fp=C1206)
     s.c("C25", "10uF_25V_X7R", "+12V_RAW", "DGND", fp=C1206)
     s.c("C26", "10uF_25V_X7R", "-12V_RAW", "DGND", fp=C1206)
@@ -190,15 +195,16 @@ def sheet01(d):
     s.r("R29", "12k4_1%", "LDO_P_PGFB", "AGND")
     s.r("R30", "432k_1%", "-12V_CLEAN", "LDO_N_PGFB")
     s.r("R31", "12k4_1%", "LDO_N_PGFB", "AGND")
-    s.c("C32", "10uF_25V_X7R", "+12V_CLEAN", "AGND", fp=C1206)
-    s.c("C33", "10uF_25V_X7R", "-12V_CLEAN", "AGND", fp=C1206)
+    s.c("C32", "22uF_25V_X5R", "+12V_CLEAN", "AGND", fp=C1206)
+    s.c("C33", "22uF_25V_X5R", "-12V_CLEAN", "AGND", fp=C1206)
     s.flag("LDO_P_IN"); s.flag("LDO_N_IN"); s.flag("+12V_CLEAN"); s.flag("-12V_CLEAN"); s.flag("AGND")
 
     s.block("1.6 Praezisionsreferenz REF5040 (4,096 V) und saubere Analog-Hilfsspannungen",
             "+5V_A (aus +12V_CLEAN) versorgt Filter/ADC-Treiber: dessen Ausgang kann so nie ueber 5 V -> Schutz des ADC-Eingangs.\n"
             "+3V3_A versorgt AVDD des ADS8866 (zulaessig 2,7-3,6 V, absolut max. 4 V!).")
     s.ic("U7", "REF5040", "REF5040AIDGKR", "Package_SO:VSSOP-8_3x3mm_P0.65mm",
-         {"2": "+12V_CLEAN", "5": "REF_NR", "3": None, "1": None, "6": "+4V096_REF", "4": "AGND", "7": None, "8": None})
+         {"2": "+12V_CLEAN", "5": "REF_NR", "3": None, "1": None, "6": "REF_OUT", "4": "AGND", "7": None, "8": None})
+    s.r("R34", "1R0", "REF_OUT", "+4V096_REF", fp=R0603)   # ESR-Ersatz: REF5040 will 1-1,5 Ohm am Ausgangskondensator
     s.ic("U13", "LP2985", "LP2985-50DBVR", SOT235,
          {"VIN": "+12V_CLEAN", "ON/~{OFF}": "+12V_CLEAN", "GND": "AGND", "VOUT": "+5V_A", "BYPASS": "LDO5A_BYP"})
     s.ic("U14", "LP2985", "LP2985-33DBVR", SOT235,
@@ -229,14 +235,21 @@ def sheet01(d):
 def sheet02(d):
     s = d.sheet("02_dms_input", "DMS-Eingang: Brueckenergaenzung, HF-Filter, Eingangsschutz")
     s.block("2.1 Brueckenergaenzung und Eingangsschutz",
-            "R_bridge: 350R 0,05 % 5 ppm/K - definieren die Brueckensymmetrie, NICHT durch guenstigere ersetzen.\n"
-            "Schutz: 220R Serie begrenzt den Strom, BAV199 (leckstromarm) klemmt auf +/-12V_CLEAN. INA849: max. +/-1 V differentiell, 10 mA.\n"
+            "R40/R41: 350R 0,05 % 5 ppm/K - definieren die Brueckensymmetrie, NICHT durch guenstigere ersetzen.\n"
+            "Standard wie beim Pressure Trace: EIN Messstreifen (350R, quer zur Laufachse ueber der Patronenlagermitte) zwischen Speisung und SIG+.\n"
+            "Der Vergleichszweig R41B/R41 sitzt fest auf der Platine; SIG- (J3 Pin 4) bleibt dann am Stecker frei.\n"
+            "Variante mit zweitem Streifen statt R41B (Speisung -> SIG-): R41B nicht bestuecken. Erfahrung anderer Erbauer: bewegte Kompensationsstreifen rauschen beim Rueckstoss.\n"
+            "Schutz: 220R Serie begrenzt den Strom, D5/D6 klemmen auf +/-12V_CLEAN, D8 begrenzt die Differenzspannung auf ca. 0,6 V (INA849: max. +/-1 V, 10 mA).\n"
             "HF-Filter: 2n2 differentiell + 2 x 220p gegen AGND, alle C0G (X7R waere mikrofonisch). Grenzfrequenz ca. 85 kHz.\n"
             "LAYOUT: SIG_P/SIG_N als eng gefuehrtes, symmetrisches Paar; Guard/AGND-Flaeche drumherum, weit weg von den Schaltreglern.")
     s.ic("D5", "BAV199", "BAV199", SOT23, {"COM": "INA_IN_P", "K": "+12V_CLEAN", "A": "-12V_CLEAN"})
     s.ic("D6", "BAV199", "BAV199", SOT23, {"COM": "INA_IN_N", "K": "+12V_CLEAN", "A": "-12V_CLEAN"})
+    # antiparallel zwischen den Eingaengen: INA849 vertraegt bei G > 50 nur +/-1 V Differenzspannung
+    s.ic("D8", "BAV199", "BAV199", SOT23, {"COM": "INA_IN_P", "K": "INA_IN_N", "A": "INA_IN_N"})
     s.r("R40", "350R_0.05%_5ppm", "SIG_P", "AGND", fp=R0805)
     s.r("R41", "350R_0.05%_5ppm", "SIG_N", "AGND", fp=R0805)
+    # Fester Vergleichszweig auf der Platine (Viertelbruecke mit einem Messstreifen am Lauf)
+    s.r("R41B", "350R_0.05%_5ppm", "+5V_BRIDGE", "SIG_N", fp=R0805)
     s.r("R42", "220R_0.1%_25ppm", "SIG_P", "INA_IN_P", fp=R0603)
     s.r("R43", "220R_0.1%_25ppm", "SIG_N", "INA_IN_N", fp=R0603)
     s.c("C50", "220pF_C0G", "INA_IN_P", "AGND", fp=C0603)
@@ -254,14 +267,16 @@ def sheet02(d):
 
 
 def sheet03(d):
-    s = d.sheet("03_amplifier", "Instrumentenverstaerker INA849 (G = 100)")
+    s = d.sheet("03_amplifier", "Instrumentenverstaerker INA849 (G = 200)")
     s.block("3.1 INA849",
-            "G = 1 + 6k/Rg = 1 + 6000/60,4 = 100,3.  REF liegt auf gepufferten 2,048 V (INA_REF).\n"
+            "G = 1 + 6k/Rg = 1 + 6000/30,1 = 200,3.  REF liegt auf gepufferten 2,048 V (INA_REF).\n"
+            "Auslegung: ca. 750 Mikrodehnung (Gewehrpatrone) -> 1,5 mV an der Bruecke -> 0,3 V am ADC. Ruheversatz durch Streifentoleranz (0,3 %) bis ca. +/-0,7 V;\n"
+            "die Firmware zieht den Ruhepegel vor dem Schuss ab. Fuer mehr Aufloesung Rg = 20R (G = 300), fuer mehr Reserve 60R4 (G = 100).\n"
             "LAYOUT: Rg < 5 mm an Pin 2/3, minimale und symmetrische Streukapazitaet, keine Vias. 100 nF direkt an den Versorgungspins.")
     s.ic("U15", "INA849", "INA849IDR", SOIC8,
          {"+IN": "INA_IN_P", "-IN": "INA_IN_N", "2": "RG_A", "3": "RG_B",
           "OUT": "INA_OUT", "REF": "INA_REF", "+VS": "+12V_CLEAN", "-VS": "-12V_CLEAN"})
-    s.r("R50", "60R4_0.05%_10ppm", "RG_A", "RG_B", fp=R0805)
+    s.r("R50", "30R1_0.05%_10ppm", "RG_A", "RG_B", fp=R0805)
     s.c("C60", "100nF_25V", "+12V_CLEAN", "AGND", fp=C0603)
     s.c("C61", "10uF_25V_X7R", "+12V_CLEAN", "AGND", fp=C1206)
     s.c("C62", "100nF_25V", "-12V_CLEAN", "AGND", fp=C0603)
@@ -293,19 +308,23 @@ def sheet05(d):
     s = d.sheet("05_adc", "ADC ADS8866 (16 Bit, 100 kSPS, 3-Draht-Betrieb)")
     s.block("5.1 ADS8866",
             "AVDD = +3V3_A (2,7-3,6 V!), DVDD = +3V3 ueber 10R entkoppelt, REF = 4,096 V. DIN fest an DVDD = 3-Draht-CS-Betrieb.\n"
-            "Eingang: 68R + 10 nF C0G; 68R begrenzt zusaetzlich den Strom in die Schutzdioden (< 10 mA bei 5 V Treiberausgang).\n"
+            "Eingang: 68R + 10 nF C0G; 68R begrenzt den Strom in die Schutzdioden (< 10 mA bei 5 V Treiberausgang), D9 entlastet sie beim Einschalten.\n"
+            "R71/R72 = 470R: begrenzen den Strom, falls der Teensy (am USB) Pegel anlegt, waehrend die Platine aus ist.\n"
             "LAYOUT: C80 (10 uF) < 2,5 mm am REF-Pin, C81/C82 < 5 mm an AVDD/DVDD ohne Via dazwischen. Sternpunkt AGND/DGND nahe Pin 5.")
     s.ic("U10", "ADS8866", "ADS8866IDGSR", "Package_SO:MSOP-10_3x3mm_P0.5mm",
          {"AINP": "ADC_IN", "AINN": "AGND", "REF": "+4V096_REF", "AVDD": "+3V3_A", "GND": "AGND",
           "CONVST": "ADC_CNV_R", "SCLK": "ADC_SCK_R", "DOUT": "ADC_SDO_R", "DIN": "+3V3_ADC", "DVDD": "+3V3_ADC"})
     s.r("R74", "10R", "+3V3", "+3V3_ADC")
+    s.flag("+3V3_ADC")
     s.r("R70", "68R_1%", "FILTER_OUT", "ADC_IN", fp=R0603)
     s.c("C83", "10nF_C0G", "ADC_IN", "AGND", fp=C0603)
-    s.c("C80", "10uF_16V_X7R", "+4V096_REF", "AGND", fp=C0805)
+    # leitet Ueberstrom am ADC vorbei in die Referenz (Einschalten: Treiber schon aktiv, Referenz noch nicht oben)
+    s.d("D9", "BAT54WS", "+4V096_REF", "ADC_IN", "Diode_SMD:D_SOD-323")
+    s.c("C80", "22uF_16V_X5R", "+4V096_REF", "AGND", fp=C0805)
     s.c("C81", "1uF_16V_X7R", "+3V3_A", "AGND", fp=C0603)
     s.c("C82", "1uF_16V_X7R", "+3V3_ADC", "AGND", fp=C0603)
-    s.r("R71", "33R", "ADC_CNV", "ADC_CNV_R")
-    s.r("R72", "33R", "ADC_SCK", "ADC_SCK_R")
+    s.r("R71", "470R", "ADC_CNV", "ADC_CNV_R")
+    s.r("R72", "470R", "ADC_SCK", "ADC_SCK_R")
     s.r("R73", "33R", "ADC_SDO_R", "ADC_SDO")
 
 
@@ -314,13 +333,13 @@ def sheet06(d):
     s.block("6.1 Teensy 4.1",
             "SPI1: 0 = CS1 (CONVST), 1 = MISO1, 27 = SCK1. Serial2: 7 = RX2, 8 = TX2. Der 3V3-Pin bleibt offen (eigener Regler des Teensy).\n"
             "D7 entkoppelt VIN: beim Flashen ueber USB speist der Teensy nicht in +5V_DIG zurueck.")
-    nets = {n: None for n in ["3V3", "3V3_2", "6", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23",
+    nets = {n: None for n in ["3V3", "3V3_2", "6", "13", "15", "16", "17", "18", "19", "20", "21", "22", "23",
                               "24", "25", "26", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41"]}
     nets.update({"GND": "DGND", "GND2": "DGND", "GND3": "DGND", "VIN": "TEENSY_VIN",
                  "0": "ADC_CNV", "1": "ADC_SDO", "27": "ADC_SCK",
                  "7": "UART2_RX", "8": "UART2_TX", "11": "ESP_BLE_CONNECTED", "12": "ONEWIRE",
                  "2": "LED_RED", "3": "LED_GREEN", "4": "LED_BLUE", "5": "LED_YELLOW",
-                 "9": "BUTTON_ARM", "10": "BUTTON_SAVE"})
+                 "9": "BUTTON_ARM", "10": "BUTTON_SAVE", "14": "VBAT_SENSE"})
     s.ic("U11", "Teensy41", "Teensy4.1", "pressure_trace:Teensy41", nets)
     s.d("D7", "B5819W_40V_1A", "TEENSY_VIN", "+5V_DIG", SOD123)
     s.c("C90", "10uF_16V_X7R", "TEENSY_VIN", "DGND", fp=C0805)
@@ -331,14 +350,14 @@ def sheet06(d):
 def sheet07(d):
     s = d.sheet("07_esp32", "ESP32-S3-WROOM-1U Funk-Koprozessor")
     s.block("7.1 ESP32-S3",
-            "J4 = Programmieranschluss (USB-Seriell-Adapter 3,3 V): GND, TXD0, RXD0, EN, IO0, 3V3.\n"
+            "J4 = Programmieranschluss (USB-Seriell-Adapter mit 3,3-V-Pegeln): GND, TXD0, RXD0, EN, IO0. Pin 6 ist frei - Adapter-Versorgung NICHT anschliessen.\n"
             "Antenne ueber U.FL nach aussen fuehren, ein Metallgehaeuse blockt sonst den Funk.")
     nets = {str(n): None for n in range(1, 42)}
     nets.update({"1": "DGND", "40": "DGND", "41": "DGND", "2": "+3V3", "3": "ESP_EN", "27": "ESP_IO0",
                  "36": "ESP_RXD0", "37": "ESP_TXD0", "10": "ESP_TX", "9": "ESP_RX", "4": "ESP_BLE_CONNECTED"})
     s.ic("U12", "RF_Module:ESP32-S3-WROOM-1", "ESP32-S3-WROOM-1U", "RF_Module:ESP32-S3-WROOM-1U", nets)
     s.ic("J4", "ESP_PROG_6P", "ESP_PROG", "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical",
-         {"GND": "DGND", "TXD0": "ESP_TXD0", "RXD0": "ESP_RXD0", "EN": "ESP_EN", "IO0": "ESP_IO0", "3V3": "+3V3"})
+         {"GND": "DGND", "TXD0": "ESP_TXD0", "RXD0": "ESP_RXD0", "EN": "ESP_EN", "IO0": "ESP_IO0", "3V3": None})
     s.c("C100", "22uF_10V_X7R", "+3V3", "DGND", fp=C1206)
     s.c("C101", "1uF_16V_X7R", "+3V3", "DGND", fp=C0603)
     s.c("C102", "100nF", "+3V3", "DGND")
@@ -364,7 +383,7 @@ def sheet08(d):
 
     s.block("8.2 Status-LEDs und Taster")
     for i, (col, net) in enumerate([("rot", "LED_RED"), ("gruen", "LED_GREEN"), ("blau", "LED_BLUE"), ("gelb", "LED_YELLOW")]):
-        s.r("R%d" % (90 + i), "330R", net, "LED%d_A" % (i + 1))
+        s.r("R%d" % (90 + i), "100R" if col in ("gruen", "blau") else "330R", net, "LED%d_A" % (i + 1))
         s.led("D%d" % (10 + i), "LED_" + col, "DGND", "LED%d_A" % (i + 1), fp=LED0603)
     for i, net in enumerate(["BUTTON_ARM", "BUTTON_SAVE"]):
         s.two("SW%d" % (i + 1), "Switch:SW_Push", "Taster", "Button_Switch_SMD:SW_SPST_TL3342", net, "DGND")

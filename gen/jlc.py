@@ -37,7 +37,7 @@ def main():
     d = design.build()
     groups = {}
     for ref, (sheet, part) in d.refs.items():
-        if ref.startswith("#") or ref in HAND or ref.startswith("TP"):
+        if ref.startswith("#") or ref in HAND or ref.startswith("TP") or part.dnp:
             continue
         groups.setdefault((part.value, part.fp.split(":")[1]), []).append(ref)
 
@@ -61,7 +61,7 @@ def main():
         w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
         for row in csv.DictReader(fh):
             ref = row["Ref"]
-            if ref in HAND or ref.startswith(("TP", "H")):
+            if ref in HAND or ref.startswith(("TP", "H")) or d.refs[ref][1].dnp:
                 continue
             placed.add(ref)
             w.writerow([ref, row["PosX"] + "mm", row["PosY"] + "mm", "Top" if row["Side"] == "top" else "Bottom", row["Rot"]])

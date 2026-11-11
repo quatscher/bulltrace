@@ -2228,36 +2228,9 @@
 			)
 		)
 	)
-	(wire
-		(pts
-			(xy 228.6 53.34)
-			(xy 231.14 53.34)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "0c65238e-203c-557b-934b-723debf69324")
-	)
-	(global_label "+3V3"
-		(shape bidirectional)
-		(at 231.14 53.34 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "720789eb-acf9-5ba9-ab1a-1f7bf0fc8edb")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 231.14 53.34 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
+	(no_connect
+		(at 228.6 53.34)
+		(uuid "d05752af-a7d5-5c89-9f94-d9e72d199987")
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -3318,7 +3291,7 @@
 		)
 		(uuid "ae0993ba-6c9c-578a-908f-eb303b2ee4de")
 	)
-	(text "J4 = Programmieranschluss (USB-Seriell-Adapter 3,3 V): GND, TXD0, RXD0, EN, IO0, 3V3.\nAntenne ueber U.FL nach aussen fuehren, ein Metallgehaeuse blockt sonst den Funk."
+	(text "J4 = Programmieranschluss (USB-Seriell-Adapter mit 3,3-V-Pegeln): GND, TXD0, RXD0, EN, IO0. Pin 6 ist frei - Adapter-Versorgung NICHT anschliessen.\nAntenne ueber U.FL nach aussen fuehren, ein Metallgehaeuse blockt sonst den Funk."
 		(exclude_from_sim no)
 		(at 25.4 28.53 0)
 		(effects

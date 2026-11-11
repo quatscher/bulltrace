@@ -31,9 +31,9 @@ C50   inp 0 220p
 C51   inn 0 220p
 C52   inp inn 2.2n
 
-* --- INA849, Rg = 60.4R -> G = 100.3
+* --- INA849, Rg = 30.1R -> G = 200.3
 XU15  inp inn vp12 vn12 ina_out inaref rgp rgn INA849
-R50   rgp rgn 60.4
+R50   rgp rgn 30.1
 
 * --- Sallen-Key 4. Ordnung, OPA2192 an +5V_A / AGND
 R60   ina_out f1m 4.75k
@@ -58,7 +58,7 @@ C83   adc 0 10n
 
 .control
 * Der DC-Arbeitspunkt konvergiert mit den PSpice-Modellen unter ngspice nicht; alles im Zeitbereich.
-* 1) Frequenzgang: Sinus 1 mV an der Brücke, Spitze-Spitze am ADC-Eingang (Sollverstärkung 0,5 x 100,3 = 34,0 dB)
+* 1) Frequenzgang: Sinus 1 mV an der Brücke, Spitze-Spitze am ADC-Eingang (Sollverstärkung 0,5 x 200,3 = 40,0 dB)
 foreach f 1000 5000 10000 20000 25000 30000 40000 50000 100000
   alter @vsin[sin] = [ 0 1m $f ]
   let tstop = 2m + 12/$f
@@ -69,7 +69,7 @@ foreach f 1000 5000 10000 20000 25000 30000 40000 50000 100000
   let gdb = 20*log10(vpp/2m)
   echo ERGEBNIS f=$f Hz  Verstaerkung $&gdb dB
 end
-* 2) Sprungantwort: 3 mV Sprung an der Brücke (entspricht ca. 0,15 V am ADC)
+* 2) Sprungantwort: 3 mV Sprung an der Brücke (entspricht ca. 0,3 V am ADC)
 alter @vsin[sin] = [ 0 0 1k ]
 alter @vpul[pulse] = [ 0 3m 0.2m 20u 20u 0.8m 10m ]
 tran 0.5u 1.6m
@@ -78,19 +78,7 @@ meas tran vend  find v(adc) at=0.95m
 meas tran vpeak max v(adc)
 let ueber = 100*(vpeak-vend)/(vend-vbase)
 echo ERGEBNIS Sprung: Ruhe $&vbase V, Endwert $&vend V, Spitze $&vpeak V, Ueberschwingen $&ueber Prozent
-* 3) Uebersteuerung: 300 mV an der Brücke -> INA849 laeuft in die Begrenzung, ADC-Eingang darf 4,396 V / 10 mA nicht ueberschreiten
-alter @vpul[pulse] = [ 0 300m 0.2m 20u 20u 0.8m 10m ]
-tran 0.5u 1.6m
-meas tran ina_max max v(ina_out)
-meas tran f_max max v(fout)
-meas tran adc_max max v(adc)
-echo ERGEBNIS Uebersteuerung positiv: INA $&ina_max V, Filterausgang $&f_max V, ADC-Knoten $&adc_max V
-alter @vpul[pulse] = [ 0 -300m 0.2m 20u 20u 0.8m 10m ]
-tran 0.5u 1.6m
-meas tran ina_min min v(ina_out)
-meas tran f_min min v(fout)
-meas tran adc_min min v(adc)
-echo ERGEBNIS Uebersteuerung negativ: INA $&ina_min V, Filterausgang $&f_min V, ADC-Knoten $&adc_min V
+* Uebersteuerung: eigene Datei overdrive_check.cir (nach mehreren alter-Befehlen liefert ngspice hier unzuverlaessige Werte)
 quit
 .endc
 .end

@@ -2176,9 +2176,36 @@
 		(at 101.6 68.58)
 		(uuid "3408f16a-cff1-5522-8b75-cde9409b0708")
 	)
-	(no_connect
-		(at 101.6 71.12)
-		(uuid "a8a7be52-0775-5917-b654-cf2a71a8ebfc")
+	(wire
+		(pts
+			(xy 101.6 71.12)
+			(xy 104.14 71.12)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f213920f-9ddd-574a-8535-039be4faa7a0")
+	)
+	(global_label "VBAT_SENSE"
+		(shape bidirectional)
+		(at 104.14 71.12 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "cc3a43c8-8d92-537c-90c9-ddc64cc8a362")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 104.14 71.12 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 	)
 	(no_connect
 		(at 101.6 73.66)
@@ -2652,8 +2679,8 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "144c8673-6178-5f15-b715-3c3582567846")
-		(property "Reference" "#FLG20"
+		(uuid "999d1961-427e-5eb6-a11b-e55056413305")
+		(property "Reference" "#FLG21"
 			(at 109.22 146.05 0)
 			(hide yes)
 			(effects
@@ -2700,12 +2727,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "4d5f93a6-5255-5b84-9a0c-975ecd76ec4d")
+			(uuid "d24237cf-6525-5b5d-acd4-d39ef32ce121")
 		)
 		(instances
 			(project "pressure_trace"
 				(path "/1532d1e3-2227-4e05-98ce-701ef23bfc11/593b049f-0951-5d0d-8095-56abf75b41e5"
-					(reference "#FLG20")
+					(reference "#FLG21")
 					(unit 1)
 				)
 			)
@@ -2720,7 +2747,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6efac35b-08c3-5118-bfde-e7b84437fde7")
+		(uuid "764af4b7-0fc0-5e2f-b4d3-c635cf06eaee")
 	)
 	(global_label "TEENSY_VIN"
 		(shape bidirectional)
@@ -2731,7 +2758,7 @@
 			)
 			(justify right)
 		)
-		(uuid "b1354516-02a8-53d0-bb2b-eebeeea2ed0f")
+		(uuid "f9da8965-b5e5-5af2-bab7-152bad091adf")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 106.68 149.86 0)
 			(hide yes)

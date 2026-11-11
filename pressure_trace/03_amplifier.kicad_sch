@@ -5,7 +5,7 @@
 	(uuid "c5a8cf81-4997-5ad0-8b29-c6940d3ced09")
 	(paper "A4")
 	(title_block
-		(title "Instrumentenverstaerker INA849 (G = 100)")
+		(title "Instrumentenverstaerker INA849 (G = 200)")
 		(company "BullTrace")
 	)
 	(lib_symbols
@@ -522,7 +522,7 @@
 	)
 	(symbol
 		(lib_id "pressure_trace_custom:INA849")
-		(at 88.9 45.72 0)
+		(at 88.9 50.8 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -530,7 +530,7 @@
 		(dnp no)
 		(uuid "06b5177d-49bf-54cc-850a-50da82e52472")
 		(property "Reference" "U15"
-			(at 88.9 35.56 0)
+			(at 88.9 40.64 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -538,7 +538,7 @@
 			)
 		)
 		(property "Value" "INA849IDR"
-			(at 88.9 53.34 0)
+			(at 88.9 58.42 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -546,7 +546,7 @@
 			)
 		)
 		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
-			(at 88.9 45.72 0)
+			(at 88.9 50.8 0)
 			(hide yes)
 			(effects
 				(font
@@ -555,7 +555,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 88.9 45.72 0)
+			(at 88.9 50.8 0)
 			(hide yes)
 			(effects
 				(font
@@ -564,7 +564,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 88.9 45.72 0)
+			(at 88.9 50.8 0)
 			(hide yes)
 			(effects
 				(font
@@ -607,8 +607,8 @@
 	)
 	(wire
 		(pts
-			(xy 76.2 40.64)
-			(xy 73.66 40.64)
+			(xy 76.2 45.72)
+			(xy 73.66 45.72)
 		)
 		(stroke
 			(width 0)
@@ -618,68 +618,6 @@
 	)
 	(global_label "INA_IN_P"
 		(shape bidirectional)
-		(at 73.66 40.64 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "2d96a017-d47a-5955-bdda-a143c9f6bfd3")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 73.66 40.64 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(wire
-		(pts
-			(xy 76.2 43.18)
-			(xy 73.66 43.18)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "34dce5ca-f52c-5cc5-af3f-bb0b595fb59e")
-	)
-	(global_label "INA_IN_N"
-		(shape bidirectional)
-		(at 73.66 43.18 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "20981b63-7599-5c26-b927-04086320245a")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 73.66 43.18 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(wire
-		(pts
-			(xy 76.2 45.72)
-			(xy 73.66 45.72)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "cc5721f6-9cfc-5da0-87e5-53ceedaf729a")
-	)
-	(global_label "RG_A"
-		(shape bidirectional)
 		(at 73.66 45.72 180)
 		(effects
 			(font
@@ -687,7 +625,7 @@
 			)
 			(justify right)
 		)
-		(uuid "bf7b2834-e4f8-534c-ad0a-da068c200f9a")
+		(uuid "2d96a017-d47a-5955-bdda-a143c9f6bfd3")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 73.66 45.72 0)
 			(hide yes)
@@ -707,9 +645,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c93d3eb7-8781-56f1-af9c-7313a4a3f970")
+		(uuid "34dce5ca-f52c-5cc5-af3f-bb0b595fb59e")
 	)
-	(global_label "RG_B"
+	(global_label "INA_IN_N"
 		(shape bidirectional)
 		(at 73.66 48.26 180)
 		(effects
@@ -718,7 +656,7 @@
 			)
 			(justify right)
 		)
-		(uuid "5e6b5d05-97f2-52c3-8713-e64aef2397e8")
+		(uuid "20981b63-7599-5c26-b927-04086320245a")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 73.66 48.26 0)
 			(hide yes)
@@ -731,27 +669,27 @@
 	)
 	(wire
 		(pts
-			(xy 101.6 40.64)
-			(xy 104.14 40.64)
+			(xy 76.2 50.8)
+			(xy 73.66 50.8)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "34940e05-7b30-5b9a-ab8b-1f77bc3023c8")
+		(uuid "cc5721f6-9cfc-5da0-87e5-53ceedaf729a")
 	)
-	(global_label "INA_OUT"
+	(global_label "RG_A"
 		(shape bidirectional)
-		(at 104.14 40.64 0)
+		(at 73.66 50.8 180)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left)
+			(justify right)
 		)
-		(uuid "6cd38ad5-9935-5e0f-a108-a1a21e6608a3")
+		(uuid "bf7b2834-e4f8-534c-ad0a-da068c200f9a")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 104.14 40.64 0)
+			(at 73.66 50.8 0)
 			(hide yes)
 			(effects
 				(font
@@ -762,27 +700,27 @@
 	)
 	(wire
 		(pts
-			(xy 101.6 43.18)
-			(xy 104.14 43.18)
+			(xy 76.2 53.34)
+			(xy 73.66 53.34)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "217f7e5e-2bd7-5936-b3f2-b38ceac2293b")
+		(uuid "c93d3eb7-8781-56f1-af9c-7313a4a3f970")
 	)
-	(global_label "INA_REF"
+	(global_label "RG_B"
 		(shape bidirectional)
-		(at 104.14 43.18 0)
+		(at 73.66 53.34 180)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left)
+			(justify right)
 		)
-		(uuid "f6701781-4517-5d04-bb34-f41f4a5ddcfa")
+		(uuid "5e6b5d05-97f2-52c3-8713-e64aef2397e8")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 104.14 43.18 0)
+			(at 73.66 53.34 0)
 			(hide yes)
 			(effects
 				(font
@@ -800,9 +738,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8865ed6a-9347-5a99-a0d4-0315c1c0a9f0")
+		(uuid "34940e05-7b30-5b9a-ab8b-1f77bc3023c8")
 	)
-	(global_label "+12V_CLEAN"
+	(global_label "INA_OUT"
 		(shape bidirectional)
 		(at 104.14 45.72 0)
 		(effects
@@ -811,7 +749,7 @@
 			)
 			(justify left)
 		)
-		(uuid "3ddca813-61c3-5dc7-b03e-43dedbe5f0b4")
+		(uuid "6cd38ad5-9935-5e0f-a108-a1a21e6608a3")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 104.14 45.72 0)
 			(hide yes)
@@ -831,9 +769,9 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5b599a7a-4ec7-53b1-a8b0-d19d2cae0daf")
+		(uuid "217f7e5e-2bd7-5936-b3f2-b38ceac2293b")
 	)
-	(global_label "-12V_CLEAN"
+	(global_label "INA_REF"
 		(shape bidirectional)
 		(at 104.14 48.26 0)
 		(effects
@@ -842,7 +780,7 @@
 			)
 			(justify left)
 		)
-		(uuid "1d207515-4cd7-5562-8a49-9c1d201f81bd")
+		(uuid "f6701781-4517-5d04-bb34-f41f4a5ddcfa")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 104.14 48.26 0)
 			(hide yes)
@@ -853,9 +791,71 @@
 			)
 		)
 	)
+	(wire
+		(pts
+			(xy 101.6 50.8)
+			(xy 104.14 50.8)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8865ed6a-9347-5a99-a0d4-0315c1c0a9f0")
+	)
+	(global_label "+12V_CLEAN"
+		(shape bidirectional)
+		(at 104.14 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "3ddca813-61c3-5dc7-b03e-43dedbe5f0b4")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 104.14 50.8 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 101.6 53.34)
+			(xy 104.14 53.34)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5b599a7a-4ec7-53b1-a8b0-d19d2cae0daf")
+	)
+	(global_label "-12V_CLEAN"
+		(shape bidirectional)
+		(at 104.14 53.34 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "1d207515-4cd7-5562-8a49-9c1d201f81bd")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 104.14 53.34 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
 	(symbol
 		(lib_id "Device:R")
-		(at 38.1 96.52 0)
+		(at 38.1 101.6 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -863,7 +863,7 @@
 		(dnp no)
 		(uuid "916586a6-9701-5411-87b3-f14b808c9aa5")
 		(property "Reference" "R50"
-			(at 40.64 95.25 0)
+			(at 40.64 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -871,8 +871,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "60R4_0.05%_10ppm"
-			(at 40.64 97.79 0)
+		(property "Value" "30R1_0.05%_10ppm"
+			(at 40.64 102.87 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -881,7 +881,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 38.1 96.52 0)
+			(at 38.1 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -890,7 +890,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 38.1 96.52 0)
+			(at 38.1 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -899,7 +899,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 38.1 96.52 0)
+			(at 38.1 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -924,8 +924,8 @@
 	)
 	(wire
 		(pts
-			(xy 38.1 92.71)
-			(xy 38.1 90.17)
+			(xy 38.1 97.79)
+			(xy 38.1 95.25)
 		)
 		(stroke
 			(width 0)
@@ -935,7 +935,7 @@
 	)
 	(global_label "RG_A"
 		(shape bidirectional)
-		(at 38.1 90.17 90)
+		(at 38.1 95.25 90)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -944,7 +944,7 @@
 		)
 		(uuid "1f956028-1372-5cd7-a354-5791a5766f50")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 38.1 90.17 0)
+			(at 38.1 95.25 0)
 			(hide yes)
 			(effects
 				(font
@@ -955,8 +955,8 @@
 	)
 	(wire
 		(pts
-			(xy 38.1 100.33)
-			(xy 38.1 102.87)
+			(xy 38.1 105.41)
+			(xy 38.1 107.95)
 		)
 		(stroke
 			(width 0)
@@ -966,7 +966,7 @@
 	)
 	(global_label "RG_B"
 		(shape bidirectional)
-		(at 38.1 102.87 270)
+		(at 38.1 107.95 270)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -975,7 +975,7 @@
 		)
 		(uuid "992d49bc-82ee-51db-b65f-4e62fffedbc0")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 38.1 102.87 0)
+			(at 38.1 107.95 0)
 			(hide yes)
 			(effects
 				(font
@@ -986,7 +986,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 60.96 96.52 0)
+		(at 60.96 101.6 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -994,7 +994,7 @@
 		(dnp no)
 		(uuid "f7cea6b9-39d6-545f-bcb8-c5718eb0c0ca")
 		(property "Reference" "C60"
-			(at 63.5 95.25 0)
+			(at 63.5 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1003,7 +1003,7 @@
 			)
 		)
 		(property "Value" "100nF_25V"
-			(at 63.5 97.79 0)
+			(at 63.5 102.87 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1012,7 +1012,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
-			(at 60.96 96.52 0)
+			(at 60.96 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1021,7 +1021,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 60.96 96.52 0)
+			(at 60.96 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1030,7 +1030,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 60.96 96.52 0)
+			(at 60.96 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1055,8 +1055,8 @@
 	)
 	(wire
 		(pts
-			(xy 60.96 92.71)
-			(xy 60.96 90.17)
+			(xy 60.96 97.79)
+			(xy 60.96 95.25)
 		)
 		(stroke
 			(width 0)
@@ -1066,7 +1066,7 @@
 	)
 	(global_label "+12V_CLEAN"
 		(shape bidirectional)
-		(at 60.96 90.17 90)
+		(at 60.96 95.25 90)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1075,7 +1075,7 @@
 		)
 		(uuid "2398641a-6fc4-5f43-92a8-64829fc34bd6")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 60.96 90.17 0)
+			(at 60.96 95.25 0)
 			(hide yes)
 			(effects
 				(font
@@ -1086,8 +1086,8 @@
 	)
 	(wire
 		(pts
-			(xy 60.96 100.33)
-			(xy 60.96 102.87)
+			(xy 60.96 105.41)
+			(xy 60.96 107.95)
 		)
 		(stroke
 			(width 0)
@@ -1097,7 +1097,7 @@
 	)
 	(global_label "AGND"
 		(shape bidirectional)
-		(at 60.96 102.87 270)
+		(at 60.96 107.95 270)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1106,7 +1106,7 @@
 		)
 		(uuid "827d4706-8b70-5683-899d-b0f8ec9500bb")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 60.96 102.87 0)
+			(at 60.96 107.95 0)
 			(hide yes)
 			(effects
 				(font
@@ -1117,7 +1117,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 83.82 96.52 0)
+		(at 83.82 101.6 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1125,7 +1125,7 @@
 		(dnp no)
 		(uuid "f5eb19d1-674b-5bb0-b1bb-422fca51411c")
 		(property "Reference" "C61"
-			(at 86.36 95.25 0)
+			(at 86.36 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1134,7 +1134,7 @@
 			)
 		)
 		(property "Value" "10uF_25V_X7R"
-			(at 86.36 97.79 0)
+			(at 86.36 102.87 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1143,7 +1143,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
-			(at 83.82 96.52 0)
+			(at 83.82 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1152,7 +1152,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 83.82 96.52 0)
+			(at 83.82 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1161,7 +1161,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 83.82 96.52 0)
+			(at 83.82 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1186,8 +1186,8 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 92.71)
-			(xy 83.82 90.17)
+			(xy 83.82 97.79)
+			(xy 83.82 95.25)
 		)
 		(stroke
 			(width 0)
@@ -1197,7 +1197,7 @@
 	)
 	(global_label "+12V_CLEAN"
 		(shape bidirectional)
-		(at 83.82 90.17 90)
+		(at 83.82 95.25 90)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1206,7 +1206,7 @@
 		)
 		(uuid "c4db19a6-acd8-5d95-8d06-bc5396b27e0b")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 83.82 90.17 0)
+			(at 83.82 95.25 0)
 			(hide yes)
 			(effects
 				(font
@@ -1217,8 +1217,8 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 100.33)
-			(xy 83.82 102.87)
+			(xy 83.82 105.41)
+			(xy 83.82 107.95)
 		)
 		(stroke
 			(width 0)
@@ -1228,7 +1228,7 @@
 	)
 	(global_label "AGND"
 		(shape bidirectional)
-		(at 83.82 102.87 270)
+		(at 83.82 107.95 270)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1237,7 +1237,7 @@
 		)
 		(uuid "75186f02-c884-5f41-a00e-621b0eaf2e71")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 83.82 102.87 0)
+			(at 83.82 107.95 0)
 			(hide yes)
 			(effects
 				(font
@@ -1248,7 +1248,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 106.68 96.52 0)
+		(at 106.68 101.6 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1256,7 +1256,7 @@
 		(dnp no)
 		(uuid "758b05cd-a147-5e5b-9847-ce6ed9435f3e")
 		(property "Reference" "C62"
-			(at 109.22 95.25 0)
+			(at 109.22 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1265,7 +1265,7 @@
 			)
 		)
 		(property "Value" "100nF_25V"
-			(at 109.22 97.79 0)
+			(at 109.22 102.87 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1274,7 +1274,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
-			(at 106.68 96.52 0)
+			(at 106.68 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1283,7 +1283,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 106.68 96.52 0)
+			(at 106.68 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1292,7 +1292,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 106.68 96.52 0)
+			(at 106.68 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1317,8 +1317,8 @@
 	)
 	(wire
 		(pts
-			(xy 106.68 92.71)
-			(xy 106.68 90.17)
+			(xy 106.68 97.79)
+			(xy 106.68 95.25)
 		)
 		(stroke
 			(width 0)
@@ -1328,7 +1328,7 @@
 	)
 	(global_label "-12V_CLEAN"
 		(shape bidirectional)
-		(at 106.68 90.17 90)
+		(at 106.68 95.25 90)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1337,7 +1337,7 @@
 		)
 		(uuid "2c9d35ae-369d-538d-b4af-17c8a1fc0769")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 106.68 90.17 0)
+			(at 106.68 95.25 0)
 			(hide yes)
 			(effects
 				(font
@@ -1348,8 +1348,8 @@
 	)
 	(wire
 		(pts
-			(xy 106.68 100.33)
-			(xy 106.68 102.87)
+			(xy 106.68 105.41)
+			(xy 106.68 107.95)
 		)
 		(stroke
 			(width 0)
@@ -1359,7 +1359,7 @@
 	)
 	(global_label "AGND"
 		(shape bidirectional)
-		(at 106.68 102.87 270)
+		(at 106.68 107.95 270)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1368,7 +1368,7 @@
 		)
 		(uuid "cd144081-26c3-51f2-9b5d-486b79f85805")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 106.68 102.87 0)
+			(at 106.68 107.95 0)
 			(hide yes)
 			(effects
 				(font
@@ -1379,7 +1379,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 129.54 96.52 0)
+		(at 129.54 101.6 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1387,7 +1387,7 @@
 		(dnp no)
 		(uuid "6c74ec72-c873-5f1c-aac7-4cbeac672fed")
 		(property "Reference" "C63"
-			(at 132.08 95.25 0)
+			(at 132.08 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1396,7 +1396,7 @@
 			)
 		)
 		(property "Value" "10uF_25V_X7R"
-			(at 132.08 97.79 0)
+			(at 132.08 102.87 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1405,7 +1405,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
-			(at 129.54 96.52 0)
+			(at 129.54 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1414,7 +1414,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 129.54 96.52 0)
+			(at 129.54 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1423,7 +1423,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 129.54 96.52 0)
+			(at 129.54 101.6 0)
 			(hide yes)
 			(effects
 				(font
@@ -1448,8 +1448,8 @@
 	)
 	(wire
 		(pts
-			(xy 129.54 92.71)
-			(xy 129.54 90.17)
+			(xy 129.54 97.79)
+			(xy 129.54 95.25)
 		)
 		(stroke
 			(width 0)
@@ -1459,7 +1459,7 @@
 	)
 	(global_label "-12V_CLEAN"
 		(shape bidirectional)
-		(at 129.54 90.17 90)
+		(at 129.54 95.25 90)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1468,7 +1468,7 @@
 		)
 		(uuid "1707d3cb-4dd8-53be-b951-a9352a73d49b")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 129.54 90.17 0)
+			(at 129.54 95.25 0)
 			(hide yes)
 			(effects
 				(font
@@ -1479,8 +1479,8 @@
 	)
 	(wire
 		(pts
-			(xy 129.54 100.33)
-			(xy 129.54 102.87)
+			(xy 129.54 105.41)
+			(xy 129.54 107.95)
 		)
 		(stroke
 			(width 0)
@@ -1490,7 +1490,7 @@
 	)
 	(global_label "AGND"
 		(shape bidirectional)
-		(at 129.54 102.87 270)
+		(at 129.54 107.95 270)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1499,7 +1499,7 @@
 		)
 		(uuid "e08ab010-4cd0-5f64-beb5-d647446dfac2")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 129.54 102.87 0)
+			(at 129.54 107.95 0)
 			(hide yes)
 			(effects
 				(font
@@ -1519,9 +1519,9 @@
 		)
 		(uuid "48dc3a44-76fb-5aad-8a5e-45a6d9b1ab42")
 	)
-	(text "G = 1 + 6k/Rg = 1 + 6000/60,4 = 100,3.  REF liegt auf gepufferten 2,048 V (INA_REF).\nLAYOUT: Rg < 5 mm an Pin 2/3, minimale und symmetrische Streukapazitaet, keine Vias. 100 nF direkt an den Versorgungspins."
+	(text "G = 1 + 6k/Rg = 1 + 6000/30,1 = 200,3.  REF liegt auf gepufferten 2,048 V (INA_REF).\nAuslegung: ca. 750 Mikrodehnung (Gewehrpatrone) -> 1,5 mV an der Bruecke -> 0,3 V am ADC. Ruheversatz durch Streifentoleranz (0,3 %) bis ca. +/-0,7 V;\ndie Firmware zieht den Ruhepegel vor dem Schuss ab. Fuer mehr Aufloesung Rg = 20R (G = 300), fuer mehr Reserve 60R4 (G = 100).\nLAYOUT: Rg < 5 mm an Pin 2/3, minimale und symmetrische Streukapazitaet, keine Vias. 100 nF direkt an den Versorgungspins."
 		(exclude_from_sim no)
-		(at 25.4 28.53 0)
+		(at 25.4 32.93 0)
 		(effects
 			(font
 				(size 1.27 1.27)

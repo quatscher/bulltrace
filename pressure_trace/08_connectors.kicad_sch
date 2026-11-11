@@ -2223,7 +2223,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "330R"
+		(property "Value" "100R"
 			(at 86.36 204.47 0)
 			(effects
 				(font
@@ -2485,7 +2485,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "330R"
+		(property "Value" "100R"
 			(at 132.08 204.47 0)
 			(effects
 				(font

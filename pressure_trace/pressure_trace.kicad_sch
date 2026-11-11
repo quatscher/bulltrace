@@ -154,7 +154,7 @@
 			)
 		)
 	)
-	(text "Instrumentenverstaerker INA849 (G = 100)"
+	(text "Instrumentenverstaerker INA849 (G = 200)"
 		(exclude_from_sim no)
 		(at 154.94 50.8 0)
 		(effects
