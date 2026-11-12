@@ -1,0 +1,62 @@
+# BullTrace Lite – Bestellung
+
+Stand 12.11.2026. Die Platine kommt fertig bestückt von JLCPCB; zu löten sind nur die Kabel der Messstreifen.
+
+## 1. Platine bei JLCPCB bestellen
+
+Dateien erzeugen (liegen danach in `build/lite/`):
+
+```bash
+python gen/jlc_lite.py
+```
+
+| Datei | Wofür |
+|---|---|
+| `bulltrace_lite_gerber.zip` | Fertigungsdaten der Platine |
+| `jlcpcb_bom.csv` | Stückliste mit Bestellnummern |
+| `jlcpcb_cpl.csv` | Bestückungsdatei (Position und Drehwinkel jedes Bauteils) |
+
+Ablauf auf jlcpcb.com:
+
+1. „Order now" → `bulltrace_lite_gerber.zip` hochladen. Erkannt werden müssen: 4 Lagen, 90 × 50 mm.
+2. Einstellungen der Platine: Menge 5, Dicke 1,6 mm, Oberfläche „LeadFree HASL" oder „ENIG", alles andere Standard.
+   Bei „Remove Mark" (Bestellnummer auf der Platine) genügt die Standardeinstellung.
+3. „PCB Assembly" einschalten: „Assemble top side", Menge 2 oder 5 (2 bestückte Platinen genügen für den Test),
+   **„Confirm Parts Placement: Yes"** wählen.
+4. `jlcpcb_bom.csv` und `jlcpcb_cpl.csv` hochladen. Alle 39 Zeilen müssen als gefunden und lieferbar erscheinen.
+5. In der Vorschau prüfen, ob die Bauteile richtig herum sitzen (siehe unten), dann bestellen.
+
+**Drehwinkel prüfen.** Die Drehwinkel in der Bestückungsdatei sind nach üblichen Erfahrungswerten korrigiert, aber
+nicht an einem Aufbau bestätigt. In der Vorschau von JLCPCB muss bei jedem Bauteil mit Punkt oder Kerbe die Markierung
+für Pin 1 auf der Markierung der Platine liegen: U1–U6, Q1–Q3, D1–D6, J1–J4, SW1. Mit „Confirm Parts Placement"
+kontrollieren das zusätzlich die Techniker von JLCPCB und fragen bei Unklarheit nach. Sitzt etwas verdreht,
+lässt es sich in der Vorschau direkt drehen.
+
+Den größten Teil der Kosten machen die Bestückung und die Rüstgebühren der Bauteile aus, nicht die Platinen;
+dazu kommen Versand und Einfuhrumsatzsteuer. Den genauen Preis zeigt der Warenkorb von JLCPCB.
+
+## 2. Was nicht von JLCPCB kommt
+
+| Was | Anforderung | Beispiel | Hinweis |
+|---|---|---|---|
+| Messstreifen, 2 Stück + Reserve | 350 Ω, ein Messgitter, Gitterlänge 3–6 mm, für Stahl angepasst | HBK 1-LY11-3/350 oder 1-LY11-6/350 (Zehnerpackung); günstig für erste Versuche: BF350-3AA | Mit vorverdrahteten Anschlüssen erspart man sich das Löten am Streifen. Reserve einplanen: beim ersten Kleben geht oft einer verloren. |
+| Kleber | Cyanacrylat für Messstreifen | HBK Z70 oder Micro-Measurements M-Bond 200; für erste Versuche dünnflüssiger Sekundenkleber | |
+| Zubehör zum Kleben | Schleifpapier Körnung 320–400, Isopropanol oder Aceton, Teflonfolie zum Andrücken, Kaptonband als Abdeckung | | |
+| Kabel | 2 Adern + Schirm, dünn und flexibel, je Kanal etwa 1 m | LiYCY 2 × 0,14 mm² | |
+| Stecker für die Streifen, 2 Stück | JST PH, 3-polig, Raster 2,0 mm, mit angecrimpten Litzen | „JST PH 2.0 3-Pin Kabel" | Belegung an J3/J4: 1 = Speisung (EXC), 2 = Signal, 3 = Schirm |
+| Akku | LiPo 3,7 V, eine Zelle, **mit Schutzschaltung**, ab 800 mAh, Stecker JST PH 2-polig | 1000–1200 mAh | **Polung vor dem Anstecken gegen die Platine prüfen** (Beschriftung + und − an J2); die Stecker sind nicht einheitlich belegt. |
+| USB-C-Kabel | Datenkabel, nicht nur Ladekabel | | |
+| Optional: Entwicklungsboard | ESP32-S3-DevKitC-1 in der Ausführung N16R8 | | Für den Zeittest der Firmware vor Ankunft der Platine |
+
+Die Messstreifen haben oft die längste Lieferzeit und sollten zuerst bestellt werden.
+
+## 3. Verwendete Bauteile
+
+Die Bestellnummern stehen in `gen/jlc_lite.py`, jede am 12.11.2026 in der Teilesuche von JLCPCB mit Lagerbestand geprüft.
+Abweichungen vom ursprünglichen Entwurf:
+
+- **Brückenwiderstände 348 Ω statt 350 Ω.** 350 Ω mit 0,1 % ist bei JLCPCB nicht lieferbar. Folge ist ein fester
+  Versatz von etwa −2,7 mV am Wandlereingang (Bereich ±37 mV), den die Firmware als Ruhepegel abzieht.
+  Die Empfindlichkeit ändert sich nicht messbar.
+- **Taster:** E-Switch TL3342F450QG, passend zur Lötfläche auf der Platine. Bestand bei JLCPCB zuletzt 592 Stück.
+- **Wandler ADS131M04IPWR:** Bestand zuletzt 515 Stück. Ist er vergriffen, bietet JLCPCB eine Vorbestellung an.

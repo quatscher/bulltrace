@@ -353,7 +353,7 @@
 				)
 			)
 		)
-		(property "Value" "350R_0.1%_10ppm"
+		(property "Value" "348R_0.1%"
 			(at 0 1.65 0)
 			(layer "F.Fab")
 			(uuid "79c24aef-1397-4492-80ad-1210e219d461")
@@ -3865,7 +3865,7 @@
 				)
 			)
 		)
-		(property "Value" "350R_0.1%_10ppm"
+		(property "Value" "348R_0.1%"
 			(at 0 1.65 0)
 			(layer "F.Fab")
 			(uuid "ecdd585f-f324-47e5-8466-f2325db115d2")
@@ -11669,7 +11669,7 @@
 				)
 			)
 		)
-		(property "Value" "350R_0.1%_10ppm"
+		(property "Value" "348R_0.1%"
 			(at 0 1.65 0)
 			(layer "F.Fab")
 			(uuid "3b081268-8f14-4ff9-9c7a-7f010af2bfa6")
@@ -15801,7 +15801,7 @@
 				)
 			)
 		)
-		(property "Value" "350R_0.1%_10ppm"
+		(property "Value" "348R_0.1%"
 			(at 0 1.65 0)
 			(layer "F.Fab")
 			(uuid "4e5a7099-0985-43f0-bfe7-76e0795a2ad0")
@@ -16863,7 +16863,7 @@
 				)
 			)
 		)
-		(property "Value" "350R_0.1%_10ppm"
+		(property "Value" "348R_0.1%"
 			(at 0 1.65 0)
 			(layer "F.Fab")
 			(uuid "4e76cff7-0ca8-4375-a114-ab93dc1a01fd")
@@ -17157,7 +17157,7 @@
 				)
 			)
 		)
-		(property "Value" "350R_0.1%_10ppm"
+		(property "Value" "348R_0.1%"
 			(at 0 1.65 0)
 			(layer "F.Fab")
 			(uuid "e34523b5-e00c-4aaa-ac62-1ca936162156")

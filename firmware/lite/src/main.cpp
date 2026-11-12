@@ -330,9 +330,10 @@ static void cmdCal(int n) {
   double step_uV = (b.mean[n - 1] - a.mean[n - 1]) * lsb_uV(GAIN_BRIDGE);
   double exc = excVolts(a.mean[1 + n]);
   double ratio = exc > 0.1 ? step_uV * 1e-6 / exc : 0;
-  // 100k parallel zu 350R: 348,779 / 698,779 - 0,5 = -8,73e-4 der Brueckenspannung
-  Serial.printf("cal kanal=%d sprung_uV=%.1f bruecke_V=%.4f verhaeltnis=%.6f soll=-0.000873 abweichung_prozent=%.2f\n",
-                n, step_uV, exc, ratio, ratio != 0 ? (ratio / -0.000873 - 1.0) * 100.0 : 0.0);
+  // Streifen 350R oben, 348R unten: 348/698 = 0,498567; mit 100k parallel: 346,793/696,793 = 0,497699
+  // -> Sprung -8,68e-4 der Brueckenspannung
+  Serial.printf("cal kanal=%d sprung_uV=%.1f bruecke_V=%.4f verhaeltnis=%.6f soll=-0.000868 abweichung_prozent=%.2f\n",
+                n, step_uV, exc, ratio, ratio != 0 ? (ratio / -0.000868 - 1.0) * 100.0 : 0.0);
 }
 
 static void cmdDump() {

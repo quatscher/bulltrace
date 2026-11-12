@@ -212,6 +212,17 @@ def main():
     elif step == "route":
         sys.argv = [sys.argv[0]] + sys.argv[2:]
         route.main()
+    elif step == "values":
+        # Werte aus dem Entwurf in die fertige Platine uebernehmen (wenn sich nur ein Bauteilwert geaendert hat)
+        board = pcbnew.LoadBoard(PCB)
+        d = design_lite.build()
+        for f in board.GetFootprints():
+            ref = f.GetReference()
+            if ref in d.refs and f.GetValue() != d.refs[ref][1].value:
+                print(ref, f.GetValue(), "->", d.refs[ref][1].value)
+                f.SetValue(d.refs[ref][1].value)
+        pcbnew.SaveBoard(PCB, board)
+        project_rules.main()
     elif step == "clean":
         board = pcbnew.LoadBoard(PCB)
         post.remove_dangling(board)

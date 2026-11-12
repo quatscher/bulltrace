@@ -28,9 +28,10 @@ def sheet_frontend(d, bridge):
     s = d.sheet("L3_frontend", "Messkette: zwei Viertelbruecken, Kalibriersprung, ADS131M04")
     s.block("3.1 Bruecken (je ein Messstreifen 350R am Lauf, zwei Draehte + Schirm)",
             "Kanal 1 = Patronenlager, Kanal 2 = Muendung. Streifen zwischen EXC und SIG, quer zur Laufachse geklebt.\n"
+            "Ergaenzungswiderstaende 348R (350R ist nicht lieferbar): fester Versatz ca. -2,7 mV, zieht die Firmware ab.\n"
             "R_x5 (200R) senkt die Brueckenspannung auf ca. 1,9 V (Eingangsbereich des Wandlers) und filtert mit C die Speisung.\n"
             "Kalibriersprung: CALn = 1 schaltet 100k parallel zum unteren Brueckenwiderstand -> Verstimmung um 0,087 % der Brueckenspannung\n"
-            "(entspricht ca. 1740 Mikrodehnung bei k = 2). Damit prueft die Firmware Verstaerkung und Verkabelung ohne Schuss.\n"
+            "(entspricht ca. 1737 Mikrodehnung bei k = 2). Damit prueft die Firmware Verstaerkung und Verkabelung ohne Schuss.\n"
             "LAYOUT: Bruecken und Wandler weit weg von ESP32-Antenne und Regler-Eingang; SIG+/SIG- je Kanal als enges Paar.")
     chans = []
     for n in (1, 2):

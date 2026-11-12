@@ -2,7 +2,8 @@
 
 Zweck: mit möglichst wenig Elektronik echte Druckkurven am Lauf aufnehmen (Patronenlager und Mündung gleichzeitig)
 und dabei klären, ob dieser einfache Aufbau für den Abgleich mit der Ballistik-Simulation genügt.
-Stand 11.11.2026: Schaltplan und Platine geprüft (ERC 0/0, DRC ohne Befund), unabhängig gegengeprüft, Firmware übersetzt. **Noch nichts gebaut oder gemessen.**
+Stand 12.11.2026: Schaltplan und Platine geprüft (ERC 0/0, DRC ohne Befund), unabhängig gegengeprüft, Firmware übersetzt,
+Bestellunterlagen fertig (siehe `BESTELLUNG.md`). **Noch nichts bestellt, gebaut oder gemessen.**
 
 Quelle der Wahrheit: `gen/design_lite.py`, `gen/design_lite_adc.py`. Erzeugen und prüfen:
 
@@ -20,8 +21,8 @@ KP="/c/Program Files/KiCad/10.0/bin/python.exe"
 | Wandler | ADS131M04 (TSSOP-20) | 4 Kanäle gleichzeitig, 24 Bit, eingebauter Verstärker; LCSC C2862562 |
 | Rechner | ESP32-S3-WROOM-1-N16R8 | USB-C direkt am Modul (Programmieren, Daten), Funk; LCSC C2913202 |
 | Versorgung | TP4056, ME6211C33 (3,3 V), LP5907-3.0 (3,0 V rauscharm) | LiPo mit eigener Schutzschaltung, Schiebeschalter, Verpolschutz |
-| Kanal 1 / 2 | je eine Viertelbrücke 350 Ω | am Lauf nur der Streifen (zwei Drähte + Schirm), Stecker J3 / J4 |
-| Kalibrierung | 100 kΩ per Transistor zuschaltbar | definierter Sprung von 0,087 % der Brückenspannung (≈ 1740 µε bei k = 2) |
+| Kanal 1 / 2 | je eine Viertelbrücke, Streifen 350 Ω | am Lauf nur der Streifen (zwei Drähte + Schirm), Stecker J3 / J4; Ergänzung auf der Platine 348 Ω |
+| Kalibrierung | 100 kΩ per Transistor zuschaltbar | definierter Sprung von 0,087 % der Brückenspannung (≈ 1737 µε bei k = 2) |
 
 ## Zahlen aus dem Datenblatt des ADS131M04 (TI SBAS890D)
 
@@ -40,7 +41,7 @@ KP="/c/Program Files/KiCad/10.0/bin/python.exe"
   die Firmware teilt Signal durch Speisung.
 - Das Datenblatt widerspricht sich bei 64 kSPS (eine Tabelle nennt 32 kSPS als Maximum). Am Aufbau prüfen.
 
-## Was die Firmware können muss (noch nicht geschrieben)
+## Was die Firmware können muss (umgesetzt in `firmware/lite/`, auf Hardware noch nicht gelaufen)
 
 1. Takt 8 MHz erzeugen, Wandler einstellen (Kanal 0/1 Verstärkung 32, Kanal 2/3 Verstärkung 1).
 2. Jede Abtastung abholen: der Wandler puffert nur zwei Werte, also alle 32 µs bzw. 16 µs. Ringpuffer im Speicher.
@@ -59,8 +60,9 @@ von Boot-Funktionen. Eingearbeitet:
 - Der Analogregler wird vom ESP32 geschaltet (ANA_EN, IO16); definierte Pegel an Takt und SPI während des Resets.
 - Firmware korrigiert die Belastung des Brückenspannungs-Teilers durch den Wandlereingang (0,22 %).
 
-Nachgerechnete Arbeitspunkte: Brücke 1,85 V, Mittenspannung 0,925 V (Grenze des Wandlers 1,2 V); Streifen abgezogen:
-1,12 V, weiterhin zulässig. Kalibriersprung −1,615 mV ≙ 1747 µε. Signal bei 740 µε: 0,684 mV → 201:1 bei 31 kSPS, 123:1 bei 62 kSPS.
+Nachgerechnete Arbeitspunkte (mit 348 Ω Ergänzung, Stand 12.11.2026): Brücke 1,85 V, Mittenspannung 0,92 V (Grenze des
+Wandlers 1,2 V); Streifen abgezogen: 1,12 V, weiterhin zulässig. Fester Versatz −2,7 mV (348 Ω gegen 350 Ω).
+Kalibriersprung −1,604 mV ≙ 1737 µε. Signal bei 740 µε: 0,683 mV → 201:1 bei 31 kSPS, 122:1 bei 62 kSPS.
 
 ## Bedienhinweise, die sich aus der Schaltung ergeben
 
@@ -80,4 +82,4 @@ Nachgerechnete Arbeitspunkte: Brücke 1,85 V, Mittenspannung 0,925 V (Grenze des
   nahe an der Einschwingzeit des Wandlers, war das Signal schneller als das Gerät.
 - Ob der ESP32 den Takt sauber genug liefert und 31–62 kHz Abholrate zuverlässig schafft, ist nicht belegt.
 - Funk und USB sitzen wenige Zentimeter neben Mikrovolt-Signalen.
-- Bestellnummern bis auf Wandler, ESP32, ME6211, LP5907, TP4056 offen.
+- Drehwinkel in der Bestückungsdatei sind Erfahrungswerte; in der Vorschau von JLCPCB prüfen (siehe `BESTELLUNG.md`).

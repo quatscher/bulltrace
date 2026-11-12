@@ -123,9 +123,11 @@ def bridge(s, n, exc):
     """Viertelbruecke Kanal n: Messstreifen extern (EXC -> SIG+), Ergaenzung und Kalibriersprung auf der Platine."""
     p, m = "SIG%d_P" % n, "SIG%d_N" % n
     s.ic("J%d" % (2 + n), "GAUGE_3P", "Messstreifen_%d" % n, PH3, {"EXC": exc, "SIG": p, "SHIELD": "GND", "MP": "GND"})
-    s.r("R%d0" % (n + 1), "350R_0.1%_10ppm", p, "GND", fp=R0805)
-    s.r("R%d1" % (n + 1), "350R_0.1%_10ppm", exc, m, fp=R0805)
-    s.r("R%d2" % (n + 1), "350R_0.1%_10ppm", m, "GND", fp=R0805)
+    s.r("R%d0" % (n + 1), "348R_0.1%", p, "GND", fp=R0805)
+    s.r("R%d1" % (n + 1), "348R_0.1%", exc, m, fp=R0805)
+    s.r("R%d2" % (n + 1), "348R_0.1%", m, "GND", fp=R0805)
+    # 348 Ohm statt 350 Ohm: 350 Ohm mit 0,1 % ist bei JLCPCB nicht lieferbar. Folge: fester Versatz von -0,14 % der
+    # Brueckenspannung (ca. -2,7 mV, Bereich des Wandlers +/-37 mV), den die Firmware als Ruhepegel abzieht.
     # Kalibriersprung: 100k parallel zum unteren Brueckenwiderstand -> definierte Verstimmung von 0,087 % der Speisung
     s.r("R%d3" % (n + 1), "100k_0.1%", p, "CAL%d_D" % n, fp=R0603)
     s.ic("Q%d" % (n + 1), "NMOS_GSD", "2N7002", SOT23, {"G": "CAL%d" % n, "D": "CAL%d_D" % n, "S": "GND"})
