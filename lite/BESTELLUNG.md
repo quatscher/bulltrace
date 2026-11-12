@@ -26,11 +26,16 @@ Ablauf auf jlcpcb.com:
 4. `jlcpcb_bom.csv` und `jlcpcb_cpl.csv` hochladen. Alle 39 Zeilen müssen als gefunden und lieferbar erscheinen.
 5. In der Vorschau prüfen, ob die Bauteile richtig herum sitzen (siehe unten), dann bestellen.
 
-**Drehwinkel prüfen.** Die Drehwinkel in der Bestückungsdatei sind nach üblichen Erfahrungswerten korrigiert, aber
-nicht an einem Aufbau bestätigt. In der Vorschau von JLCPCB muss bei jedem Bauteil mit Punkt oder Kerbe die Markierung
-für Pin 1 auf der Markierung der Platine liegen: U1–U6, Q1–Q3, D1–D6, J1–J4, SW1. Mit „Confirm Parts Placement"
-kontrollieren das zusätzlich die Techniker von JLCPCB und fragen bei Unklarheit nach. Sitzt etwas verdreht,
-lässt es sich in der Vorschau direkt drehen.
+**Drehwinkel und Lage prüfen.** Drehwinkel und Mittelpunkte in der Bestückungsdatei sind für jedes Bauteil aus den
+Bauteildaten von JLCPCB (EasyEDA-Footprint der bestellten Nummer) abgeleitet, aber nicht an einem Aufbau bestätigt.
+In der Vorschau von JLCPCB muss bei jedem Bauteil die Markierung für Pin 1 auf der Markierung der Platine liegen und
+jedes Bauteil genau auf seinen Lötflächen sitzen. Besonders ansehen: **U1, U3, U4, U5 (Funkmodul, Antenne zeigt zum
+rechten Rand), J1 (USB-Buchse, Öffnung zum linken Rand), J2 (Akkustecker, Öffnung zum linken Rand), SW1.**
+Mit „Confirm Parts Placement" kontrollieren das zusätzlich die Techniker von JLCPCB und fragen bei Unklarheit nach.
+Sitzt etwas verdreht, lässt es sich in der Vorschau direkt drehen.
+
+**Lagen prüfen.** In der Gerber-Ansicht von JLCPCB müssen 4 Kupferlagen erkannt sein; die erste Innenlage ist die
+durchgehende Massefläche (fast vollständig Kupfer).
 
 Den größten Teil der Kosten machen die Bestückung und die Rüstgebühren der Bauteile aus, nicht die Platinen;
 dazu kommen Versand und Einfuhrumsatzsteuer. Den genauen Preis zeigt der Warenkorb von JLCPCB.

@@ -48,6 +48,8 @@ project_rules.HIGH = []
 project_rules.MEDIUM = ["+VBUS", "+VBAT", "BAT_RAW"]
 # +3V3 nur 0,3 mm: geht an viele kleine Pads; der ESP32 zieht kurzzeitig ca. 0,35 A (ca. 25 mV Abfall)
 project_rules.POWER = ["+3V3", "+3V0_A", "EXC1", "EXC2", "GND"]
+# Die USB-Buchse sitzt buendig an der Kante, ihr Bestueckungsdruck wird dort abgeschnitten: unkritisch
+project_rules.SEVERITIES = {"silk_edge_clearance": "ignore"}
 
 S = {"R0402": (1.91, 0.99), "C0402": (1.87, 0.97), "0603": (3.01, 1.51), "R0805": (3.41, 1.95),
      "C0805": (3.45, 2.01), "SOT23": (3.91, 3.45), "TP": (2.55, 2.55)}
@@ -73,7 +75,8 @@ def pack(x0, y0, x1, items, gap=0.5):
 
 def placement():
     # Versorgung links
-    at("J1", 4.4, 14.0, 270)
+    # USB-Buchse buendig mit der Platinenkante (Gehaeusevorderkante bei x = 0), sonst stoesst der Stecker an
+    at("J1", 3.65, 14.0, 270)
     at("U1", 14.5, 14.0)
     pack(10.6, 8.6, 15.5, [("R1", "R0402"), ("R2", "R0402")])
     at("U2", 22.5, 12.5)
@@ -82,32 +85,60 @@ def placement():
     at("Q1", 15.5, 30.0)
     at("SW1", 14.0, 44.5)
     at("U3", 33.0, 9.0)
-    pack(36.5, 6.0, 47.5, [("C3", "C0805"), ("C4", "0603"), ("C5", "C0805"), ("C6", "0603")])
+    # Regler: Eingangskondensator links am Eingangspin (1), Ausgangskondensator rechts am Ausgangspin (5)
+    at("C4", 29.3, 8.1, 180)
+    pack(36.5, 6.0, 47.5, [("C6", "0603"), ("C5", "C0805"), ("C3", "C0805")])
     at("U4", 33.0, 17.5)
-    pack(36.5, 15.5, 47.5, [("C7", "0603"), ("C8", "0603"), ("R6", "R0402"), ("R7", "R0402"), ("C9", "C0402"), ("R8", "R0402"), ("R9", "R0402")])
+    at("C7", 29.3, 16.6, 180)
+    at("C8", 36.8, 16.4)
+    pack(38.9, 15.5, 47.5, [("R6", "R0402"), ("R7", "R0402"), ("C9", "C0402"), ("R8", "R0402"), ("R9", "R0402")])
     # ESP32 rechts, Antenne zeigt nach rechts ueber den kupferfreien Rand
     at("U5", 76.5, 25.0, 270)
     at("SW2", 52.0, 5.0)
     at("SW3", 62.0, 5.0)
     at("SW4", 72.0, 5.0)
     pack(68.0, 9.2, 84.0, [("R10", "R0402"), ("C12", "0603"), ("R11", "R0402"), ("R12", "R0402")])
-    pack(68.0, 11.6, 84.0, [("C11", "C0402"), ("C10", "C0805")])
+    # Stuetzkondensatoren direkt am Versorgungspin des Moduls (Pin 2, daneben Pin 1 = Masse)
+    at("C10", 80.3, 13.6)
+    at("C11", 80.3, 11.8)
     pack(64.0, 36.5, 89.0, [("R13", "R0402"), ("D3", "0603"), ("R14", "R0402"), ("D4", "0603")])
     # Wandler in der Mitte: Analogpins links, Digitalpins rechts zum ESP32
     at("U6", 56.0, 28.0)
-    pack(52.6, 19.4, 63.0, [("C60", "0603"), ("C62", "C0402"), ("C61", "0603"), ("R60", "R0402"), ("R61", "R0402"),
-                            ("R62", "R0402"), ("R63", "R0402"), ("R64", "R0402"), ("R65", "R0402"), ("R66", "R0402")])
+    # Kondensatoren des Wandlers direkt an den Pins: C60 an AVDD (1), C61 an DVDD (20), C62 an CAP (18) / DGND (19)
+    at("C60", 53.9, 23.3)
+    at("C61", 58.1, 23.3, 180)
+    at("C62", 60.7, 26.05, 90)
+    # Taktwiderstand an der Quelle (ESP32 Pin 17), die uebrigen Digitalwiderstaende zwischen Wandler und ESP32
+    at("R60", 62.0, 20.56, 180)
+    at("R64", 62.0, 19.2, 180)
+    at("R61", 61.6, 28.3)
+    at("R62", 61.6, 31.6)
+    at("R63", 61.6, 33.0)
+    at("R65", 61.6, 34.4)
+    at("R66", 61.6, 35.8)
+    # Differenzkondensatoren direkt an den Eingangspins (3/4 und 5/6)
+    at("C21", 51.0, 25.9, 270)
+    at("C31", 51.0, 29.1, 90)
     # Brueckenkanaele links vom Wandler, Streifenanschluesse an der Unterkante
     for n, y0 in ((1, 20.5), (2, 29.0)):
         k = n + 1
-        pack(23.0, y0, 51.2, [("R%d5" % k, "0603"), ("C%d0" % k, "C0805"), ("R%d0" % k, "R0805"), ("R%d1" % k, "R0805"),
+        pack(23.0, y0, 49.4, [("R%d5" % k, "0603"), ("C%d0" % k, "C0805"), ("R%d0" % k, "R0805"), ("R%d1" % k, "R0805"),
                               ("R%d2" % k, "R0805"), ("Q%d" % k, "SOT23"), ("D%d" % (4 + n), "SOT23"),
                               ("R%d3" % k, "0603"), ("R%d4" % k, "R0402"), ("R%d6" % k, "0603"), ("R7%d" % n, "0603"), ("R%d7" % k, "0603"),
-                              ("C%d1" % k, "0603"), ("C%d2" % k, "C0402"), ("C%d3" % k, "C0402"), ("R%d8" % k, "0603"),
-                              ("R%d9" % k, "0603"), ("C%d4" % k, "C0402")])
+                              ("C%d2" % k, "C0402"), ("C%d3" % k, "C0402")])
+        # Teiler fuer die Brueckenspannung unter dem Wandler, nahe an dessen Pins 7 und 10
+        y = 33.2 + 2.0 * (n - 1)
+        at("R%d8" % k, 51.5, y)
+        at("R%d9" % k, 54.8, y)
+        at("C%d4" % k, 57.3, y)
     at("J3", 31.0, 43.6)
     at("J4", 45.0, 43.6)
-    pack(63.0, 41.5, 83.0, [("TP%d" % i, "TP") for i in range(1, 7)])
+    # Messpunkte nahe an ihrem Netz (keine langen Stichleitungen quer ueber die Platine)
+    pack(63.0, 41.5, 83.0, [("TP1", "TP"), ("TP2", "TP")])
+    at("TP3", 26.3, 18.2)
+    at("TP4", 20.8, 22.0)
+    at("TP5", 20.8, 33.5)
+    at("TP6", 21.5, 45.0)
 
 
 def antenna_keepout(board):
@@ -123,9 +154,53 @@ def antenna_keepout(board):
     ka.SetZoneName("Antenne")
     ol = ka.Outline()
     ol.NewOutline()
-    for x, y in ((82.8, 15.5), (90, 15.5), (90, 34.5), (82.8, 34.5)):
+    for x, y in ((83.0, 0), (90, 0), (90, 50), (83.0, 50)):
         ol.Append(MM(OX + x), MM(OY + y))
     board.Add(ka)
+
+
+def silk_labels(board):
+    """Beschriftung im Bestueckungsdruck: Akkupolung, Kanaele, Taster, Schalter, Messpunkte. Liefert die belegten Flaechen."""
+    T = pcbnew.ToMM
+    boxes = []
+
+    def text(s, x, y, h=1.0):
+        t = pcbnew.PCB_TEXT(board)
+        t.SetText(s)
+        t.SetLayer(pcbnew.F_SilkS)
+        t.SetTextSize(pcbnew.VECTOR2I(MM(h), MM(h)))
+        t.SetTextThickness(MM(0.15))
+        t.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+        board.Add(t)
+        w = 0.9 * h * len(s) + 0.3
+        boxes.append((x - w / 2, y - h / 2 - 0.2, x + w / 2, y + h / 2 + 0.2))
+
+    def fp(ref):
+        f = board.FindFootprintByReference(ref)
+        bb = f.GetBoundingBox(False)
+        pads = {p.GetNumber(): (T(p.GetPosition().x), T(p.GetPosition().y)) for p in f.Pads()}
+        return (T(bb.GetLeft()), T(bb.GetTop()), T(bb.GetRight()), T(bb.GetBottom())), pads
+
+    b, pads = fp("J2")
+    text("+", b[2] + 1.0, pads["1"][1], 1.4)      # Pin 1 = Akku plus
+    text("-", b[2] + 1.0, pads["2"][1], 1.4)
+    text("AKKU", (b[0] + b[2]) / 2, b[1] - 1.0)
+    for ref, s in (("J3", "KANAL 1"), ("J4", "KANAL 2")):
+        b, pads = fp(ref)
+        text(s, (b[0] + b[2]) / 2, b[1] - 1.0)
+    for ref, s in (("SW2", "BOOT"), ("SW3", "RESET"), ("SW4", "START")):
+        b, pads = fp(ref)
+        text(s, (b[0] + b[2]) / 2, b[3] + 0.65, 0.8)
+    b, pads = fp("SW1")                             # Schieber Richtung Pin 1 (+VBAT) = ein
+    on_left = pads["1"][0] < pads["3"][0]
+    y = b[1] - 0.9
+    text("EIN", b[0] + 1.6 if on_left else b[2] - 1.6, y)
+    text("AUS", b[2] - 1.6 if on_left else b[0] + 1.6, y)
+    for ref, s in (("TP1", "GND"), ("TP2", "3V3"), ("TP3", "3V0"), ("TP4", "EXC1"), ("TP5", "EXC2"), ("TP6", "BAT")):
+        b, pads = fp(ref)
+        text(s, (b[0] + b[2]) / 2, b[1] - 0.8, 0.8)
+    text("BullTrace Lite r1", OX + 73.0, OY + 47.5, 1.2)
+    return boxes
 
 
 def place():
@@ -223,6 +298,21 @@ def main():
                 f.SetValue(d.refs[ref][1].value)
         pcbnew.SaveBoard(PCB, board)
         project_rules.main()
+    elif step == "unlabel":
+        board = pcbnew.LoadBoard(PCB)
+        for d in list(board.GetDrawings()):
+            if isinstance(d, pcbnew.PCB_TEXT) and d.GetLayer() == pcbnew.F_SilkS:
+                board.Remove(d)
+        pcbnew.SaveBoard(PCB, board)
+    elif step == "labels":
+        # nur Beschriftung und Bezeichner neu setzen (Platine ist schon fertig verdrahtet);
+        # das Entfernen der alten Beschriftung laeuft in einem eigenen Prozess
+        import subprocess
+        subprocess.run([sys.executable, os.path.abspath(__file__), "unlabel"], check=True)
+        board = pcbnew.LoadBoard(PCB)
+        post.place_refs(board, silk_labels(board))
+        pcbnew.SaveBoard(PCB, board)
+        project_rules.main()
     elif step == "clean":
         board = pcbnew.LoadBoard(PCB)
         post.remove_dangling(board)
@@ -232,7 +322,7 @@ def main():
         board = pcbnew.LoadBoard(PCB)
         antenna_keepout(board)     # erst nach dem Routing: Freerouting haengt sonst beim Einlesen
         post.add_pours(board)
-        post.place_refs(board)
+        post.place_refs(board, silk_labels(board))
         zones._zone(board, board.FindNet("GND"), pcbnew.B_Cu, zones.BOARD, 0, "GND_B")
         for name, nodes in kigen.read_kicad_netlist(os.path.join(OUT, "netlist.net")).items():
             if name.startswith("unconnected-"):

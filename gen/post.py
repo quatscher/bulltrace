@@ -297,7 +297,7 @@ def remove_dangling(board):
     print("entfernte Leiterbahnstummel:", removed)
 
 
-def place_refs(board):
+def place_refs(board, reserved=()):
     """Bauteilbezeichner so setzen, dass sie weder Bauteile noch einander überdecken.
 
     Kandidaten: über, unter, rechts, links des Bauteils. Findet sich kein freier Platz,
@@ -312,7 +312,7 @@ def place_refs(board):
     fps = list(board.GetFootprints())
     bodies = {f.GetReference(): box(f.GetBoundingBox(False), 0.05) for f in fps}
     w, h = zones.BOARD_W, zones.BOARD_H
-    placed, hidden = [], 0
+    placed, hidden = list(reserved), 0
     # große Bauteile zuerst, dann der Reihe nach
     for f in sorted(fps, key=lambda f: -(bodies[f.GetReference()][2] - bodies[f.GetReference()][0])):
         ref = f.Reference()
@@ -341,7 +341,7 @@ def place_refs(board):
         if not ok:
             ref.SetVisible(False)
             hidden += 1
-    print("Bezeichner platziert:", len(placed), "| ausgeblendet:", hidden)
+    print("Bezeichner platziert:", len(placed) - len(reserved), "| ausgeblendet:", hidden)
 
 
 def main():

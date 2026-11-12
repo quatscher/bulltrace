@@ -11,6 +11,7 @@ Alle Bauteile sind SMD und werden von JLCPCB bestückt; von Hand wird nichts gel
 """
 import csv
 import glob
+import math
 import os
 import subprocess
 import sys
@@ -62,9 +63,15 @@ LCSC = {
     "1uF_16V": "C15849", "2u2_16V": "C23630", "10uF_16V": "C15850", "22uF_10V": "C45783",
 }
 
-# Drehwinkel-Korrektur KiCad -> JLCPCB (Grad, wird addiert). Übliche Erfahrungswerte, NICHT am Aufbau geprüft:
+# Drehwinkel-Korrektur KiCad -> JLCPCB (Grad, wird addiert); der erste passende Eintrag gilt.
+# Am 12.11.2026 für jedes Bauteil aus dem EasyEDA/LCSC-Footprint der bestellten Nummer abgeleitet
+# (Pad-Lagen bei 0 Grad gegen den KiCad-Footprint verglichen). Nicht am Aufbau bestätigt:
 # bei der Bestellung "Confirm Parts Placement" wählen und die Vorschau von JLCPCB kontrollieren.
-ROTATION = [("SOT-23", 180), ("TSSOP-", 270), ("SOIC-", 270), ("ESP32-", 270), ("JST_PH_S", 180)]
+ROTATION = [("SOT-23-5", 270), ("SOT-23-6", 270), ("SOT-23", 180), ("TSSOP-", 270), ("SOIC-", 270),
+            ("ESP32-", 0), ("JST_PH_S2B", 0), ("JST_PH_S3B", 180)]
+# Mittelpunkt des JLCPCB-Bauteils relativ zum KiCad-Ankerpunkt, im ungedrehten Footprint (mm, Y nach unten)
+OFFSET = [("ESP32-S3-WROOM-1", (0.0, 3.63)), ("USB_C_Receptacle_HRO_TYPE-C-31-M-12", (0.0, -1.40)),
+          ("SW_SPDT_Shouhan_MSK12C02", (0.0, -0.55))]
 
 
 def key(r):
@@ -85,9 +92,9 @@ def main():
     for f in glob.glob(os.path.join(gerber, "*")):
         os.remove(f)
     subprocess.run([CLI, "pcb", "export", "gerbers", PCB, "--output", gerber, "--layers", LAYERS,
-                    "--subtract-soldermask", "--no-protel-ext"], check=True, capture_output=True)
+                    "--subtract-soldermask"], check=True, capture_output=True)
     subprocess.run([CLI, "pcb", "export", "drill", PCB, "--output", gerber + os.sep, "--format", "excellon",
-                    "--excellon-units", "mm", "--excellon-separate-th", "--generate-map", "--map-format", "gerberx2"],
+                    "--excellon-units", "mm", "--excellon-separate-th"],
                    check=True, capture_output=True)
     zpath = os.path.join(OUT, "bulltrace_lite_gerber.zip")
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
@@ -119,7 +126,11 @@ def main():
             placed.add(ref)
             fp = parts[ref].fp.split(":")[1]
             rot = float(row["Rot"]) + next((a for pre, a in ROTATION if fp.startswith(pre)), 0)
-            w.writerow([ref, row["PosX"] + "mm", row["PosY"] + "mm", "Top" if row["Side"] == "top" else "Bottom",
+            phi = math.radians(float(row["Rot"]))
+            tx, ty = next((o for pre, o in OFFSET if fp.startswith(pre)), (0.0, 0.0))
+            x = float(row["PosX"]) + tx * math.cos(phi) + ty * math.sin(phi)
+            y = float(row["PosY"]) - (-tx * math.sin(phi) + ty * math.cos(phi))
+            w.writerow([ref, "%.4fmm" % x, "%.4fmm" % y, "Top" if row["Side"] == "top" else "Bottom",
                         "%g" % (rot % 360)])
     print("Stücklistenzeilen:", len(groups), "| Bauteile:", len(parts), "| Gerber:", os.path.relpath(zpath, ROOT))
     if set(parts) != placed:

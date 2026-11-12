@@ -7,6 +7,7 @@ PRO = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 
 HIGH = ["+VBAT", "BAT_RAW", "+VSYS"]                                  # bis ca. 3 A
 MEDIUM = ["+5V_DIG", "+3V3", "+VBUS", "TEENSY_VIN"]        # bis ca. 1 A
+SEVERITIES = {}     # zusaetzliche Regel-Einstufungen einer Platine (pcb_lite.py)
 POWER = ["CHG_VCC", "+3V3_ADC", "BST_SW",   # CHG_VCC: Hauptstrom laeuft ueber die Kupferflaeche R3-C1-U1
          "PN_INP", "PN_OUTN",
          "+12V_RAW", "-12V_RAW", "LDO_P_IN", "LDO_N_IN", "+12V_CLEAN", "-12V_CLEAN", "TEENSY_VIN",
@@ -24,6 +25,7 @@ def main(route=False):
     # Bestückungsdruck über Pads schneidet der Fertiger frei; Überlappungen von Beschriftung werden gemeldet
     sev = d["board"]["design_settings"].setdefault("rule_severities", {})
     sev.update({"silk_overlap": "warning", "silk_over_copper": "ignore", "silk_edge_clearance": "warning"})
+    sev.update(SEVERITIES)
     ns = d["net_settings"]
     default = ns["classes"][0]
     default.update({"clearance": 0.165 if route else 0.15, "track_width": 0.2, "via_diameter": 0.6, "via_drill": 0.3})

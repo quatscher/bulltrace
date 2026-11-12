@@ -64,6 +64,23 @@ Nachgerechnete Arbeitspunkte (mit 348 Ω Ergänzung, Stand 12.11.2026): Brücke 
 Wandlers 1,2 V); Streifen abgezogen: 1,12 V, weiterhin zulässig. Fester Versatz −2,7 mV (348 Ω gegen 350 Ω).
 Kalibriersprung −1,604 mV ≙ 1737 µε. Signal bei 740 µε: 0,683 mV → 201:1 bei 31 kSPS, 122:1 bei 62 kSPS.
 
+## Prüfung von Layout und Fertigungsdaten (12.11.2026)
+
+Zwei unabhängige Prüfungen vor der Bestellung. Eingearbeitet:
+
+- USB-Buchse bündig an die Platinenkante (saß 0,75 mm dahinter, der Stecker wäre nicht sicher eingerastet).
+- Stützkondensatoren direkt an die Pins von Wandler, ESP32 und Reglern (vorher bis 22 mm entfernt, jetzt 2–5 mm ohne Lagenwechsel).
+- Taktwiderstand an den ESP32, Differenzkondensatoren und Spannungsteiler an die Wandlereingänge.
+- Messpunkte neben ihr Netz (vorher bis 70 mm lange Stichleitungen, eine davon dicht an den Streifensteckern).
+- Beschriftung: Akkupolung, Kanäle, Taster, Schalter, Messpunkte.
+- Bestückungsdatei: Drehwinkel von U1, U3, U4, U5 und J2 korrigiert, Mittelpunkte von U5, J1 und SW1 korrigiert
+  (aus den EasyEDA-Footprints der bestellten Bauteile abgeleitet).
+
+Geprüft und in Ordnung: durchgehende Massefläche, Abstand der Messsignale zu Takt, SPI und USB, kupferfreier
+Antennenbereich, Lötflächen gegen die bestellten Bauteile, Gerber- und Bohrdaten, Stückliste gegen Bestückungsdatei.
+Nicht geändert: Der Schiebeschalter sitzt 2,65 mm hinter der Unterkante (für ein Gehäuse später nach außen setzen);
+USB D+/D− sind kein enges Leitungspaar (für USB Full Speed ausreichend).
+
 ## Bedienhinweise, die sich aus der Schaltung ergeben
 
 - **Akku ist Pflicht.** Ohne Akku läuft das Gerät am USB nicht stabil (der Lader schaltet bei kleiner Last ab).
@@ -82,4 +99,5 @@ Kalibriersprung −1,604 mV ≙ 1737 µε. Signal bei 740 µε: 0,683 mV → 201
   nahe an der Einschwingzeit des Wandlers, war das Signal schneller als das Gerät.
 - Ob der ESP32 den Takt sauber genug liefert und 31–62 kHz Abholrate zuverlässig schafft, ist nicht belegt.
 - Funk und USB sitzen wenige Zentimeter neben Mikrovolt-Signalen.
-- Drehwinkel in der Bestückungsdatei sind Erfahrungswerte; in der Vorschau von JLCPCB prüfen (siehe `BESTELLUNG.md`).
+- Drehwinkel und Mittelpunkte in der Bestückungsdatei sind aus Bauteildaten abgeleitet, nicht am Aufbau bestätigt;
+  in der Vorschau von JLCPCB prüfen (siehe `BESTELLUNG.md`).
