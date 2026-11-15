@@ -53,6 +53,7 @@ project_rules.SEVERITIES = {"silk_edge_clearance": "ignore"}
 
 S = {"R0402": (1.91, 0.99), "C0402": (1.87, 0.97), "0603": (3.01, 1.51), "R0805": (3.41, 1.95),
      "C0805": (3.45, 2.01), "SOT23": (3.91, 3.45), "TP": (2.55, 2.55)}
+SOT235 = (3.91, 3.45)
 P = {}
 
 
@@ -101,7 +102,7 @@ def placement():
     # Stuetzkondensatoren direkt am Versorgungspin des Moduls (Pin 2, daneben Pin 1 = Masse)
     at("C10", 80.3, 13.6)
     at("C11", 80.3, 11.8)
-    pack(64.0, 36.5, 89.0, [("R13", "R0402"), ("D3", "0603"), ("R14", "R0402"), ("D4", "0603")])
+    pack(76.3, 36.3, 82.8, [("R13", "R0402"), ("D3", "0603"), ("R14", "R0402"), ("D4", "0603")])
     # Wandler in der Mitte: Analogpins links, Digitalpins rechts zum ESP32
     at("U6", 56.0, 28.0)
     # Kondensatoren des Wandlers direkt an den Pins: C60 an AVDD (1), C61 an DVDD (20), C62 an CAP (18) / DGND (19)
@@ -126,15 +127,32 @@ def placement():
                               ("R%d2" % k, "R0805"), ("Q%d" % k, "SOT23"), ("D%d" % (4 + n), "SOT23"),
                               ("R%d3" % k, "0603"), ("R%d4" % k, "R0402"), ("R%d6" % k, "0603"), ("R7%d" % n, "0603"), ("R%d7" % k, "0603"),
                               ("C%d2" % k, "C0402"), ("C%d3" % k, "C0402")])
-        # Teiler fuer die Brueckenspannung unter dem Wandler, nahe an dessen Pins 7 und 10
-        y = 33.2 + 2.0 * (n - 1)
-        at("R%d8" % k, 51.5, y)
-        at("R%d9" % k, 54.8, y)
-        at("C%d4" % k, 57.3, y)
+    # Teiler fuer die Brueckenspannung 1 unter dem Wandler, nahe an dessen Pin 7
+    at("R28", 53.7, 33.0)
+    at("R29", 56.9, 33.0)
+    at("C24", 59.5, 33.0)
+    # Ersatzlast an der Brueckenspannung 2 (gleicht den Messteiler an EXC1 aus)
+    at("R38", 36.5, 36.2)
+    at("R39", 39.6, 36.2)
     at("J3", 31.0, 43.6)
     at("J4", 45.0, 43.6)
+    # Piezofolie: Stecker rechts neben den Streifensteckern, Ladungsverstaerker unter dem Wandler (Pins 9/10)
+    at("J5", 70.0, 43.6)
+    at("C83", 51.0, 32.2, 90)      # direkt an den Eingangspins 9/10
+    at("R84", 53.0, 34.7)
+    at("U7", 55.6, 37.3)
+    at("C81", 58.75, 36.4)          # Stuetzkondensator an Pin 5
+    at("R80", 58.75, 38.2)
+    at("D7", 61.8, 38.9)
+    at("R85", 66.0, 37.6, 180)
+    at("C80", 55.6, 40.6, 180)     # Rueckkopplung: Kondensator und Entladewiderstand direkt am Verstaerker
+    at("R81", 60.4, 41.7)
+    at("TP7", 50.6, 35.5)
+    at("C82", 51.5, 37.65, 180)
+    at("R82", 51.7, 39.0)
+    at("R83", 51.7, 40.1)
     # Messpunkte nahe an ihrem Netz (keine langen Stichleitungen quer ueber die Platine)
-    pack(63.0, 41.5, 83.0, [("TP1", "TP"), ("TP2", "TP")])
+    pack(77.0, 41.5, 83.0, [("TP1", "TP"), ("TP2", "TP")])
     at("TP3", 26.3, 18.2)
     at("TP4", 20.8, 22.0)
     at("TP5", 20.8, 33.5)
@@ -185,7 +203,7 @@ def silk_labels(board):
     text("+", b[2] + 1.0, pads["1"][1], 1.4)      # Pin 1 = Akku plus
     text("-", b[2] + 1.0, pads["2"][1], 1.4)
     text("AKKU", (b[0] + b[2]) / 2, b[1] - 1.0)
-    for ref, s in (("J3", "KANAL 1"), ("J4", "KANAL 2")):
+    for ref, s in (("J3", "KANAL 1"), ("J4", "KANAL 2"), ("J5", "PIEZO")):
         b, pads = fp(ref)
         text(s, (b[0] + b[2]) / 2, b[1] - 1.0)
     for ref, s in (("SW2", "BOOT"), ("SW3", "RESET"), ("SW4", "START")):
@@ -196,10 +214,10 @@ def silk_labels(board):
     y = b[1] - 0.9
     text("EIN", b[0] + 1.6 if on_left else b[2] - 1.6, y)
     text("AUS", b[2] - 1.6 if on_left else b[0] + 1.6, y)
-    for ref, s in (("TP1", "GND"), ("TP2", "3V3"), ("TP3", "3V0"), ("TP4", "EXC1"), ("TP5", "EXC2"), ("TP6", "BAT")):
+    for ref, s in (("TP1", "GND"), ("TP2", "3V3"), ("TP3", "3V0"), ("TP4", "EXC1"), ("TP5", "EXC2"), ("TP6", "BAT"), ("TP7", "PZ")):
         b, pads = fp(ref)
         text(s, (b[0] + b[2]) / 2, b[1] - 0.8, 0.8)
-    text("BullTrace Lite r1", OX + 73.0, OY + 47.5, 1.2)
+    text("BullTrace Lite r2", OX + 28.0, OY + 1.4, 1.2)
     return boxes
 
 

@@ -48,17 +48,21 @@ LCSC = {
     "JST-PH_Akku": "C295747",              # JST S2B-PH-SM4-TB
     "Messstreifen_1": "C265101",           # JST S3B-PH-SM4-TB
     "Messstreifen_2": "C265101",
+    "Piezofolie": "C265101",
+    "TLV9061IDBVR": "C398358",             # TI, SOT-23-5 (gleicher EasyEDA-Footprint wie LP5907), geprüft 15.11.2026
     "BOOT": "C2886897", "RESET": "C2886897", "Taster": "C2886897",   # E-Switch TL3342F450QG (passt exakt zum Footprint)
     "LED_rot": "C2286", "LED_rot_Laden": "C2286",                    # KT-0603R, basic
     "LED_gruen": "C12624", "LED_gruen_Voll": "C12624",               # KT-0603G
     # Widerstände 0402, 1 %
     "100k": "C25741", "100k_1%": "C25741", "10k": "C25744", "1M": "C26083", "1k": "C11702",
-    "330R": "C25104", "33R": "C25105", "5k1": "C25905", "3k0_1%": "C25784",
+    "330R": "C25104", "33R": "C25105", "5k1": "C25905", "3k0_1%": "C25784", "20k": "C25765",
+    "10M": "C7250",                        # 0603, basic
     # Präzisionswiderstände 0,1 % 25 ppm/K (Dünnfilm)
     "348R_0.1%": "C706237",                # Yageo RT0805BRD07348RL
     "100k_0.1%": "C335088", "110R_0.1%": "C705717", "220R_0.1%": "C861232",
     "200R_0.1%": "C861216", "1k0_0.1%": "C110776", "3k0_0.1%": "C136963",
     # Kondensatoren
+    "100nF_C0G": "C170182",                # Walsin 1206N104J500CT, 1206, Rückkopplung des Ladungsverstärkers
     "100nF": "C1525", "220nF": "C16772", "470pF_C0G": "C76971", "4n7_C0G": "C85980",
     "1uF_16V": "C15849", "2u2_16V": "C23630", "10uF_16V": "C15850", "22uF_10V": "C45783",
 }

@@ -2,8 +2,9 @@
 
 Zweck: mit möglichst wenig Elektronik echte Druckkurven am Lauf aufnehmen (Patronenlager und Mündung gleichzeitig)
 und dabei klären, ob dieser einfache Aufbau für den Abgleich mit der Ballistik-Simulation genügt.
-Stand 12.11.2026: Schaltplan und Platine geprüft (ERC 0/0, DRC ohne Befund), unabhängig gegengeprüft, Firmware übersetzt,
-Bestellunterlagen fertig (siehe `BESTELLUNG.md`). **Noch nichts bestellt, gebaut oder gemessen.**
+Stand 15.11.2026 (Platine r2): zusätzlich ein Versuchseingang für eine Piezofolie. Schaltplan und Platine geprüft
+(ERC 0/0, DRC ohne Befund), unabhängig gegengeprüft, Firmware übersetzt, Bestellunterlagen fertig (siehe `BESTELLUNG.md`).
+**Noch nichts bestellt, gebaut oder gemessen.**
 
 Quelle der Wahrheit: `gen/design_lite.py`, `gen/design_lite_adc.py`. Erzeugen und prüfen:
 
@@ -23,6 +24,7 @@ KP="/c/Program Files/KiCad/10.0/bin/python.exe"
 | Versorgung | TP4056, ME6211C33 (3,3 V), LP5907-3.0 (3,0 V rauscharm) | LiPo mit eigener Schutzschaltung, Schiebeschalter, Verpolschutz |
 | Kanal 1 / 2 | je eine Viertelbrücke, Streifen 350 Ω | am Lauf nur der Streifen (zwei Drähte + Schirm), Stecker J3 / J4; Ergänzung auf der Platine 348 Ω |
 | Kalibrierung | 100 kΩ per Transistor zuschaltbar | definierter Sprung von 0,087 % der Brückenspannung (≈ 1737 µε bei k = 2) |
+| Piezofolie | Ladungsverstärker TLV9061, 100 nF | Versuchseingang J5 für eine PVDF-Folie, misst gleichzeitig mit den Streifen; siehe unten |
 
 ## Zahlen aus dem Datenblatt des ADS131M04 (TI SBAS890D)
 
@@ -37,13 +39,16 @@ KP="/c/Program Files/KiCad/10.0/bin/python.exe"
   nur etwa 1,9 V; ihre Mittenspannung liegt bei 0,95 V.
 - Erwartetes Signal einer Gewehrpatrone (≈ 740 µε): 0,7 mV → Signal-Rausch-Abstand etwa 200:1 bei 31 kSPS,
   etwa 125:1 bei 62 kSPS. Das ist rund zehnmal schlechter als beim großen Entwurf, für einen ersten Abgleich aber brauchbar.
-- Der Wandler hat nur eine interne Referenz. Kanäle 2 und 3 messen deshalb die beiden Brückenspannungen mit;
-  die Firmware teilt Signal durch Speisung.
+- Der Wandler hat nur eine interne Referenz. Kanal 2 misst deshalb die Brückenspannung 1 mit; die Firmware teilt
+  Signal durch Speisung. Die Brückenspannung 2 wird seit r2 nicht mehr gemessen (Kanal 3 gehört der Piezofolie);
+  die Firmware rechnet für Kanal 2 mit der Brückenspannung 1. Damit beide gleich sind, trägt die Speisung 2 dieselbe
+  Last wie der Messteiler an Speisung 1 (R38/R39, 4 kΩ; ohne sie wäre sie 3,2 % höher). Restfehler durch Toleranzen
+  der Widerstände und des Streifens: etwa 0,2 %; er zeigt sich im Kalibriersprung von Kanal 2.
 - Das Datenblatt widerspricht sich bei 64 kSPS (eine Tabelle nennt 32 kSPS als Maximum). Am Aufbau prüfen.
 
 ## Was die Firmware können muss (umgesetzt in `firmware/lite/`, auf Hardware noch nicht gelaufen)
 
-1. Takt 8 MHz erzeugen, Wandler einstellen (Kanal 0/1 Verstärkung 32, Kanal 2/3 Verstärkung 1).
+1. Takt 8 MHz erzeugen, Wandler einstellen (Kanal 0/1 Verstärkung 32, Kanal 2 Verstärkung 1, Kanal 3 einstellbar).
 2. Jede Abtastung abholen: der Wandler puffert nur zwei Werte, also alle 32 µs bzw. 16 µs. Ringpuffer im Speicher.
 3. Auslösen, wenn Kanal 0 über eine Schwelle steigt; Vorlauf und Nachlauf speichern; Ruhepegel abziehen.
 4. Funk während der Aufnahme aus.
@@ -81,6 +86,42 @@ Antennenbereich, Lötflächen gegen die bestellten Bauteile, Gerber- und Bohrdat
 Nicht geändert: Der Schiebeschalter sitzt 2,65 mm hinter der Unterkante (für ein Gehäuse später nach außen setzen);
 USB D+/D− sind kein enges Leitungspaar (für USB Full Speed ausreichend).
 
+## Versuchseingang für eine Piezofolie (r2, 15.11.2026)
+
+Zweck: eine PVDF-Folie (z. B. TE DT1-028K, etwa 1,4 nF) neben dem Messstreifen auf denselben Lauf setzen und beim
+selben Schuss mitmessen. Der Messstreifen liefert den Maßstab, die Folie voraussichtlich die rauschärmere Kurve.
+Ob die Folie am Lauf reproduzierbar misst, ist nicht belegt; dazu gibt es keine veröffentlichte Vergleichsmessung.
+
+- Stecker J5 („PIEZO"): 1 = Signal (innere Elektrode), 2 = frei, 3 = Masse (äußere Elektrode und Schirm). Keine Speisung.
+  Pin 2 ist frei, damit ein versehentlich gesteckter zweipoliger Akkustecker nie einen Stromkreis schließt.
+- Ladungsverstärker U7 (TLV9061) mit C80 = 100 nF (C0G): Ausgang = 1,0 V − Ladung / 100 nF, also 10 mV je nC.
+  R81 = 10 MΩ entlädt C80 mit 1 s Zeitkonstante; über ein Ereignis von 2 ms fällt das Signal um 0,2 % ab.
+- Erwartete Ladung (Überschlag aus d31 = 23 pC/N, Folie 12 × 30 mm, 740 µε): 10–20 nC, also 0,1–0,2 V.
+  Der Wandler misst bei Verstärkung 1 bis ±1 V mit 21 µV Rauschen (31 kSPS, Datenblatt Tabelle 7-1) → etwa 5000:1.
+  Ist das Signal kleiner, die Verstärkung des Kanals erhöhen (Befehl `pzgain`); ist es größer als 1 V, C80 vergrößern.
+- Die Referenz von 1,0 V (R82/R83) liegt bei jeder Verstärkung im zulässigen Eingangsbereich des Wandlers.
+- Schutz wie an den Streifeneingängen: 1 kΩ (R85), Klemmdiode BAV199 (D7), 1 kΩ (R80). 4,2 V am Signalpin ergeben etwa 4 mA.
+- Nach dem Einschalten oder Anstecken der Folie etwa 5 s warten: die Folie lädt sich auf 1,0 V, das ergibt einen
+  Sprung von rund 15 mV, der mit 1 s abklingt.
+- Genauigkeit des Ladungsmaßstabs: C80 hat 5 % Toleranz. Bei Verstärkung 8 liegt die Aussteuergrenze (1,15 V) knapp
+  unter der Eingangsgrenze des Wandlers (1,2 V).
+- Das Kabel zur Folie festlegen: bewegte Kabel erzeugen an einem Ladungseingang Störsignale.
+- Messpunkt TP7 („PZ"): Ausgang des Verstärkers hinter 330 Ω, für das Oszilloskop.
+- Die Folie verträgt laut Händlerangabe höchstens 60 °C: nicht an einen heißgeschossenen Lauf.
+- Umrechnung in Dehnung oder Druck: nur über den Vergleich mit dem Messstreifen am selben Lauf.
+
+### Unabhängige Prüfung des Piezo-Eingangs (15.11.2026)
+
+Geprüft und in Ordnung: Pinbelegung von U7, J5, D7 gegen Datenblatt und Platine, Arbeitspunkt, Stabilität,
+Eingangsbereiche, Registerwerte der Firmware, Leitungslängen (Summenknoten 8 mm, ohne Lagenwechsel), Stückliste und
+Bestückungsdaten. Die Leitungsführung der Messstreifen-Kanäle und die Stützkondensatoren sind gegenüber r1 nicht
+schlechter geworden. Eingearbeitet:
+
+- Die Klemmdiode saß ohne Vorwiderstand am Stecker; ein falsch gesteckter Akku hätte sie zerstören können → R85 ergänzt, Pin 2 frei.
+- Ohne den Messteiler wäre die Speisung von Brücke 2 um 3,2 % höher gewesen als die gemessene Speisung 1 → Ersatzlast R38/R39.
+- Die Firmware merkt sich Verstärkung und Abtastrate zum Zeitpunkt der Aufnahme und rechnet je Abtastung ohne
+  Gleitkomma-Divisionen. Der Zeittest (`zeittest`) sollte mit dieser Fassung wiederholt werden, sobald ein Entwicklungsboard da ist.
+
 ## Bedienhinweise, die sich aus der Schaltung ergeben
 
 - **Akku ist Pflicht.** Ohne Akku läuft das Gerät am USB nicht stabil (der Lader schaltet bei kleiner Last ab).
@@ -92,6 +133,7 @@ USB D+/D− sind kein enges Leitungspaar (für USB Full Speed ausreichend).
 ## Offene Punkte und Risiken
 
 - Firmware `firmware/lite/` übersetzt, ist aber auf Hardware noch nicht gelaufen.
+- Der Piezo-Eingang ist nach Datenblatt und Überschlagsrechnung ausgelegt; Signalhöhe und Vorzeichen zeigt erst der Versuch.
 - Kein Überspannungsschutz für Entladungen direkt am Streifenstecker außer den Klemmdioden.
 - Die 10-µF-Kondensatoren an den Brückenspeisungen können bei Erschütterung mikrofonisch wirken.
 

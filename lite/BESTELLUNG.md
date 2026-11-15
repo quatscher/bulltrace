@@ -1,6 +1,7 @@
 # BullTrace Lite – Bestellung
 
-Stand 12.11.2026. Die Platine kommt fertig bestückt von JLCPCB; zu löten sind nur die Kabel der Messstreifen.
+Stand 15.11.2026 (Platine r2 mit Piezo-Eingang). Die Platine kommt fertig bestückt von JLCPCB; zu löten sind nur die
+Kabel der Messstreifen und der Piezofolie.
 
 ## 1. Platine bei JLCPCB bestellen
 
@@ -23,13 +24,13 @@ Ablauf auf jlcpcb.com:
    Bei „Remove Mark" (Bestellnummer auf der Platine) genügt die Standardeinstellung.
 3. „PCB Assembly" einschalten: „Assemble top side", Menge 2 oder 5 (2 bestückte Platinen genügen für den Test),
    **„Confirm Parts Placement: Yes"** wählen.
-4. `jlcpcb_bom.csv` und `jlcpcb_cpl.csv` hochladen. Alle 39 Zeilen müssen als gefunden und lieferbar erscheinen.
+4. `jlcpcb_bom.csv` und `jlcpcb_cpl.csv` hochladen. Alle 43 Zeilen müssen als gefunden und lieferbar erscheinen.
 5. In der Vorschau prüfen, ob die Bauteile richtig herum sitzen (siehe unten), dann bestellen.
 
 **Drehwinkel und Lage prüfen.** Drehwinkel und Mittelpunkte in der Bestückungsdatei sind für jedes Bauteil aus den
 Bauteildaten von JLCPCB (EasyEDA-Footprint der bestellten Nummer) abgeleitet, aber nicht an einem Aufbau bestätigt.
 In der Vorschau von JLCPCB muss bei jedem Bauteil die Markierung für Pin 1 auf der Markierung der Platine liegen und
-jedes Bauteil genau auf seinen Lötflächen sitzen. Besonders ansehen: **U1, U3, U4, U5 (Funkmodul, Antenne zeigt zum
+jedes Bauteil genau auf seinen Lötflächen sitzen. Besonders ansehen: **U1, U3, U4, U7, U5 (Funkmodul, Antenne zeigt zum
 rechten Rand), J1 (USB-Buchse, Öffnung zum linken Rand), J2 (Akkustecker, Öffnung zum linken Rand), SW1.**
 Mit „Confirm Parts Placement" kontrollieren das zusätzlich die Techniker von JLCPCB und fragen bei Unklarheit nach.
 Sitzt etwas verdreht, lässt es sich in der Vorschau direkt drehen.
@@ -49,6 +50,8 @@ dazu kommen Versand und Einfuhrumsatzsteuer. Den genauen Preis zeigt der Warenko
 | Zubehör zum Kleben | Schleifpapier Körnung 320–400, Isopropanol oder Aceton, Teflonfolie zum Andrücken, Kaptonband als Abdeckung | | |
 | Kabel | 2 Adern + Schirm, dünn und flexibel, je Kanal etwa 1 m | LiYCY 2 × 0,14 mm² | |
 | Stecker für die Streifen, 2 Stück | JST PH, 3-polig, Raster 2,0 mm, mit angecrimpten Litzen | „JST PH 2.0 3-Pin Kabel" | Belegung an J3/J4: 1 = Speisung (EXC), 2 = Signal, 3 = Schirm |
+| Piezofolie (Versuch), 2–3 Stück | PVDF-Folie mit Anschlüssen, Kapazität etwa 0,5–3 nF | TE Connectivity DT1-028K (dünn, ohne Schutzschicht) oder LDT1-028K (laminiert, mit Anschlussdrähten) | Bezeichnung und Ausführung vor dem Kauf im Datenblatt prüfen. Quer zur Laufachse neben den Messstreifen kleben. Höchstens 60 °C. |
+| Stecker für die Folie | JST PH, 3-polig, wie für die Streifen | | Belegung an J5: 1 = Signal, 2 = frei, 3 = Masse (äußere Elektrode und Schirm) |
 | Akku | LiPo 3,7 V, eine Zelle, **mit Schutzschaltung**, ab 800 mAh, Stecker JST PH 2-polig | 1000–1200 mAh | **Polung vor dem Anstecken gegen die Platine prüfen** (Beschriftung + und − an J2); die Stecker sind nicht einheitlich belegt. |
 | USB-C-Kabel | Datenkabel, nicht nur Ladekabel | | |
 | Optional: Entwicklungsboard | ESP32-S3-DevKitC-1 in der Ausführung N16R8 | | Für den Zeittest der Firmware vor Ankunft der Platine |
@@ -57,11 +60,13 @@ Die Messstreifen haben oft die längste Lieferzeit und sollten zuerst bestellt w
 
 ## 3. Verwendete Bauteile
 
-Die Bestellnummern stehen in `gen/jlc_lite.py`, jede am 12.11.2026 in der Teilesuche von JLCPCB mit Lagerbestand geprüft.
+Die Bestellnummern stehen in `gen/jlc_lite.py`, jede am 12.11.2026 (Piezo-Eingang: 15.11.2026) in der Teilesuche von JLCPCB mit Lagerbestand geprüft.
 Abweichungen vom ursprünglichen Entwurf:
 
 - **Brückenwiderstände 348 Ω statt 350 Ω.** 350 Ω mit 0,1 % ist bei JLCPCB nicht lieferbar. Folge ist ein fester
   Versatz von etwa −2,7 mV am Wandlereingang (Bereich ±37 mV), den die Firmware als Ruhepegel abzieht.
   Die Empfindlichkeit ändert sich nicht messbar.
-- **Taster:** E-Switch TL3342F450QG, passend zur Lötfläche auf der Platine. Bestand bei JLCPCB zuletzt 592 Stück.
-- **Wandler ADS131M04IPWR:** Bestand zuletzt 515 Stück. Ist er vergriffen, bietet JLCPCB eine Vorbestellung an.
+- **Taster:** E-Switch TL3342F450QG, passend zur Lötfläche auf der Platine. Bestand bei JLCPCB am 15.11.2026: 259 Stück.
+- **Akkustecker JST S2B-PH-SM4-TB:** Bestand am 15.11.2026: 139 Stück.
+- **Wandler ADS131M04IPWR:** Bestand am 12.11.2026: 515 Stück. Ist ein Bauteil vergriffen, bietet JLCPCB eine Vorbestellung an.
+- **Piezo-Eingang (r2):** Verstärker TLV9061IDBVR (C398358), Rückkopplungskondensator 100 nF C0G 1206 (C170182).

@@ -2,6 +2,7 @@
 //
 // Aufgabe: ADS131M04 dauernd auslesen (Ringpuffer), bei einem Dehnungsimpuls auf Kanal 0 ausloesen,
 // Vor- und Nachlauf sichern und als Text ueber USB ausgeben. Dazu Selbsttest und Kalibriersprung.
+// Wandlerkanaele: 0/1 = Messstreifen 1/2, 2 = Brueckenspeisung 1, 3 = Piezofolie (Ladungsverstaerker, 100 nF).
 //
 // Befehle ueber die serielle USB-Schnittstelle (eine Zeile, Enter):
 //   status            Zustand, Abtastrate, Akku
@@ -9,6 +10,8 @@
 //   cal 1 | cal 2     Kalibriersprung auf Kanal 1 / 2 messen
 //   rate 15|31|62     Abtastrate in kSPS (15,6 / 31,25 / 62,5)
 //   thr <uV>          Ausloeseschwelle in Mikrovolt an der Bruecke (Standard 100)
+//   pzgain <n>        Verstaerkung des Piezokanals: 1, 2, 4, 8, 16, 32, 64 oder 128 (Standard 1: ca. -1,0 ... +1,2 V)
+//   pzthr <mV>        zusaetzlich auf den Piezokanal ausloesen, Schwelle in Millivolt (0 = aus, Standard)
 //   arm               scharf schalten; nach dem Schuss wird die Aufnahme ausgegeben
 //   dump              letzte Aufnahme noch einmal ausgeben
 //
@@ -46,7 +49,8 @@ static const int PWM_CH_CLK = 0, PWM_CH_EMU = 2;
 static const uint32_t ADC_CLK_HZ = 8000000;       // vom ESP32 erzeugt (Nennwert des Chips: 8,192 MHz)
 static const int GAIN_BRIDGE = 32;                // Kanal 0/1
 static const double VREF = 1.2;                   // interne Referenz
-// 3k0 / 1k0 vor Kanal 2/3; der Wandlereingang (ca. 338 kOhm bei 8 MHz, Datenblatt 6.5) belastet den Teiler (750 Ohm) um 0,22 %
+static const double PIEZO_CF_NF = 100.0;          // C80; Ladung in pC = -Spannung in mV x 100
+// 3k0 / 1k0 vor Kanal 2; der Wandlereingang (ca. 338 kOhm bei 8 MHz, Datenblatt 6.5) belastet den Teiler (750 Ohm) um 0,22 %
 static const double EXC_DIVIDER = 4.0 * (1.0 + 750.0 / 338000.0);
 static const uint16_t REG_ID = 0x00, REG_CLOCK = 0x03, REG_GAIN = 0x04;
 static const int WORDS = 6, FRAME_BYTES = WORDS * 3;   // Status + 4 Kanaele + CRC, je 24 Bit
@@ -54,6 +58,8 @@ static const int WORDS = 6, FRAME_BYTES = WORDS * 3;   // Status + 4 Kanaele + C
 static spi_device_handle_t adc;
 static volatile int osr = 128;                    // 64, 128 oder 256
 static volatile int pendingOsr = 0;               // Umschaltwunsch; der Aufnahme-Task fuehrt ihn aus (ihm gehoert der SPI-Bus)
+static volatile int gainPiezo = 1;                // Kanal 3
+static volatile int pendingGain = 0;              // Umschaltwunsch wie pendingOsr
 
 // ---- Ringpuffer und Aufnahme ----
 struct Sample { int32_t ch[4]; };
@@ -63,14 +69,24 @@ static volatile uint32_t wr = 0;                  // naechster Schreibindex (lae
 static const uint32_t CAP_MAX = 8192;
 static Sample *cap;
 static volatile uint32_t capLen = 0, capPre = 0;
+static volatile int capOsr = 128, capGainPiezo = 1;   // Einstellungen zum Zeitpunkt der Aufnahme
 static volatile bool armed = false, capReady = false;
 static volatile double threshold_uV = 100.0;
 static volatile double baseline = 0;              // gleitender Ruhepegel Kanal 0 (Zaehlwerte)
+static volatile double pzThreshold_mV = 0.0;      // 0 = Piezokanal loest nicht aus
+// Schwellen in Zaehlwerten, vorab berechnet (keine Gleitkomma-Divisionen je Abtastung); 0 = aus
+static volatile int32_t thrCounts = 0, pzThrCounts = 0;
+static volatile double pzBaseline = 0;            // gleitender Ruhepegel Kanal 3 (Zaehlwerte)
 // Taktung: late = Abstand > 1,5 Abtastperioden; backlog/lost nur im Zeittest (dort exakt gezaehlt)
 static volatile uint32_t statSamples = 0, statLate = 0, statMaxGap = 0, statBacklogMax = 0, statLost = 0;
 
 static double sampleRate() { return (double)ADC_CLK_HZ / 2.0 / osr; }
 static double lsb_uV(int gain) { return VREF * 1e6 / gain / 8388608.0; }
+
+static void thresholdsUpdate() {
+  thrCounts = (int32_t)(threshold_uV / lsb_uV(GAIN_BRIDGE));
+  pzThrCounts = (int32_t)(pzThreshold_mV * 1000.0 / lsb_uV(gainPiezo));
+}
 
 static void statsReset() { statLate = 0; statMaxGap = 0; statBacklogMax = 0; statLost = 0; }
 
@@ -142,6 +158,8 @@ static uint32_t edgesTotal() {
   return total;
 }
 
+static void sourceGain() { }
+
 static void sourceRate() {
   pwmStart(PIN_EMU, PWM_CH_EMU, (uint32_t)sampleRate(), 8, 128);
   edgesHandled = edgesTotal();
@@ -186,6 +204,13 @@ static void sourceRate() {
   writeReg(REG_CLOCK, v);
 }
 
+// GAIN: Kanal 0/1 Verstaerkung 32 (101b), Kanal 2 Verstaerkung 1, Kanal 3 (Bits 14:12) = log2(gainPiezo)
+static void sourceGain() {
+  int code = 0;
+  while ((1 << code) < gainPiezo) code++;
+  writeReg(REG_GAIN, 0x0055 | (code << 12));
+}
+
 static bool sourceBegin() {
   pinMode(PIN_DRDY, INPUT);
   digitalWrite(PIN_RST, LOW);
@@ -194,7 +219,7 @@ static bool sourceBegin() {
   delay(5);
   uint16_t id = readReg(REG_ID);
   sourceRate();
-  writeReg(REG_GAIN, 0x0055);                     // Kanal 0/1: Verstaerkung 32 (101b), Kanal 2/3: 1
+  sourceGain();
   Serial.printf("# ADC-Kennung 0x%04X (erwartet 0x24xx fuer ADS131M04)\n", id);
   return (id >> 8) == 0x24;
 }
@@ -215,6 +240,10 @@ static void acqTask(void *) {
   bool triggered = false;
   for (;;) {
     if (pendingOsr) { osr = pendingOsr; pendingOsr = 0; sourceRate(); last = esp_timer_get_time(); }
+    if (pendingGain) {
+      pzBaseline = pzBaseline * pendingGain / gainPiezo;
+      gainPiezo = pendingGain; pendingGain = 0; sourceGain(); thresholdsUpdate(); last = esp_timer_get_time();
+    }
     uint32_t backlog = sourceWait();
     frame(tx, rx);
     int64_t now = esp_timer_get_time();
@@ -232,13 +261,17 @@ static void acqTask(void *) {
     if (backlog > statBacklogMax) statBacklogMax = backlog;
     if (backlog >= 2) statLost = statLost + 1;    // der Wandler puffert nur zwei Abtastungen (Datenblatt 8.5)
 
-    double dev = fabs((double)s.ch[0] - baseline);
+    int32_t dev = abs(s.ch[0] - (int32_t)baseline);
+    int32_t pzDev = abs(s.ch[3] - (int32_t)pzBaseline);
+    int32_t pzThr = pzThrCounts;
     if (!triggered) {
-      if (armed && dev > threshold_uV / lsb_uV(GAIN_BRIDGE)) {
+      bool hit = dev > thrCounts || (pzThr > 0 && pzDev > pzThr);
+      if (armed && hit) {
         if (++over >= 3) { triggered = true; trigAt = w; }
       } else {
         over = 0;
-        baseline = baseline + ((double)s.ch[0] - baseline) / 2048.0;   // Ruhepegel nur nachfuehren, solange nichts passiert
+        baseline = baseline + ((double)s.ch[0] - baseline) * (1.0 / 2048.0);   // Ruhepegel nur nachfuehren, solange nichts passiert
+        pzBaseline = pzBaseline + ((double)s.ch[3] - pzBaseline) * (1.0 / 2048.0);
       }
     } else {
       uint32_t post = (uint32_t)(0.060 * sampleRate());      // 60 ms Nachlauf
@@ -248,6 +281,8 @@ static void acqTask(void *) {
         uint32_t start = trigAt - pre;
         for (uint32_t i = 0; i < pre + post; i++) cap[i] = ring[(start + i) & (RING - 1)];
         capPre = pre;
+        capOsr = osr;
+        capGainPiezo = gainPiezo;
         capLen = pre + post;
         capReady = true;
         armed = false;
@@ -288,10 +323,12 @@ static bool measure(uint32_t n, Stats &st) {
 
 static double excVolts(double counts) { return counts * lsb_uV(1) * 1e-6 * EXC_DIVIDER; }
 static double vbat() { return analogReadMilliVolts(PIN_VBAT) * 2e-3; }
+static double piezo_mV(double counts) { return counts * lsb_uV(gainPiezo) * 1e-3; }
 
 static void cmdStatus() {
-  Serial.printf("rate_sps=%.1f osr=%d armed=%d threshold_uV=%.0f vbat_V=%.2f samples=%u late=%u max_gap_us=%u\n",
-                sampleRate(), (int)osr, (int)armed, (double)threshold_uV, vbat(), (unsigned)statSamples, (unsigned)statLate, (unsigned)statMaxGap);
+  Serial.printf("rate_sps=%.1f osr=%d armed=%d threshold_uV=%.0f pzgain=%d pzthr_mV=%.1f vbat_V=%.2f samples=%u late=%u max_gap_us=%u\n",
+                sampleRate(), (int)osr, (int)armed, (double)threshold_uV, (int)gainPiezo, (double)pzThreshold_mV, vbat(),
+                (unsigned)statSamples, (unsigned)statLate, (unsigned)statMaxGap);
 }
 
 static void cmdSelftest() {
@@ -307,13 +344,17 @@ static void cmdSelftest() {
   Serial.printf("  zeittest rueckstand_max=%u verloren=%u   (bestanden: rate_ist = rate_soll, rueckstand_max <= 1, verloren = 0)\n",
                 (unsigned)statBacklogMax, (unsigned)statLost);
 #else
+  // Die Speisung von Bruecke 2 wird nicht gemessen; sie traegt dieselbe Last (R38/R39) und weicht nur durch
+  // Bauteiltoleranzen ab (ca. 0,2 %)
+  double exc = excVolts(st.mean[2]);
   for (int c = 0; c < 2; c++) {
-    double exc = excVolts(st.mean[2 + c]);
     Serial.printf("  kanal%d ruhe_uV=%.1f rauschen_uV=%.2f bruecke_V=%.4f abgleich_ppm=%.0f\n", c + 1,
                   st.mean[c] * lsb_uV(GAIN_BRIDGE), st.rms[c] * lsb_uV(GAIN_BRIDGE), exc,
                   exc > 0.1 ? st.mean[c] * lsb_uV(GAIN_BRIDGE) / exc : 0.0);
   }
+  Serial.printf("  piezo ruhe_mV=%.3f rauschen_uV=%.1f verstaerkung=%d\n", piezo_mV(st.mean[3]), st.rms[3] * lsb_uV(gainPiezo), (int)gainPiezo);
   Serial.println("  erwartet: rauschen ca. 3,4 uV (31 kSPS) / 5,6 uV (62 kSPS), bruecke ca. 1,9 V, late = 0");
+  Serial.println("  piezo: ruhe wenige mV, rauschen ca. 21 uV (Verstaerkung 1, 31 kSPS)");
 #endif
 }
 
@@ -328,7 +369,7 @@ static void cmdCal(int n) {
   digitalWrite(pin, LOW);
   if (!ok) return;
   double step_uV = (b.mean[n - 1] - a.mean[n - 1]) * lsb_uV(GAIN_BRIDGE);
-  double exc = excVolts(a.mean[1 + n]);
+  double exc = excVolts(a.mean[2]);             // Speisung 1, gilt naeherungsweise auch fuer Bruecke 2
   double ratio = exc > 0.1 ? step_uV * 1e-6 / exc : 0;
   // Streifen 350R oben, 348R unten: 348/698 = 0,498567; mit 100k parallel: 346,793/696,793 = 0,497699
   // -> Sprung -8,68e-4 der Brueckenspannung
@@ -338,14 +379,16 @@ static void cmdCal(int n) {
 
 static void cmdDump() {
   if (!capLen) { Serial.println("keine Aufnahme"); return; }
-  double dt_us = 1e6 / sampleRate();
-  Serial.printf("# bulltrace_lite v0 rate_sps=%.1f osr=%d gain=%d samples=%u pre=%u vbat_V=%.2f\n",
-                sampleRate(), (int)osr, GAIN_BRIDGE, (unsigned)capLen, (unsigned)capPre, vbat());
-  Serial.println("# t_us,kanal1_uV,kanal2_uV,bruecke1_V,bruecke2_V   (Rohwerte, Ruhepegel nicht abgezogen)");
+  double rate = (double)ADC_CLK_HZ / 2.0 / capOsr;      // Einstellungen der Aufnahme, nicht die aktuellen
+  double dt_us = 1e6 / rate;
+  double pzLsb_mV = lsb_uV(capGainPiezo) * 1e-3;
+  Serial.printf("# bulltrace_lite v1 rate_sps=%.1f osr=%d gain=%d pzgain=%d piezo_cf_nF=%.0f samples=%u pre=%u vbat_V=%.2f\n",
+                rate, (int)capOsr, GAIN_BRIDGE, (int)capGainPiezo, PIEZO_CF_NF, (unsigned)capLen, (unsigned)capPre, vbat());
+  Serial.println("# t_us,kanal1_uV,kanal2_uV,bruecke_V,piezo_mV   (Rohwerte, Ruhepegel nicht abgezogen; Ladung in pC = -piezo_mV x piezo_cf_nF)");
   for (uint32_t i = 0; i < capLen; i++) {
     const Sample &s = cap[i];
     Serial.printf("%.1f,%.2f,%.2f,%.4f,%.4f\n", ((double)i - capPre) * dt_us, s.ch[0] * lsb_uV(GAIN_BRIDGE),
-                  s.ch[1] * lsb_uV(GAIN_BRIDGE), excVolts(s.ch[2]), excVolts(s.ch[3]));
+                  s.ch[1] * lsb_uV(GAIN_BRIDGE), excVolts(s.ch[2]), s.ch[3] * pzLsb_mV);
   }
   Serial.println("# ende");
 }
@@ -361,10 +404,19 @@ static void handle(String line) {
     delay(50);
     statsReset();
     cmdStatus();
-  } else if (line.startsWith("thr")) { threshold_uV = line.substring(3).toFloat(); cmdStatus(); }
+  } else if (line.startsWith("thr")) { threshold_uV = line.substring(3).toFloat(); thresholdsUpdate(); cmdStatus(); }
+  else if (line.startsWith("pzthr")) { pzThreshold_mV = line.substring(5).toFloat(); thresholdsUpdate(); cmdStatus(); }
+  else if (line.startsWith("pzgain")) {
+    int g = line.substring(6).toInt();
+    if (g < 1 || g > 128 || (g & (g - 1))) { Serial.println("pzgain 1, 2, 4, 8, 16, 32, 64 oder 128"); return; }
+    if (armed) { Serial.println("nicht waehrend scharf"); return; }
+    pendingGain = g;
+    delay(50);
+    cmdStatus();
+  }
   else if (line == "arm") { capReady = false; armed = true; Serial.println("scharf"); }
   else if (line == "dump") cmdDump();
-  else if (line.length()) Serial.println("Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, arm, dump");
+  else if (line.length()) Serial.println("Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, pzgain <n>, pzthr <mV>, arm, dump");
 }
 
 void setup() {
@@ -395,14 +447,15 @@ void setup() {
   cap = (Sample *)ps_malloc(sizeof(Sample) * CAP_MAX);
   if (!ring || !cap) { Serial.println("# FEHLER: kein Speicher (PSRAM)"); while (true) delay(1000); }
 
+  thresholdsUpdate();
   bool ok = sourceBegin();
   digitalWrite(PIN_LED_B, ok ? LOW : HIGH);       // rot = Wandler antwortet nicht
   disableCore0WDT();                              // der Aufnahme-Task belegt Kern 0 vollstaendig
   xTaskCreatePinnedToCore(acqTask, "acq", 8192, nullptr, configMAX_PRIORITIES - 1, nullptr, 0);
   delay(200);
   Stats st;
-  if (measure(2048, st)) baseline = st.mean[0];
-  Serial.println("# BullTrace Lite bereit. Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, arm, dump");
+  if (measure(2048, st)) { baseline = st.mean[0]; pzBaseline = st.mean[3]; }
+  Serial.println("# BullTrace Lite bereit. Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, pzgain <n>, pzthr <mV>, arm, dump");
 }
 
 void loop() {
