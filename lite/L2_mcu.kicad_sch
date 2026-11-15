@@ -3691,7 +3691,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "330R"
+		(property "Value" "100R"
 			(at 246.38 148.59 0)
 			(effects
 				(font

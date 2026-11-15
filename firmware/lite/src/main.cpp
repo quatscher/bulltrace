@@ -6,13 +6,14 @@
 //
 // Befehle ueber die serielle USB-Schnittstelle (eine Zeile, Enter):
 //   status            Zustand, Abtastrate, Akku
-//   selftest          Rauschen, Ruhepegel, Brueckenspannungen, Taktung
+//   selftest          Rauschen, Ruhepegel, Brueckenspannung, Taktung, Uebertragungsfehler
 //   cal 1 | cal 2     Kalibriersprung auf Kanal 1 / 2 messen
 //   rate 15|31|62     Abtastrate in kSPS (15,6 / 31,25 / 62,5)
 //   thr <uV>          Ausloeseschwelle in Mikrovolt an der Bruecke (Standard 100)
-//   pzgain <n>        Verstaerkung des Piezokanals: 1, 2, 4, 8, 16, 32, 64 oder 128 (Standard 1: ca. -1,0 ... +1,2 V)
+//   pzgain <n>        Verstaerkung des Piezokanals: 1, 2, 4, 8, 16, 32, 64 oder 128 (Standard 1: ca. -0,94 ... +1,2 V)
 //   pzthr <mV>        zusaetzlich auf den Piezokanal ausloesen, Schwelle in Millivolt (0 = aus, Standard)
 //   arm               scharf schalten; nach dem Schuss wird die Aufnahme ausgegeben
+//   disarm            wieder entschaerfen
 //   dump              letzte Aufnahme noch einmal ausgeben
 //
 // Zwei Bauarten (platformio.ini):
@@ -21,7 +22,9 @@
 //             "Daten bereit"-Impulse, per Drahtbruecke an GPIO14. Der Selbsttest zeigt dann, ob der ESP32
 //             jede Abtastung rechtzeitig abholt. Der Wandler wird in dieser Bauart nicht angesprochen.
 //
-// Registerwerte und Befehlscodes: Datenblatt ADS131M04 (TI SBAS890D), Tabellen 8-11, 8-17, 8-18.
+// rate, cal, pzgain und dump sind gesperrt, solange das Geraet scharf ist (sie wuerden die Aufnahme stoeren).
+//
+// Registerwerte und Befehlscodes: Datenblatt ADS131M04 (TI SBAS890D), Tabellen 8-11, 8-15 bis 8-18; CRC: 8.3.12.
 
 #include <Arduino.h>
 #include "driver/gpio.h"
@@ -52,7 +55,7 @@ static const double VREF = 1.2;                   // interne Referenz
 static const double PIEZO_CF_NF = 100.0;          // C80; Ladung in pC = -Spannung in mV x 100
 // 3k0 / 1k0 vor Kanal 2; der Wandlereingang (ca. 338 kOhm bei 8 MHz, Datenblatt 6.5) belastet den Teiler (750 Ohm) um 0,22 %
 static const double EXC_DIVIDER = 4.0 * (1.0 + 750.0 / 338000.0);
-static const uint16_t REG_ID = 0x00, REG_CLOCK = 0x03, REG_GAIN = 0x04;
+static const uint16_t REG_ID = 0x00, REG_MODE = 0x02, REG_CLOCK = 0x03, REG_GAIN = 0x04;
 static const int WORDS = 6, FRAME_BYTES = WORDS * 3;   // Status + 4 Kanaele + CRC, je 24 Bit
 
 static spi_device_handle_t adc;
@@ -70,36 +73,68 @@ static const uint32_t CAP_MAX = 8192;
 static Sample *cap;
 static volatile uint32_t capLen = 0, capPre = 0;
 static volatile int capOsr = 128, capGainPiezo = 1;   // Einstellungen zum Zeitpunkt der Aufnahme
+// Guete der Aufnahme: Nachlauf in Abtastungen und seine gemessene Dauer; verspaetete und fehlerhafte Rahmen seit "arm"
+static volatile uint32_t capPost = 0, capDur_us = 0, capLate = 0, capBad = 0;
 static volatile bool armed = false, capReady = false;
 static volatile double threshold_uV = 100.0;
-static volatile double baseline = 0;              // gleitender Ruhepegel Kanal 0 (Zaehlwerte)
 static volatile double pzThreshold_mV = 0.0;      // 0 = Piezokanal loest nicht aus
-// Schwellen in Zaehlwerten, vorab berechnet (keine Gleitkomma-Divisionen je Abtastung); 0 = aus
-static volatile int32_t thrCounts = 0, pzThrCounts = 0;
-static volatile double pzBaseline = 0;            // gleitender Ruhepegel Kanal 3 (Zaehlwerte)
+// Alles, was der Aufnahme-Task je Abtastung braucht, steht vorab als Ganzzahl bereit (der ESP32-S3 rechnet
+// double in Software): Schwellen in Zaehlwerten (Piezo: 0 = aus), Grenze fuer "verspaetet", Vor- und Nachlauf
+static volatile int32_t thrCounts = 1, pzThrCounts = 0;
+static volatile uint32_t lateLimit_us = 48, winPre = 625, winPost = 1875;
 // Taktung: late = Abstand > 1,5 Abtastperioden; backlog/lost nur im Zeittest (dort exakt gezaehlt)
 static volatile uint32_t statSamples = 0, statLate = 0, statMaxGap = 0, statBacklogMax = 0, statLost = 0;
+// Uebertragung: crc = Pruefsumme des Rahmens falsch; status = Statuswort unerwartet (z. B. Wandler neu gestartet)
+static volatile uint32_t statCrc = 0, statStatus = 0;
+static volatile bool regFault = false;            // ein Register liess sich nicht zurueckgelesen bestaetigen
 
 static double sampleRate() { return (double)ADC_CLK_HZ / 2.0 / osr; }
 static double lsb_uV(int gain) { return VREF * 1e6 / gain / 8388608.0; }
 
 static void thresholdsUpdate() {
-  thrCounts = (int32_t)(threshold_uV / lsb_uV(GAIN_BRIDGE));
+  int32_t t = (int32_t)(threshold_uV / lsb_uV(GAIN_BRIDGE));
+  thrCounts = t < 1 ? 1 : t;
   pzThrCounts = (int32_t)(pzThreshold_mV * 1000.0 / lsb_uV(gainPiezo));
 }
 
-static void statsReset() { statLate = 0; statMaxGap = 0; statBacklogMax = 0; statLost = 0; }
+// nach jeder Aenderung von osr aufrufen
+static void rateUpdate() {
+  double r = sampleRate();
+  uint32_t pre = (uint32_t)(0.020 * r), post = (uint32_t)(0.060 * r);   // 20 ms Vorlauf, 60 ms Nachlauf
+  if (pre + post > CAP_MAX) { pre = CAP_MAX / 4; post = CAP_MAX - pre; }
+  winPre = pre;
+  winPost = post;
+  lateLimit_us = (uint32_t)(1.5e6 / r);
+}
+
+static void statsReset() { statLate = 0; statMaxGap = 0; statBacklogMax = 0; statLost = 0; statCrc = 0; statStatus = 0; }
+
+// Pruefsumme des Wandlers: CRC-16 CCITT, Polynom 1021h, Startwert FFFFh, ueber Status- und Datenworte (Datenblatt 8.3.12)
+static uint16_t crcTab[256];
+static void crcInit() {
+  for (int i = 0; i < 256; i++) {
+    uint16_t c = i << 8;
+    for (int b = 0; b < 8; b++) c = (c & 0x8000) ? (c << 1) ^ 0x1021 : c << 1;
+    crcTab[i] = c;
+  }
+}
+static inline uint16_t crc16(const uint8_t *p, int n) {
+  uint16_t c = 0xFFFF;
+  while (n--) c = (uint16_t)(c << 8) ^ crcTab[(c >> 8) ^ *p++];
+  return c;
+}
 
 // ---- Rechtecksignal auf einem Pin; darf wiederholt mit neuer Frequenz aufgerufen werden ----
-static void pwmStart(int pin, int channel, uint32_t hz, int bits, uint32_t duty) {
+static bool pwmStart(int pin, int channel, uint32_t hz, int bits, uint32_t duty) {
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
   ledcDetach(pin);                                // ein bereits belegter Pin liesse sich sonst nicht neu einstellen
-  ledcAttachChannel(pin, hz, bits, channel);
-  ledcWrite(pin, duty);
+  if (!ledcAttachChannel(pin, hz, bits, channel)) return false;
+  return ledcWrite(pin, duty);
 #else
-  ledcSetup(channel, hz, bits);
+  if (!ledcSetup(channel, hz, bits)) return false;
   ledcAttachPin(pin, channel);
   ledcWrite(channel, duty);
+  return true;
 #endif
 }
 
@@ -161,6 +196,7 @@ static uint32_t edgesTotal() {
 static void sourceGain() { }
 
 static void sourceRate() {
+  rateUpdate();
   pwmStart(PIN_EMU, PWM_CH_EMU, (uint32_t)sampleRate(), 8, 128);
   edgesHandled = edgesTotal();
 }
@@ -183,7 +219,7 @@ static bool sourceBegin() {
   pcnt_unit_start(edgeUnit);
   sourceRate();
   Serial.println("# ZEITTEST ohne Wandler: Drahtbruecke GPIO17 -> GPIO14, dann 'selftest', 'rate 62', 'selftest'.");
-  Serial.println("# Bewertet werden rate_ist, late, max_gap_us, rueckstand_max und verloren; die Messwerte sind bedeutungslos.");
+  Serial.println("# Bewertet werden rate_ist, late, max_gap_us, rueckstand_max und verloren; Messwerte, crc_fehler und status_fehler sind bedeutungslos.");
   return true;
 }
 
@@ -202,13 +238,17 @@ static void sourceRate() {
   if (osr == 256) v |= 1 << 2;
   if (osr == 64) v |= 1 << 5;
   writeReg(REG_CLOCK, v);
+  if (readReg(REG_CLOCK) != v) regFault = true;
+  rateUpdate();
 }
 
 // GAIN: Kanal 0/1 Verstaerkung 32 (101b), Kanal 2 Verstaerkung 1, Kanal 3 (Bits 14:12) = log2(gainPiezo)
 static void sourceGain() {
   int code = 0;
   while ((1 << code) < gainPiezo) code++;
-  writeReg(REG_GAIN, 0x0055 | (code << 12));
+  uint16_t v = 0x0055 | (code << 12);
+  writeReg(REG_GAIN, v);
+  if (readReg(REG_GAIN) != v) regFault = true;
 }
 
 static bool sourceBegin() {
@@ -218,10 +258,15 @@ static bool sourceBegin() {
   digitalWrite(PIN_RST, HIGH);
   delay(5);
   uint16_t id = readReg(REG_ID);
+  // MODE wie nach dem Einschalten (0510h), aber RESET-Bit geloescht. Erscheint es spaeter wieder im Statuswort,
+  // hat der Wandler neu gestartet und seine Einstellungen verloren.
+  writeReg(REG_MODE, 0x0110);
+  if (readReg(REG_MODE) != 0x0110) regFault = true;
   sourceRate();
   sourceGain();
-  Serial.printf("# ADC-Kennung 0x%04X (erwartet 0x24xx fuer ADS131M04)\n", id);
-  return (id >> 8) == 0x24;
+  Serial.printf("# ADC-Kennung 0x%04X (erwartet 0x24xx fuer ADS131M04)%s\n", id,
+                regFault ? " - FEHLER: Register lassen sich nicht einstellen" : "");
+  return (id >> 8) == 0x24 && !regFault;
 }
 
 static inline uint32_t sourceWait() {
@@ -236,14 +281,18 @@ static void acqTask(void *) {
   uint8_t tx[FRAME_BYTES] = {0}, rx[FRAME_BYTES];
   spi_device_acquire_bus(adc, portMAX_DELAY);
   int64_t last = esp_timer_get_time();
-  uint32_t over = 0, trigAt = 0;
-  bool triggered = false;
+  int64_t trigTime = 0;
+  uint32_t over = 0, trigAt = 0, armLate = 0, armBad = 0;
+  bool triggered = false, wasArmed = false;
+  // Ruhepegel von Kanal 0 und 3 als Festkomma (Zaehlwerte x 2048), Tiefpass ueber 2048 Abtastungen
+  int64_t blAcc0 = 0, blAcc3 = 0;
+  // Nach dem Start und nach jedem Registerzugriff: einige Abtastungen einschwingen lassen, nicht bewerten,
+  // Ruhepegel neu setzen
+  const uint32_t SETTLE = 32;
+  uint32_t settle = SETTLE;
   for (;;) {
-    if (pendingOsr) { osr = pendingOsr; pendingOsr = 0; sourceRate(); last = esp_timer_get_time(); }
-    if (pendingGain) {
-      pzBaseline = pzBaseline * pendingGain / gainPiezo;
-      gainPiezo = pendingGain; pendingGain = 0; sourceGain(); thresholdsUpdate(); last = esp_timer_get_time();
-    }
+    if (pendingOsr) { osr = pendingOsr; pendingOsr = 0; sourceRate(); settle = SETTLE; }
+    if (pendingGain) { gainPiezo = pendingGain; pendingGain = 0; sourceGain(); thresholdsUpdate(); settle = SETTLE; }
     uint32_t backlog = sourceWait();
     frame(tx, rx);
     int64_t now = esp_timer_get_time();
@@ -256,28 +305,45 @@ static void acqTask(void *) {
     wr = w + 1;
 
     statSamples = statSamples + 1;
+    bool isArmed = armed;
+    if (isArmed && !wasArmed) { armLate = 0; armBad = 0; }
+    if (!isArmed) { triggered = false; over = 0; }   // auch nach "disarm" mitten in einer Aufnahme
+    wasArmed = isArmed;
+    if (settle) {
+      settle--;
+      blAcc0 = (int64_t)s.ch[0] << 11;
+      blAcc3 = (int64_t)s.ch[3] << 11;
+      over = 0;
+      continue;
+    }
+
     if (gap > statMaxGap) statMaxGap = gap;
-    if (gap > (uint32_t)(1.5e6 / sampleRate())) statLate = statLate + 1;
+    if (gap > lateLimit_us) { statLate = statLate + 1; armLate++; }
     if (backlog > statBacklogMax) statBacklogMax = backlog;
     if (backlog >= 2) statLost = statLost + 1;    // der Wandler puffert nur zwei Abtastungen (Datenblatt 8.5)
+    // Rahmen pruefen: Pruefsumme ueber Status + 4 Kanaele; Statuswort 01xxh = 24-Bit-Worte, kein Neustart, kein Fehlerbit
+    if (crc16(rx, 15) != (uint16_t)(rx[15] << 8 | rx[16])) { statCrc = statCrc + 1; armBad++; }
+    else if (rx[0] != 0x01) { statStatus = statStatus + 1; armBad++; }
 
-    int32_t dev = abs(s.ch[0] - (int32_t)baseline);
-    int32_t pzDev = abs(s.ch[3] - (int32_t)pzBaseline);
+    int32_t dev = abs(s.ch[0] - (int32_t)(blAcc0 >> 11));
+    int32_t pzDev = abs(s.ch[3] - (int32_t)(blAcc3 >> 11));
     int32_t pzThr = pzThrCounts;
     if (!triggered) {
       bool hit = dev > thrCounts || (pzThr > 0 && pzDev > pzThr);
-      if (armed && hit) {
-        if (++over >= 3) { triggered = true; trigAt = w; }
+      if (isArmed && hit) {
+        if (++over >= 3) { triggered = true; trigAt = w; trigTime = now; }
       } else {
         over = 0;
-        baseline = baseline + ((double)s.ch[0] - baseline) * (1.0 / 2048.0);   // Ruhepegel nur nachfuehren, solange nichts passiert
-        pzBaseline = pzBaseline + ((double)s.ch[3] - pzBaseline) * (1.0 / 2048.0);
+        blAcc0 += s.ch[0] - (blAcc0 >> 11);       // Ruhepegel nur nachfuehren, solange nichts passiert
+        blAcc3 += s.ch[3] - (blAcc3 >> 11);
       }
     } else {
-      uint32_t post = (uint32_t)(0.060 * sampleRate());      // 60 ms Nachlauf
-      uint32_t pre = (uint32_t)(0.020 * sampleRate());       // 20 ms Vorlauf
-      if (pre + post > CAP_MAX) { pre = CAP_MAX / 4; post = CAP_MAX - pre; }
+      uint32_t pre = winPre, post = winPost;
       if (w - trigAt >= post) {
+        capDur_us = (uint32_t)(now - trigTime);   // Dauer von genau "post" Abtastperioden
+        capPost = post;
+        capLate = armLate;
+        capBad = armBad;
         uint32_t start = trigAt - pre;
         for (uint32_t i = 0; i < pre + post; i++) cap[i] = ring[(start + i) & (RING - 1)];
         capPre = pre;
@@ -288,6 +354,7 @@ static void acqTask(void *) {
         armed = false;
         triggered = false;
         over = 0;
+        last = esp_timer_get_time();              // das Kopieren dauert einige ms: nicht als Verspaetung zaehlen
       }
     }
   }
@@ -326,9 +393,11 @@ static double vbat() { return analogReadMilliVolts(PIN_VBAT) * 2e-3; }
 static double piezo_mV(double counts) { return counts * lsb_uV(gainPiezo) * 1e-3; }
 
 static void cmdStatus() {
-  Serial.printf("rate_sps=%.1f osr=%d armed=%d threshold_uV=%.0f pzgain=%d pzthr_mV=%.1f vbat_V=%.2f samples=%u late=%u max_gap_us=%u\n",
+  Serial.printf("rate_sps=%.1f osr=%d armed=%d threshold_uV=%.0f pzgain=%d pzthr_mV=%.1f vbat_V=%.2f samples=%u late=%u max_gap_us=%u"
+                " crc_fehler=%u status_fehler=%u register_fehler=%d\n",
                 sampleRate(), (int)osr, (int)armed, (double)threshold_uV, (int)gainPiezo, (double)pzThreshold_mV, vbat(),
-                (unsigned)statSamples, (unsigned)statLate, (unsigned)statMaxGap);
+                (unsigned)statSamples, (unsigned)statLate, (unsigned)statMaxGap, (unsigned)statCrc, (unsigned)statStatus,
+                (int)regFault);
 }
 
 static void cmdSelftest() {
@@ -344,6 +413,8 @@ static void cmdSelftest() {
   Serial.printf("  zeittest rueckstand_max=%u verloren=%u   (bestanden: rate_ist = rate_soll, rueckstand_max <= 1, verloren = 0)\n",
                 (unsigned)statBacklogMax, (unsigned)statLost);
 #else
+  Serial.printf("  uebertragung crc_fehler=%u status_fehler=%u register_fehler=%d   (alle 0 erwartet)\n",
+                (unsigned)statCrc, (unsigned)statStatus, (int)regFault);
   // Die Speisung von Bruecke 2 wird nicht gemessen; sie traegt dieselbe Last (R38/R39) und weicht nur durch
   // Bauteiltoleranzen ab (ca. 0,2 %)
   double exc = excVolts(st.mean[2]);
@@ -353,8 +424,8 @@ static void cmdSelftest() {
                   exc > 0.1 ? st.mean[c] * lsb_uV(GAIN_BRIDGE) / exc : 0.0);
   }
   Serial.printf("  piezo ruhe_mV=%.3f rauschen_uV=%.1f verstaerkung=%d\n", piezo_mV(st.mean[3]), st.rms[3] * lsb_uV(gainPiezo), (int)gainPiezo);
-  Serial.println("  erwartet: rauschen ca. 3,4 uV (31 kSPS) / 5,6 uV (62 kSPS), bruecke ca. 1,9 V, late = 0");
-  Serial.println("  piezo: ruhe wenige mV, rauschen ca. 21 uV (Verstaerkung 1, 31 kSPS)");
+  Serial.println("  erwartet: rauschen ca. 3,4 uV (31 kSPS) / 5,6 uV (62 kSPS), bruecke ca. 1,85 V, late = 0");
+  Serial.println("  piezo: ruhe wenige mV, rauschen ca. 21 uV (Verstaerkung 1, 31 kSPS) / 75 uV (62 kSPS)");
 #endif
 }
 
@@ -382,8 +453,16 @@ static void cmdDump() {
   double rate = (double)ADC_CLK_HZ / 2.0 / capOsr;      // Einstellungen der Aufnahme, nicht die aktuellen
   double dt_us = 1e6 / rate;
   double pzLsb_mV = lsb_uV(capGainPiezo) * 1e-3;
-  Serial.printf("# bulltrace_lite v1 rate_sps=%.1f osr=%d gain=%d pzgain=%d piezo_cf_nF=%.0f samples=%u pre=%u vbat_V=%.2f\n",
-                rate, (int)capOsr, GAIN_BRIDGE, (int)capGainPiezo, PIEZO_CF_NF, (unsigned)capLen, (unsigned)capPre, vbat());
+  // Gemessene Rate ueber den Nachlauf. Takt des Wandlers und Uhr des ESP32 haengen am selben Quarz: weicht sie ab,
+  // fehlen Abtastungen und die Zeitachse stimmt nicht.
+  double rateIst = capDur_us ? capPost * 1e6 / (double)capDur_us : 0.0;
+  long lost = lround(capDur_us / dt_us) - (long)capPost;   // fehlende Abtastungen im Nachlauf
+  bool good = capLate == 0 && capBad == 0 && !regFault && lost == 0;
+  Serial.printf("# bulltrace_lite v2 rate_sps=%.1f osr=%d gain=%d pzgain=%d piezo_cf_nF=%.0f samples=%u pre=%u vbat_V=%.2f"
+                " rate_ist=%.1f verloren=%ld late=%u rahmenfehler=%u register_fehler=%d\n",
+                rate, (int)capOsr, GAIN_BRIDGE, (int)capGainPiezo, PIEZO_CF_NF, (unsigned)capLen, (unsigned)capPre, vbat(),
+                rateIst, lost, (unsigned)capLate, (unsigned)capBad, (int)regFault);
+  if (!good) Serial.println("# WARNUNG: Aufnahme nicht einwandfrei (Abtastungen verspaetet, verloren oder fehlerhaft) - nicht auswerten");
   Serial.println("# t_us,kanal1_uV,kanal2_uV,bruecke_V,piezo_mV   (Rohwerte, Ruhepegel nicht abgezogen; Ladung in pC = -piezo_mV x piezo_cf_nF)");
   for (uint32_t i = 0; i < capLen; i++) {
     const Sample &s = cap[i];
@@ -393,30 +472,68 @@ static void cmdDump() {
   Serial.println("# ende");
 }
 
+static const char HELP[] = "Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, pzgain <n>, pzthr <mV>, arm, disarm, dump";
+
+// Zahl aus dem Argument lesen; false, wenn dort keine vollstaendige Zahl steht
+static bool parseNumber(const String &arg, double &value) {
+  if (!arg.length()) return false;
+  char *end;
+  value = strtod(arg.c_str(), &end);
+  return *end == 0 && isfinite(value);
+}
+
 static void handle(String line) {
   line.trim();
-  if (line == "status") cmdStatus();
-  else if (line == "selftest") cmdSelftest();
-  else if (line.startsWith("cal")) cmdCal(line.substring(3).toInt());
-  else if (line.startsWith("rate")) {
-    int r = line.substring(4).toInt();
-    pendingOsr = r == 62 ? 64 : r == 15 ? 256 : 128;
-    delay(50);
-    statsReset();
-    cmdStatus();
-  } else if (line.startsWith("thr")) { threshold_uV = line.substring(3).toFloat(); thresholdsUpdate(); cmdStatus(); }
-  else if (line.startsWith("pzthr")) { pzThreshold_mV = line.substring(5).toFloat(); thresholdsUpdate(); cmdStatus(); }
-  else if (line.startsWith("pzgain")) {
-    int g = line.substring(6).toInt();
-    if (g < 1 || g > 128 || (g & (g - 1))) { Serial.println("pzgain 1, 2, 4, 8, 16, 32, 64 oder 128"); return; }
-    if (armed) { Serial.println("nicht waehrend scharf"); return; }
-    pendingGain = g;
-    delay(50);
-    cmdStatus();
+  if (!line.length()) return;
+  // Befehlswort und Argument trennen: nur das genaue Wort gilt ("threshold" ist nicht "thr")
+  int sp = line.indexOf(' ');
+  String cmd = sp < 0 ? line : line.substring(0, sp);
+  String arg = sp < 0 ? String() : line.substring(sp + 1);
+  arg.trim();
+  double v = 0;
+  bool hasValue = parseNumber(arg, v);
+  bool busy = armed;
+  const char *BUSY = "nicht moeglich, solange scharf (erst 'disarm')";
+
+  if (cmd == "status" && !arg.length()) cmdStatus();
+  else if (cmd == "selftest" && !arg.length()) cmdSelftest();
+  else if (cmd == "cal") {
+    if (!hasValue || (v != 1 && v != 2)) Serial.println("cal 1 oder cal 2");
+    else if (busy) Serial.println(BUSY);
+    else cmdCal((int)v);
+  } else if (cmd == "rate") {
+    if (!hasValue || (v != 15 && v != 31 && v != 62)) Serial.println("rate 15, 31 oder 62");
+    else if (busy) Serial.println(BUSY);
+    else {
+      pendingOsr = v == 62 ? 64 : v == 15 ? 256 : 128;
+      delay(50);
+      statsReset();
+      cmdStatus();
+    }
+  } else if (cmd == "thr") {
+    // Messbereich bei Verstaerkung 32: +/-37500 uV
+    if (!hasValue || v < 5 || v > 30000) Serial.println("thr <uV>: 5 bis 30000");
+    else { threshold_uV = v; thresholdsUpdate(); cmdStatus(); }
+  } else if (cmd == "pzthr") {
+    double maxPz = 1000.0 / gainPiezo;            // Messbereich +/-1200 mV / Verstaerkung
+    if (!hasValue || v < 0 || v > maxPz) Serial.printf("pzthr <mV>: 0 (aus) bis %.0f bei dieser Verstaerkung\n", maxPz);
+    else { pzThreshold_mV = v; thresholdsUpdate(); cmdStatus(); }
+  } else if (cmd == "pzgain") {
+    int g = hasValue ? (int)v : 0;
+    if (g != v || g < 1 || g > 128 || (g & (g - 1))) Serial.println("pzgain 1, 2, 4, 8, 16, 32, 64 oder 128");
+    else if (busy) Serial.println(BUSY);
+    else {
+      if (pzThreshold_mV > 1000.0 / g) { pzThreshold_mV = 0; Serial.println("pzthr passt nicht mehr in den Messbereich und ist jetzt aus"); }
+      pendingGain = g;
+      delay(50);
+      statsReset();
+      cmdStatus();
+    }
   }
-  else if (line == "arm") { capReady = false; armed = true; Serial.println("scharf"); }
-  else if (line == "dump") cmdDump();
-  else if (line.length()) Serial.println("Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, pzgain <n>, pzthr <mV>, arm, dump");
+  else if (cmd == "arm" && !arg.length()) { capReady = false; armed = true; Serial.println("scharf"); }
+  else if (cmd == "disarm" && !arg.length()) { armed = false; Serial.println("entschaerft"); }
+  else if (cmd == "dump" && !arg.length()) { if (busy) Serial.println(BUSY); else cmdDump(); }
+  else Serial.println(HELP);
 }
 
 void setup() {
@@ -429,8 +546,17 @@ void setup() {
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   delay(1500);                                    // Zeit, die serielle Verbindung zu oeffnen
 
-  // Takt fuer den Wandler: 8 MHz Rechteck (80 MHz / 10, ganzzahlig geteilt), muss dauernd laufen - kein Light-Sleep
-  pwmStart(PIN_CLK, PWM_CH_CLK, ADC_CLK_HZ, 2, 2);
+  // Takt fuer den Wandler: 8 MHz Rechteck, muss dauernd laufen - kein Light-Sleep.
+  // Quelle 80 MHz (APB), 1 Bit Aufloesung: Teiler 5, dann halbiert -> genau 62,5 ns hoch / 62,5 ns tief.
+  // Die Voreinstellung des Arduino-Kerns (40-MHz-Quarz) ergaebe 50/75 ns, das ist die Grenze des Datenblatts
+  // (mind. 49 ns, Tastgrad 40-60 %, Abschnitt 6.3/6.6).
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  bool clkOk = ledcSetClockSource(LEDC_USE_APB_CLK);
+#else
+  bool clkOk = true;
+#endif
+  clkOk = pwmStart(PIN_CLK, PWM_CH_CLK, ADC_CLK_HZ, 1, 1) && clkOk;
+  if (!clkOk) Serial.println("# FEHLER: der 8-MHz-Takt fuer den Wandler liess sich nicht einstellen");
 
   spi_bus_config_t bus = {};
   bus.mosi_io_num = PIN_MOSI; bus.miso_io_num = PIN_MISO; bus.sclk_io_num = PIN_SCK;
@@ -441,21 +567,30 @@ void setup() {
   dev.clock_speed_hz = 20000000;                  // Rahmen von 144 Bit in 7 us
   dev.spics_io_num = PIN_CS;
   dev.queue_size = 1;
-  spi_bus_add_device(SPI2_HOST, &dev, &adc);
+  // Der Wandler gibt seine Daten bis zu 20 ns nach der Taktflanke aus (Datenblatt 6.7), bei 20 MHz bleibt eine halbe
+  // Periode von 25 ns. Der Treiber soll das beim Einlesen beruecksichtigen. Zeigt der Selbsttest crc_fehler,
+  // hier den Takt auf 10 MHz senken.
+  dev.input_delay_ns = 20;
+  if (spi_bus_add_device(SPI2_HOST, &dev, &adc) != ESP_OK) {
+    dev.input_delay_ns = 0;
+    if (spi_bus_add_device(SPI2_HOST, &dev, &adc) != ESP_OK) { Serial.println("# FEHLER: SPI"); while (true) delay(1000); }
+  }
 
   ring = (Sample *)ps_malloc(sizeof(Sample) * RING);
   cap = (Sample *)ps_malloc(sizeof(Sample) * CAP_MAX);
   if (!ring || !cap) { Serial.println("# FEHLER: kein Speicher (PSRAM)"); while (true) delay(1000); }
 
+  crcInit();
   thresholdsUpdate();
-  bool ok = sourceBegin();
+  rateUpdate();
+  bool ok = sourceBegin() && clkOk;
   digitalWrite(PIN_LED_B, ok ? LOW : HIGH);       // rot = Wandler antwortet nicht
   disableCore0WDT();                              // der Aufnahme-Task belegt Kern 0 vollstaendig
   xTaskCreatePinnedToCore(acqTask, "acq", 8192, nullptr, configMAX_PRIORITIES - 1, nullptr, 0);
-  delay(200);
-  Stats st;
-  if (measure(2048, st)) { baseline = st.mean[0]; pzBaseline = st.mean[3]; }
-  Serial.println("# BullTrace Lite bereit. Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, pzgain <n>, pzthr <mV>, arm, dump");
+  delay(200);                                     // der Task setzt die Ruhepegel selbst
+  statsReset();
+  Serial.print("# BullTrace Lite bereit. ");
+  Serial.println(HELP);
 }
 
 void loop() {

@@ -24,14 +24,17 @@ Ablauf auf jlcpcb.com:
    Bei „Remove Mark" (Bestellnummer auf der Platine) genügt die Standardeinstellung.
 3. „PCB Assembly" einschalten: „Assemble top side", Menge 2 oder 5 (2 bestückte Platinen genügen für den Test),
    **„Confirm Parts Placement: Yes"** wählen.
-4. `jlcpcb_bom.csv` und `jlcpcb_cpl.csv` hochladen. Alle 43 Zeilen müssen als gefunden und lieferbar erscheinen.
+4. `jlcpcb_bom.csv` und `jlcpcb_cpl.csv` hochladen. Alle 44 Zeilen müssen als gefunden und lieferbar erscheinen.
 5. In der Vorschau prüfen, ob die Bauteile richtig herum sitzen (siehe unten), dann bestellen.
 
 **Drehwinkel und Lage prüfen.** Drehwinkel und Mittelpunkte in der Bestückungsdatei sind für jedes Bauteil aus den
 Bauteildaten von JLCPCB (EasyEDA-Footprint der bestellten Nummer) abgeleitet, aber nicht an einem Aufbau bestätigt.
 In der Vorschau von JLCPCB muss bei jedem Bauteil die Markierung für Pin 1 auf der Markierung der Platine liegen und
-jedes Bauteil genau auf seinen Lötflächen sitzen. Besonders ansehen: **U1, U3, U4, U7, U5 (Funkmodul, Antenne zeigt zum
-rechten Rand), J1 (USB-Buchse, Öffnung zum linken Rand), J2 (Akkustecker, Öffnung zum linken Rand), SW1.**
+jedes Bauteil genau auf seinen Lötflächen sitzen. Besonders ansehen: **U1, U2, U3, U4, U6, U7, U5 (Funkmodul, Antenne zeigt zum
+rechten Rand), J1 (USB-Buchse, Öffnung zum linken Rand), J2 (Akkustecker, Öffnung zum linken Rand), J3–J5, SW1,
+die Leuchtdioden D1–D4 sowie D5–D7 und Q1–Q3 (dreibeinig).** Bei J1 und SW1 sitzen die Lötflächen der Bauteildaten
+von JLCPCB bis 0,3 mm neben denen der Platine; das ist in Ordnung, solange die Beinchen auf den Flächen liegen.
+Die Platinengröße kann als 90,1 × 50,1 mm angezeigt werden.
 Mit „Confirm Parts Placement" kontrollieren das zusätzlich die Techniker von JLCPCB und fragen bei Unklarheit nach.
 Sitzt etwas verdreht, lässt es sich in der Vorschau direkt drehen.
 
@@ -67,6 +70,6 @@ Abweichungen vom ursprünglichen Entwurf:
   Versatz von etwa −2,7 mV am Wandlereingang (Bereich ±37 mV), den die Firmware als Ruhepegel abzieht.
   Die Empfindlichkeit ändert sich nicht messbar.
 - **Taster:** E-Switch TL3342F450QG, passend zur Lötfläche auf der Platine. Bestand bei JLCPCB am 15.11.2026: 259 Stück.
-- **Akkustecker JST S2B-PH-SM4-TB:** Bestand am 15.11.2026: 139 Stück.
-- **Wandler ADS131M04IPWR:** Bestand am 12.11.2026: 515 Stück. Ist ein Bauteil vergriffen, bietet JLCPCB eine Vorbestellung an.
+- **Akkustecker JST S2B-PH-SM4-TB:** Bestand am 15.11.2026: 134 Stück.
+- **Wandler ADS131M04IPWR:** Bestand am 15.11.2026: 2483 Stück. Ist ein Bauteil vergriffen, bietet JLCPCB eine Vorbestellung an.
 - **Piezo-Eingang (r2):** Verstärker TLV9061IDBVR (C398358), Rückkopplungskondensator 100 nF C0G 1206 (C170182).

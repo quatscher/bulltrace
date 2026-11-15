@@ -36,7 +36,7 @@ KP="/c/Program Files/KiCad/10.0/bin/python.exe"
 
 - Takt 8,000 MHz vom ESP32 (statt nominell 8,192 MHz), daher 31,25 / 62,5 kSPS.
 - Der Eingang verträgt bei Verstärkung ≥ 8 höchstens AVDD − 1,8 V = 1,2 V. Deshalb bekommt jede Brücke über 200 Ω
-  nur etwa 1,9 V; ihre Mittenspannung liegt bei 0,95 V.
+  nur etwa 1,85 V; ihre Mittenspannung liegt bei 0,92 V.
 - Erwartetes Signal einer Gewehrpatrone (≈ 740 µε): 0,7 mV → Signal-Rausch-Abstand etwa 200:1 bei 31 kSPS,
   etwa 125:1 bei 62 kSPS. Das ist rund zehnmal schlechter als beim großen Entwurf, für einen ersten Abgleich aber brauchbar.
 - Der Wandler hat nur eine interne Referenz. Kanal 2 misst deshalb die Brückenspannung 1 mit; die Firmware teilt
@@ -94,17 +94,21 @@ Ob die Folie am Lauf reproduzierbar misst, ist nicht belegt; dazu gibt es keine 
 
 - Stecker J5 („PIEZO"): 1 = Signal (innere Elektrode), 2 = frei, 3 = Masse (äußere Elektrode und Schirm). Keine Speisung.
   Pin 2 ist frei, damit ein versehentlich gesteckter zweipoliger Akkustecker nie einen Stromkreis schließt.
-- Ladungsverstärker U7 (TLV9061) mit C80 = 100 nF (C0G): Ausgang = 1,0 V − Ladung / 100 nF, also 10 mV je nC.
+- Ladungsverstärker U7 (TLV9061) mit C80 = 100 nF (C0G): Ausgang = 0,94 V − Ladung / 100 nF, also 10 mV je nC.
   R81 = 10 MΩ entlädt C80 mit 1 s Zeitkonstante; über ein Ereignis von 2 ms fällt das Signal um 0,2 % ab.
 - Erwartete Ladung (Überschlag aus d31 = 23 pC/N, Folie 12 × 30 mm, 740 µε): 10–20 nC, also 0,1–0,2 V.
-  Der Wandler misst bei Verstärkung 1 bis ±1 V mit 21 µV Rauschen (31 kSPS, Datenblatt Tabelle 7-1) → etwa 5000:1.
+  Der Wandler misst bei Verstärkung 1 von −0,94 V bis +1,2 V mit 21 µV Rauschen (31 kSPS, Datenblatt Tabelle 7-1;
+  bei 62 kSPS 75 µV) → etwa 5000:1.
   Ist das Signal kleiner, die Verstärkung des Kanals erhöhen (Befehl `pzgain`); ist es größer als 1 V, C80 vergrößern.
-- Die Referenz von 1,0 V (R82/R83) liegt bei jeder Verstärkung im zulässigen Eingangsbereich des Wandlers.
+- Die Referenz von 0,94 V (R82 = 22 kΩ, R83 = 10 kΩ) liegt bei jeder Verstärkung im zulässigen Eingangsbereich des
+  Wandlers, auch bei Verstärkung 8 mit ungünstigen Toleranzen (0,94 V + 0,15 V = 1,09 V gegen 1,14 V).
 - Schutz wie an den Streifeneingängen: 1 kΩ (R85), Klemmdiode BAV199 (D7), 1 kΩ (R80). 4,2 V am Signalpin ergeben etwa 4 mA.
-- Nach dem Einschalten oder Anstecken der Folie etwa 5 s warten: die Folie lädt sich auf 1,0 V, das ergibt einen
+- Nach dem Einschalten oder Anstecken der Folie etwa 5 s warten: die Folie lädt sich auf 0,94 V, das ergibt einen
   Sprung von rund 15 mV, der mit 1 s abklingt.
-- Genauigkeit des Ladungsmaßstabs: C80 hat 5 % Toleranz. Bei Verstärkung 8 liegt die Aussteuergrenze (1,15 V) knapp
-  unter der Eingangsgrenze des Wandlers (1,2 V).
+- Genauigkeit des Ladungsmaßstabs: C80 hat 5 % Toleranz.
+- Ruhepegel: Leckstrom der Klemmdiode (höchstens 5 nA) und ein feuchtes oder verschmutztes Kabel verschieben den
+  Ausgang über die 10 MΩ (5 nA ≙ 50 mV). Bei Verstärkung 1 unkritisch, bei hoher Verstärkung `piezo ruhe_mV` im
+  Selbsttest ansehen.
 - Das Kabel zur Folie festlegen: bewegte Kabel erzeugen an einem Ladungseingang Störsignale.
 - Messpunkt TP7 („PZ"): Ausgang des Verstärkers hinter 330 Ω, für das Oszilloskop.
 - Die Folie verträgt laut Händlerangabe höchstens 60 °C: nicht an einen heißgeschossenen Lauf.
@@ -121,6 +125,51 @@ schlechter geworden. Eingearbeitet:
 - Ohne den Messteiler wäre die Speisung von Brücke 2 um 3,2 % höher gewesen als die gemessene Speisung 1 → Ersatzlast R38/R39.
 - Die Firmware merkt sich Verstärkung und Abtastrate zum Zeitpunkt der Aufnahme und rechnet je Abtastung ohne
   Gleitkomma-Divisionen. Der Zeittest (`zeittest`) sollte mit dieser Fassung wiederholt werden, sobald ein Entwicklungsboard da ist.
+
+## Zweite Gesamtprüfung (15.11.2026)
+
+Drei unabhängige Prüfungen über die ganze Platine: Schaltung gegen die Datenblätter, Layout mit Fertigungsdaten,
+Firmware. Kein Fehler an Pinbelegungen, Lötflächen, Arbeitspunkten, Bestückungsdaten oder Gerber-Dateien; die
+Drehwinkel aller 103 Bauteile wurden unabhängig neu hergeleitet und stimmen. Die nachträglichen Änderungen von r2
+(R85, freier Pin 2 an J5, Ersatzlast R38/R39) sind bestätigt.
+
+Eingearbeitet an der Platine (nur Bauteilwerte und Beschriftung, Leitungsführung unverändert):
+
+- R82 22 kΩ statt 20 kΩ: Referenz des Piezo-Eingangs 0,94 V, damit Verstärkung 8 sicher im Eingangsbereich liegt.
+- R13 100 Ω statt 330 Ω: die grüne LED (Flussspannung bis 3,1 V) wäre an 3,3 V kaum sichtbar gewesen.
+- Beschriftung „PZ" neben statt über den Messpunkt (lag auf einer Lötfläche).
+
+Eingearbeitet in der Firmware:
+
+- Der eigene Code wurde ohne Optimierung übersetzt und rechnete je Abtastung mehrfach in Gleitkomma; 62,5 kSPS
+  wären damit sehr wahrscheinlich nicht zu halten gewesen, und die Überlastung wäre in den Daten nicht aufgefallen.
+  Jetzt `-O2`, je Abtastung nur noch Ganzzahlrechnung.
+- Takt des Wandlers: Die Voreinstellung des Arduino-Kerns (40-MHz-Quarz als Quelle) hätte 50/75 ns ergeben, genau
+  die Grenze des Datenblatts (mind. 49 ns, 40–60 %). Jetzt 80 MHz als Quelle, 62,5/62,5 ns. Beim ersten
+  Einschalten mit dem Oszilloskop ansehen.
+- Jeder Rahmen wird geprüft (Prüfsumme, Statuswort), Register werden zurückgelesen. Ein Neustart des Wandlers
+  (er fiele auf Verstärkung 1 zurück) wird erkannt.
+- Jede Aufnahme trägt ihre Güte im Kopf: `rate_ist`, `verloren`, `late`, `rahmenfehler`. Ist etwas davon nicht in
+  Ordnung, steht eine Warnzeile in der Ausgabe. Dateikennung jetzt `bulltrace_lite v2`.
+- Befehle werden streng geprüft (`thr 0` oder ein Tippfehler lösten vorher bei jedem Rauschen aus); `rate`, `cal`,
+  `pzgain` und `dump` sind gesperrt, solange das Gerät scharf ist; neuer Befehl `disarm`.
+- Nach jedem Umschalten lässt die Firmware den Wandler einschwingen und setzt den Ruhepegel neu.
+
+Bewusst nicht geändert:
+
+- Antenne: Das Funkmodul sitzt mittig am rechten Rand, die Antenne liegt über Platinenmaterial (ohne Kupfer) statt
+  überzustehen. Espressif empfiehlt eine Ecke mit überstehender Antenne. Folge wäre geringere Reichweite; die
+  Firmware nutzt den Funk nicht. Für eine spätere Fassung mit Funk: Modul in die Ecke, Rand kürzen.
+- Befestigungsloch H3 (unten, zwischen J4 und J5): Zwei Leiterbahnen (+3V0_A, PZ_OUT) laufen 3,0 und 3,5 mm neben
+  der Lochmitte unter dem Lötstopplack. Dort oben nur eine Kunststoffschraube oder Kunststoffscheibe verwenden.
+- Bezeichner im Bestückungsdruck sind 0,8 mm hoch und können blass ausfallen; die Funktionsbeschriftungen sind größer.
+- Der Brückenspannungs-Messwert hat etwa 0,1 % zusätzliche Unsicherheit durch den Eingangsstrom des Wandlers
+  (0,6 µA typ.). Abweichungen des Kalibriersprungs unter 0,5 % sind deshalb unauffällig.
+- Vorzeichen: Der Streifen ist der obere Brückenzweig. Druck (Dehnung) ergibt eine **negative** Spannung, wie der
+  Kalibriersprung. Für den Vergleich mit der Simulation das Vorzeichen umkehren.
+- t = 0 in der Aufnahme ist die dritte Abtastung in Folge über der Schwelle, nicht der erste Anstieg.
+
+Die Korrekturen aus dieser Prüfung sind übersetzt und mit ERC/DRC geprüft, aber nicht noch einmal unabhängig gegengelesen.
 
 ## Bedienhinweise, die sich aus der Schaltung ergeben
 

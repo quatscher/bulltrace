@@ -113,7 +113,8 @@ def sheet_mcu(d):
     s.two("SW3", "Switch:SW_Push", "RESET", "Button_Switch_SMD:SW_SPST_TL3342", "ESP_EN", "GND")
     s.two("SW4", "Switch:SW_Push", "Taster", "Button_Switch_SMD:SW_SPST_TL3342", "BUTTON", "GND")
     s.r("R12", "10k", "+3V3", "BUTTON")
-    s.r("R13", "330R", "LED_A", "LED_A_A")
+    # gruene LED: Flussspannung 2,6-3,1 V (KT-0603G), an 3,3 V bleiben nur 0,2-0,7 V fuer den Widerstand
+    s.r("R13", "100R", "LED_A", "LED_A_A")
     s.led("D3", "LED_gruen", "GND", "LED_A_A", fp=LED0603)
     s.r("R14", "330R", "LED_B", "LED_B_A")
     s.led("D4", "LED_rot", "GND", "LED_B_A", fp=LED0603)

@@ -3,7 +3,7 @@
 Datenblatt ADS131M04 (TI SBAS890D), am 11.11.2026 geprueft:
 - Pinbelegung TSSOP-20 (PW) nach Tabelle 5-1
 - Eingangsbereich bei Verstaerkung >= 8: hoechstens AVDD - 1,8 V (bei AVDD = 3,0 V also 1,2 V) -> die Bruecken
-  bekommen ueber je 200 Ohm nur ca. 1,9 V, ihre Mittenspannung liegt dann bei ca. 0,95 V
+  bekommen ueber je 200 Ohm nur ca. 1,85 V, ihre Mittenspannung liegt dann bei ca. 0,92 V
 - nur interne 1,2-V-Referenz, keine Referenz-Pins -> Kanal 2 misst die Brueckenspeisung 1 mit,
   die Firmware teilt Signal durch Speisung (ratiometrisch). Die Speisung 2 wird nicht gemessen (Kanal 3 gehoert
   der Piezofolie). Damit beide Speisungen gleich sind, traegt EXC2 dieselbe Last wie der Messteiler an EXC1
@@ -38,7 +38,7 @@ def sheet_frontend(d, bridge):
     s.block("3.1 Bruecken (je ein Messstreifen 350R am Lauf, zwei Draehte + Schirm)",
             "Kanal 1 = Patronenlager, Kanal 2 = Muendung. Streifen zwischen EXC und SIG, quer zur Laufachse geklebt.\n"
             "Ergaenzungswiderstaende 348R (350R ist nicht lieferbar): fester Versatz ca. -2,7 mV, zieht die Firmware ab.\n"
-            "R_x5 (200R) senkt die Brueckenspannung auf ca. 1,9 V (Eingangsbereich des Wandlers) und filtert mit C die Speisung.\n"
+            "R_x5 (200R) senkt die Brueckenspannung auf ca. 1,85 V (Eingangsbereich des Wandlers) und filtert mit C die Speisung.\n"
             "Kalibriersprung: CALn = 1 schaltet 100k parallel zum unteren Brueckenwiderstand -> Verstimmung um 0,087 % der Brueckenspannung\n"
             "(entspricht ca. 1737 Mikrodehnung bei k = 2). Damit prueft die Firmware Verstaerkung und Verkabelung ohne Schuss.\n"
             "LAYOUT: Bruecken und Wandler weit weg von ESP32-Antenne und Regler-Eingang; SIG+/SIG- je Kanal als enges Paar.")
@@ -69,9 +69,10 @@ def sheet_frontend(d, bridge):
     s.block("3.3 Piezofolie (PVDF) mit Ladungsverstaerker - Versuchseingang neben den Messstreifen",
             "Folie zwischen SIG (Pin 1) und RET (Pin 3 = Masse, aeussere Elektrode als Schirm). Pin 2 ist frei: ein zweipoliger\n"
             "Stecker (Akku) schliesst so nie einen Stromkreis. Keine Speisung noetig.\n"
-            "U7 haelt SIG auf 1,0 V und sammelt die Ladung auf C80: Ausgang = 1,0 V - Q / 100 nF (10 nC -> 100 mV).\n"
+            "U7 haelt SIG auf 0,94 V und sammelt die Ladung auf C80: Ausgang = 0,94 V - Q / 100 nF (10 nC -> 100 mV).\n"
             "R81 entlaedt C80 mit 1 s Zeitkonstante (Abfall waehrend 2 ms: 0,2 %). Mehr Signal: C80 kleiner oder Verstaerkung im Wandler.\n"
-            "Der Wandler misst Ausgang gegen die 1,0-V-Referenz; 1,0 V passt bei jeder Verstaerkung in den Eingangsbereich.\n"
+            "Der Wandler misst Ausgang gegen die 0,94-V-Referenz; sie passt bei jeder Verstaerkung in den Eingangsbereich\n"
+            "(Verstaerkung 8: 0,94 V + 0,15 V = 1,09 V, Grenze AVDD - 1,8 V = 1,14 V im unguenstigsten Fall).\n"
             "R85 - D7 - R80 wie an den Streifeneingaengen: R85 begrenzt den Strom in die Klemmdiode (4,2 V -> ca. 4 mA).\n"
             "LAYOUT: SIG-Leitung und Knoten an Pin 4 von U7 kurz, weg von Takt und SPI; C80/R81 direkt an U7.")
     s.ic("J5", "PIEZO_3P", "Piezofolie", PH3, {"SIG": "PZ_IN", "NC": None, "RET": "GND", "MP": "GND"})
@@ -83,8 +84,8 @@ def sheet_frontend(d, bridge):
     s.c("C80", "100nF_C0G", "PZ_SUM", "PZ_OUT", fp=C1206)
     s.r("R81", "10M", "PZ_SUM", "PZ_OUT", fp=R0603)
     s.c("C81", "100nF", "+3V0_A", "GND")
-    # Referenz 1,0 V = 3,0 V x 10k / (20k + 10k)
-    s.r("R82", "20k", "+3V0_A", "PZ_REF")
+    # Referenz 0,94 V = 3,0 V x 10k / (22k + 10k)
+    s.r("R82", "22k", "+3V0_A", "PZ_REF")
     s.r("R83", "10k", "PZ_REF", "GND")
     s.c("C82", "1uF_16V", "PZ_REF", "GND", fp=C0603)
     # 330R trennt den Verstaerker von der Last, mit 4n7 ca. 100 kHz; Fehler durch den Eingangswiderstand des Wandlers 0,1 %

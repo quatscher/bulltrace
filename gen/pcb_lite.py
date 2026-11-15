@@ -214,9 +214,11 @@ def silk_labels(board):
     y = b[1] - 0.9
     text("EIN", b[0] + 1.6 if on_left else b[2] - 1.6, y)
     text("AUS", b[2] - 1.6 if on_left else b[0] + 1.6, y)
-    for ref, s in (("TP1", "GND"), ("TP2", "3V3"), ("TP3", "3V0"), ("TP4", "EXC1"), ("TP5", "EXC2"), ("TP6", "BAT"), ("TP7", "PZ")):
+    for ref, s in (("TP1", "GND"), ("TP2", "3V3"), ("TP3", "3V0"), ("TP4", "EXC1"), ("TP5", "EXC2"), ("TP6", "BAT")):
         b, pads = fp(ref)
         text(s, (b[0] + b[2]) / 2, b[1] - 0.8, 0.8)
+    b, pads = fp("TP7")                             # ueber TP7 sitzt C83: Beschriftung links daneben
+    text("PZ", b[0] - 1.1, (b[1] + b[3]) / 2, 0.8)
     text("BullTrace Lite r2", OX + 28.0, OY + 1.4, 1.2)
     return boxes
 
