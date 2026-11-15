@@ -22,9 +22,12 @@ Ablauf auf jlcpcb.com:
 1. „Order now" → `bulltrace_lite_gerber.zip` hochladen. Erkannt werden müssen: 4 Lagen, 90 × 50 mm.
 2. Einstellungen der Platine: Menge 5, Dicke 1,6 mm, Oberfläche „LeadFree HASL" oder „ENIG", alles andere Standard.
    Bei „Remove Mark" (Bestellnummer auf der Platine) genügt die Standardeinstellung.
-3. „PCB Assembly" einschalten: „Assemble top side", Menge 2 oder 5 (2 bestückte Platinen genügen für den Test),
-   **„Confirm Parts Placement: Yes"** wählen.
-4. `jlcpcb_bom.csv` und `jlcpcb_cpl.csv` hochladen. Alle 44 Zeilen müssen als gefunden und lieferbar erscheinen.
+3. „PCB Assembly" einschalten: **PCBA Type „Standard"** (das Funkmodul U5 wird in „Economic" nicht bestückt),
+   „Top Side", PCBA Qty 2 (ins Feld „Custom Qty" eintippen; 2 bestückte Platinen genügen für den Test),
+   **„Confirm Parts Placement: Yes"** wählen und im Fenster dazu „Do not confirm automatically" anhaken.
+   „Min via hole size" bleibt auf 0,3 mm (die Platine hat keine kleineren Bohrungen; 0,2 mm kostet rund 37 $ Aufpreis).
+4. `jlcpcb_bom.csv` und `jlcpcb_cpl.csv` hochladen. Alle 44 Zeilen müssen als gefunden und lieferbar erscheinen
+   und angehakt sein (auch U5).
 5. In der Vorschau prüfen, ob die Bauteile richtig herum sitzen (siehe unten), dann bestellen.
 
 **Drehwinkel und Lage prüfen.** Drehwinkel und Mittelpunkte in der Bestückungsdatei sind für jedes Bauteil aus den

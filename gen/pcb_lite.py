@@ -49,7 +49,8 @@ project_rules.MEDIUM = ["+VBUS", "+VBAT", "BAT_RAW"]
 # +3V3 nur 0,3 mm: geht an viele kleine Pads; der ESP32 zieht kurzzeitig ca. 0,35 A (ca. 25 mV Abfall)
 project_rules.POWER = ["+3V3", "+3V0_A", "EXC1", "EXC2", "GND"]
 # Die USB-Buchse sitzt buendig an der Kante, ihr Bestueckungsdruck wird dort abgeschnitten: unkritisch
-project_rules.SEVERITIES = {"silk_edge_clearance": "ignore"}
+# Die Waermebohrungen von U2 und U5 sind gegenueber der Bibliothek auf 0,3 mm vergroessert (holes_standard)
+project_rules.SEVERITIES = {"silk_edge_clearance": "ignore", "lib_footprint_mismatch": "ignore"}
 
 S = {"R0402": (1.91, 0.99), "C0402": (1.87, 0.97), "0603": (3.01, 1.51), "R0805": (3.41, 1.95),
      "C0805": (3.45, 2.01), "SOT23": (3.91, 3.45), "TP": (2.55, 2.55)}
@@ -262,8 +263,8 @@ def usb_hand_tracks(board):
     def via(x, y, net):
         v = pcbnew.PCB_VIA(board)
         v.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
-        v.SetWidth(pcbnew.F_Cu, MM(0.45))
-        v.SetDrill(MM(0.2))
+        v.SetWidth(pcbnew.F_Cu, MM(0.5))
+        v.SetDrill(MM(0.3))
         v.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
         v.SetNet(net)
         board.Add(v)
@@ -291,6 +292,23 @@ def usb_hand_tracks(board):
     track(xv, b7y - 0.85, xv + 1.3, b7y - 0.85, dn, pcbnew.B_Cu)
     via(xv + 1.3, b7y - 0.85, dn)
     track(xv + 1.3, b7y - 0.85, xv + 1.3, b7y, dn)
+
+
+def holes_standard(board):
+    """Kleinste Bohrung 0,3 mm: darunter berechnet JLCPCB einen Aufpreis (0,2 mm: rund 37 $ je Auftrag).
+    Betrifft die Waermedurchkontaktierungen in den Footprints von U2 und U5 (Bibliothek: 0,2 mm)."""
+    n = 0
+    for t in board.GetTracks():
+        if t.GetClass() == "PCB_VIA" and pcbnew.ToMM(t.GetDrill()) < 0.3:
+            t.SetDrill(MM(0.3))
+            t.SetWidth(pcbnew.F_Cu, MM(0.5))
+            n += 1
+    for f in board.GetFootprints():
+        for p in f.Pads():
+            if 0 < pcbnew.ToMM(p.GetDrillSize().x) < 0.3:
+                p.SetDrillSize(pcbnew.VECTOR2I(MM(0.3), MM(0.3)))
+                n += 1
+    print("Bohrungen auf 0,3 mm:", n)
 
 
 def main():
@@ -333,6 +351,12 @@ def main():
         post.place_refs(board, silk_labels(board))
         pcbnew.SaveBoard(PCB, board)
         project_rules.main()
+    elif step == "holes":
+        board = pcbnew.LoadBoard(PCB)
+        holes_standard(board)
+        zones.fill(board)
+        pcbnew.SaveBoard(PCB, board)
+        project_rules.main()
     elif step == "clean":
         board = pcbnew.LoadBoard(PCB)
         post.remove_dangling(board)
@@ -340,6 +364,7 @@ def main():
         project_rules.main()
     elif step == "finish":
         board = pcbnew.LoadBoard(PCB)
+        holes_standard(board)
         antenna_keepout(board)     # erst nach dem Routing: Freerouting haengt sonst beim Einlesen
         post.add_pours(board)
         post.place_refs(board, silk_labels(board))
