@@ -58,7 +58,7 @@ dazu kommen Versand und Einfuhrumsatzsteuer. Den genauen Preis zeigt der Warenko
 | Stecker für die Streifen, 2 Stück | JST PH, 3-polig, Raster 2,0 mm, mit angecrimpten Litzen | „JST PH 2.0 3-Pin Kabel" | Belegung an J3/J4: 1 = Speisung (EXC), 2 = Signal, 3 = Schirm |
 | Piezofolie (Versuch), 2–3 Stück | PVDF-Folie mit Anschlüssen, Kapazität etwa 0,5–3 nF | TE Connectivity DT1-028K (dünn, ohne Schutzschicht) oder LDT1-028K (laminiert, mit Anschlussdrähten) | Bezeichnung und Ausführung vor dem Kauf im Datenblatt prüfen. Quer zur Laufachse neben den Messstreifen kleben. Höchstens 60 °C. |
 | Stecker für die Folie | JST PH, 3-polig, wie für die Streifen | | Belegung an J5: 1 = Signal, 2 = frei, 3 = Masse (äußere Elektrode und Schirm) |
-| Akku | LiPo 3,7 V, eine Zelle, **mit Schutzschaltung**, ab 800 mAh, Stecker JST PH 2-polig | 1000–1200 mAh | **Polung vor dem Anstecken gegen die Platine prüfen** (Beschriftung + und − an J2); die Stecker sind nicht einheitlich belegt. |
+| Akku | LiPo 3,7 V, eine Zelle, **mit Schutzschaltung**, ab 800 mAh, Stecker JST PH 2-polig | 1000–1200 mAh | **Polung vor dem Anstecken gegen die Platine prüfen** (Beschriftung + und − an J2); die Stecker sind nicht einheitlich belegt. Beim ersten Anstecken darf kein USB-Kabel stecken: der Verpolschutz wirkt nur ohne USB. |
 | USB-C-Kabel | Datenkabel, nicht nur Ladekabel | | |
 | Optional: Entwicklungsboard | ESP32-S3-DevKitC-1 in der Ausführung N16R8 | | Für den Zeittest der Firmware vor Ankunft der Platine |
 
