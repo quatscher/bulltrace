@@ -3,6 +3,20 @@
 Stand 15.11.2026 (Platine r2 mit Piezo-Eingang). Die Platine kommt fertig bestückt von JLCPCB; zu löten sind nur die
 Kabel der Messstreifen und der Piezofolie.
 
+## Stand der Bestellung
+
+- **15.11.2026 bestellt und bezahlt:** 5 Platinen (PCB Prototype), davon 2 bestückt (Standard PCBA). Die 3 übrigen
+  Platinen kommen unbestückt mit. Zoll und Einfuhrumsatzsteuer hat JLCPCB bereits bei der Bestellung erhoben.
+- **16.11.2026 Bestückung geprüft** („Confirm Parts Placement" in der Bestellübersicht): alle 103 Bauteile als
+  bestückt gelistet, 0 unbestückt, Spalte „DFM Results" leer, der Filter „Show Revised Items" zeigt keinen Eintrag
+  (die Techniker haben nichts gedreht oder verschoben). Vergrößert über die ganze Platine angesehen: LEDs D1–D4
+  Minus links / Plus rechts wie die Netze der Platine (Lötfläche 1 = Kathode links), Pin-1-Punkt von U1–U4, U6, U7
+  auf der Dreiecksmarkierung, U5 mit Antenne zum rechten Rand und Pin 1 an der markierten Ecke, J1 und J2 mit
+  Öffnung zum linken Rand, J3–J5 zum unteren Rand, SW1–SW4, Q1–Q3 und D5–D7 auf ihren Lötflächen. Kein Fehler
+  gefunden. Das ist eine Prüfung am Bild von JLCPCB, nicht an einer gebauten Platine.
+- Ohne Bestätigung fertigt JLCPCB nach Ablauf der Frist (rund 3 Tage) automatisch nach dem gezeigten Stand.
+- Fragt JLCPCB wegen der Bohrungen unter U2 oder U5 nach: offen lassen.
+
 ## 1. Platine bei JLCPCB bestellen
 
 Dateien erzeugen (liegen danach in `build/lite/`):

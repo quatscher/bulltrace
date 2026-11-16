@@ -171,6 +171,14 @@ Bewusst nicht geändert:
 
 Die Korrekturen aus dieser Prüfung sind übersetzt und mit ERC/DRC geprüft, aber nicht noch einmal unabhängig gegengelesen.
 
+## Erster Funktionstest am Luftgewehr (Überschlag, nicht gemessen)
+
+Ein Luftgewehr eignet sich, um Kleben, Verkabelung, Auslösung und Datenausgabe zu üben, nicht für eine
+Druckmessung: Bei etwa 100 bar sind rund 10 µε und etwa 9 µV an der Brücke zu erwarten, das Rauschen liegt bei
+3,4 µV (31 kSPS). Der Messstreifen zeigt also höchstens einen kleinen Buckel; die Piezofolie käme rechnerisch auf
+etwa 60:1. Bei einem Knicklauf-Federdruckgewehr kommt der Schlag des Kolbens als Störung hinzu, er liegt zeitlich
+beim Druckanstieg. Alle Zahlen sind Überschläge mit geschätzter Wandstärke.
+
 ## Bedienhinweise, die sich aus der Schaltung ergeben
 
 - **Akku ist Pflicht.** Ohne Akku läuft das Gerät am USB nicht stabil (der Lader schaltet bei kleiner Last ab).
@@ -190,5 +198,5 @@ Die Korrekturen aus dieser Prüfung sind übersetzt und mit ERC/DRC geprüft, ab
   nahe an der Einschwingzeit des Wandlers, war das Signal schneller als das Gerät.
 - Ob der ESP32 den Takt sauber genug liefert und 31–62 kHz Abholrate zuverlässig schafft, ist nicht belegt.
 - Funk und USB sitzen wenige Zentimeter neben Mikrovolt-Signalen.
-- Drehwinkel und Mittelpunkte in der Bestückungsdatei sind aus Bauteildaten abgeleitet, nicht am Aufbau bestätigt;
-  in der Vorschau von JLCPCB prüfen (siehe `BESTELLUNG.md`).
+- Drehwinkel und Mittelpunkte in der Bestückungsdatei sind aus Bauteildaten abgeleitet, nicht am Aufbau bestätigt.
+  In der Bestückungsansicht von JLCPCB zur Bestellung am 16.11.2026 geprüft, ohne Befund (siehe `BESTELLUNG.md`).
