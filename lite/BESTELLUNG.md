@@ -1,6 +1,6 @@
 # BullTrace Lite – Bestellung
 
-Stand 15.11.2026 (Platine r2 mit Piezo-Eingang). Die Platine kommt fertig bestückt von JLCPCB; zu löten sind nur die
+Stand 27.11.2026 (Platine r2 mit Piezo-Eingang, geliefert). Die Platine kommt fertig bestückt von JLCPCB; zu löten sind nur die
 Kabel der Messstreifen und der Piezofolie.
 
 ## Stand der Bestellung
@@ -14,10 +14,10 @@ Kabel der Messstreifen und der Piezofolie.
   auf der Dreiecksmarkierung, U5 mit Antenne zum rechten Rand und Pin 1 an der markierten Ecke, J1 und J2 mit
   Öffnung zum linken Rand, J3–J5 zum unteren Rand, SW1–SW4, Q1–Q3 und D5–D7 auf ihren Lötflächen. Kein Fehler
   gefunden. Das ist eine Prüfung am Bild von JLCPCB, nicht an einer gebauten Platine.
+- Für eine spätere Bestellung: Ohne Bestätigung fertigt JLCPCB nach Ablauf der Frist (rund 3 Tage) automatisch
+  nach dem gezeigten Stand. Fragt JLCPCB wegen der Bohrungen unter U2 oder U5 nach: offen lassen.
 - **27.11.2026 geliefert.** Beide bestückten Platinen sind am USB in Betrieb genommen und tragen die Firmware,
   siehe `README.md`, „Erste Inbetriebnahme".
-- Ohne Bestätigung fertigt JLCPCB nach Ablauf der Frist (rund 3 Tage) automatisch nach dem gezeigten Stand.
-- Fragt JLCPCB wegen der Bohrungen unter U2 oder U5 nach: offen lassen.
 
 ## 1. Platine bei JLCPCB bestellen
 
@@ -47,7 +47,8 @@ Ablauf auf jlcpcb.com:
 5. In der Vorschau prüfen, ob die Bauteile richtig herum sitzen (siehe unten), dann bestellen.
 
 **Drehwinkel und Lage prüfen.** Drehwinkel und Mittelpunkte in der Bestückungsdatei sind für jedes Bauteil aus den
-Bauteildaten von JLCPCB (EasyEDA-Footprint der bestellten Nummer) abgeleitet, aber nicht an einem Aufbau bestätigt.
+Bauteildaten von JLCPCB (EasyEDA-Footprint der bestellten Nummer) abgeleitet. Die Lieferung vom 27.11.2026
+bestätigt sie für die Bauteile, deren Funktion bisher geprüft ist (U1–U7, J1, D2; siehe `README.md`).
 In der Vorschau von JLCPCB muss bei jedem Bauteil die Markierung für Pin 1 auf der Markierung der Platine liegen und
 jedes Bauteil genau auf seinen Lötflächen sitzen. Besonders ansehen: **U1, U2, U3, U4, U6, U7, U5 (Funkmodul, Antenne zeigt zum
 rechten Rand), J1 (USB-Buchse, Öffnung zum linken Rand), J2 (Akkustecker, Öffnung zum linken Rand), J3–J5, SW1,

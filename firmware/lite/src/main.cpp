@@ -27,7 +27,8 @@
 //             "Daten bereit"-Impulse, per Drahtbruecke an GPIO14. Der Selbsttest zeigt dann, ob der ESP32
 //             jede Abtastung rechtzeitig abholt. Der Wandler wird in dieser Bauart nicht angesprochen.
 //
-// rate, cal, pzgain und dump sind gesperrt, solange das Geraet scharf ist (sie wuerden die Aufnahme stoeren).
+// rate, cal, pzgain, dump, raw, reg und init sind gesperrt, solange das Geraet scharf ist (sie wuerden die
+// Aufnahme stoeren).
 //
 // Registerwerte und Befehlscodes: Datenblatt ADS131M04 (TI SBAS890D), Tabellen 8-11, 8-15 bis 8-18; CRC: 8.3.12.
 
@@ -35,12 +36,13 @@
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "esp_cpu.h"
-#include "hal/spi_ll.h"
 #include "soc/spi_struct.h"
-#ifdef DRDY_EMULATION
+// frameFast() greift direkt auf die SPI-Register zu und verlaesst sich darauf, was der Treiber eingestellt hat.
+// Geprueft mit Arduino-ESP32 3.3 (ESP-IDF 5.5); platformio.ini legt die Plattform deshalb fest.
 #if ESP_ARDUINO_VERSION_MAJOR < 3
-#error "Der Zeittest braucht Arduino-ESP32 ab Version 3 (Impulszaehler-Treiber)."
+#error "Diese Firmware braucht Arduino-ESP32 ab Version 3."
 #endif
+#ifdef DRDY_EMULATION
 #include "driver/pulse_cnt.h"
 #endif
 
@@ -101,6 +103,8 @@ static const int DBG_FRAMES = 8;
 static uint8_t dbgBuf[DBG_FRAMES][WORDS * 3];
 static volatile int dbgN = 0;
 static uint16_t dbgReg[5];
+static bool clkOk = true;                         // der 8-MHz-Takt liess sich einstellen
+static int spiInDelay = 0;                        // tatsaechlich verwendeter Laufzeitausgleich in ns
 // SPI-Einstellungen, zur Fehlersuche per -D uebersteuerbar
 #ifndef SPI_MODE
 #define SPI_MODE 1
@@ -137,14 +141,22 @@ static void rateUpdate() {
   lateLimit_us = (uint32_t)(1.5e6 / r);
 }
 
-// Zeitbedarf in Prozessortakten (Befehl perf): Rahmen abholen / Rest des Durchlaufs; Abstaende ueber 2 und 3 Perioden
-// (der Wandler puffert zwei Abtastungen, Datenblatt 8.5.1.9.1: erst ab 3 Perioden geht eine verloren)
+// Zeitbedarf in Prozessortakten (Befehl perf): Rahmen abholen / Rest des Durchlaufs; Abstaende ueber 2 und 3 Perioden.
+// Der Wandler puffert zwei Abtastungen (Datenblatt 8.5.1.9.1): ueber 3 Perioden Abstand ist sicher eine verloren,
+// zwischen 2 und 3 Perioden dann, wenn schon die vorige verspaetet abgeholt wurde.
 static volatile uint32_t perfN = 0, perfFrameSum = 0, perfFrameMax = 0, perfProcSum = 0, perfProcMax = 0;
 static volatile uint32_t statGap2 = 0, statGap3 = 0;
-static void statsReset() {
+// Die Zaehler schreibt nur der Aufnahme-Task. Er setzt sie auf Wunsch auch zurueck: ein Zuruecksetzen vom anderen
+// Kern koennte mitten in ein Hochzaehlen fallen und ginge dann verloren.
+static volatile bool statResetReq = false;
+static inline void statsZero() {
   statLate = 0; statMaxGap = 0; statBacklogMax = 0; statLost = 0; statCrc = 0; statStatus = 0;
   statGap2 = 0; statGap3 = 0;
   perfN = 0; perfFrameSum = 0; perfFrameMax = 0; perfProcSum = 0; perfProcMax = 0;
+}
+static void statsReset() {
+  statResetReq = true;
+  for (int i = 0; i < 300 && statResetReq; i++) delay(1);   // der Task schaut spaetestens alle 50 ms nach
 }
 
 // Pruefsumme des Wandlers: CRC-16 CCITT, Polynom 1021h, Startwert FFFFh, ueber Status- und Datenworte (Datenblatt 8.3.12)
@@ -164,16 +176,9 @@ static inline uint16_t crc16(const uint8_t *p, int n) {
 
 // ---- Rechtecksignal auf einem Pin; darf wiederholt mit neuer Frequenz aufgerufen werden ----
 static bool pwmStart(int pin, int channel, uint32_t hz, int bits, uint32_t duty) {
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
   ledcDetach(pin);                                // ein bereits belegter Pin liesse sich sonst nicht neu einstellen
   if (!ledcAttachChannel(pin, hz, bits, channel)) return false;
   return ledcWrite(pin, duty);
-#else
-  if (!ledcSetup(channel, hz, bits)) return false;
-  ledcAttachPin(pin, channel);
-  ledcWrite(channel, duty);
-  return true;
-#endif
 }
 
 // ---- SPI-Rahmen ----
@@ -231,7 +236,11 @@ static inline int32_t word24(const uint8_t *p) {
 // ---- Quelle der Abtastungen: der Wandler oder (Zeittest) selbst erzeugte Impulse ----
 // sourceBegin()  einmal beim Start, liefert false, wenn die Quelle nicht antwortet
 // sourceRate()   Abtastrate gemaess osr einstellen (nur aus dem Aufnahme-Task nach dem Start)
-// sourceWait()   blockiert, bis eine Abtastung abzuholen ist; liefert den Rueckstand weiterer wartender Abtastungen
+// sourceWait()   wartet, bis eine Abtastung abzuholen ist, und liefert den Rueckstand weiterer wartender
+//                Abtastungen; false, wenn 50 ms lang keine kommt (dann bedient der Task nur die Wuensche)
+// 50 ms in Prozessortakten bei 240 MHz; die laengste Abtastperiode ist 64 us
+static const uint32_t WAIT_LIMIT_CYCLES = 12000000;
+
 #ifdef DRDY_EMULATION
 
 static pcnt_unit_handle_t edgeUnit;
@@ -282,11 +291,14 @@ static bool sourceBegin() {
   return true;
 }
 
-static inline uint32_t sourceWait() {
-  uint32_t total;
-  while ((total = edgesTotal()) == edgesHandled) { }
+static inline bool sourceWait(uint32_t &backlog) {
+  uint32_t total, c = esp_cpu_get_cycle_count();
+  while ((total = edgesTotal()) == edgesHandled) {
+    if (esp_cpu_get_cycle_count() - c > WAIT_LIMIT_CYCLES) return false;
+  }
   edgesHandled++;
-  return total - edgesHandled;
+  backlog = total - edgesHandled;
+  return true;
 }
 
 #else
@@ -328,9 +340,13 @@ static bool sourceBegin() {
   return (id >> 8) == 0x24 && !regFault;
 }
 
-static inline uint32_t sourceWait() {
-  while (gpio_get_level((gpio_num_t)PIN_DRDY)) { }      // die Leitung bleibt 0, bis der Rahmen abgeholt ist
-  return 0;
+static inline bool sourceWait(uint32_t &backlog) {
+  uint32_t c = esp_cpu_get_cycle_count();
+  while (gpio_get_level((gpio_num_t)PIN_DRDY)) {        // die Leitung bleibt 0, bis der Rahmen abgeholt ist
+    if (esp_cpu_get_cycle_count() - c > WAIT_LIMIT_CYCLES) return false;
+  }
+  backlog = 0;
+  return true;
 }
 
 #endif
@@ -359,9 +375,16 @@ static void acqTask(void *) {
       for (int i = 0; i < 5; i++) dbgReg[i] = readReg(REGS[i]);
       dbgReq = 0; settle = SETTLE;
     }
-    if (dbgReq == 3) { regFault = false; sourceBegin(); dbgReq = 0; settle = SETTLE; }
+    if (dbgReq == 3) {
+      regFault = false;
+      bool ok = sourceBegin() && clkOk;
+      digitalWrite(PIN_LED_B, ok ? LOW : HIGH);   // rot = Wandler antwortet nicht
+      dbgReq = 0; settle = SETTLE;
+    }
 #endif
-    uint32_t backlog = sourceWait();
+    if (statResetReq) { statsZero(); statResetReq = false; }
+    uint32_t backlog = 0;
+    if (!sourceWait(backlog)) { settle = SETTLE; continue; }   // keine Abtastung: oben weiter die Wuensche bedienen
     uint32_t c0 = esp_cpu_get_cycle_count();
     if (SPI_FAST) frameFast(rx); else frame(tx, rx);
     uint32_t c1 = esp_cpu_get_cycle_count();
@@ -556,7 +579,8 @@ static void cmdDump() {
   Serial.println("# ende");
 }
 
-static const char HELP[] = "Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, pzgain <n>, pzthr <mV>, arm, disarm, dump";
+static const char HELP[] = "Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, pzgain <n>, pzthr <mV>, arm, disarm, dump;"
+                           " Fehlersuche: raw, reg, init, perf";
 
 // Zahl aus dem Argument lesen; false, wenn dort keine vollstaendige Zahl steht
 static bool parseNumber(const String &arg, double &value) {
@@ -620,22 +644,33 @@ static void handle(String line) {
   else if (cmd == "perf" && !arg.length()) {
     statsReset();
     uint32_t n0 = statSamples;
+    int64_t t0 = esp_timer_get_time();
     delay(1000);
+    uint32_t n1 = statSamples;
+    int64_t t1 = esp_timer_get_time();
     uint32_t n = perfN, fs = perfFrameSum, fm = perfFrameMax, ps = perfProcSum, pm = perfProcMax;
     double mhz = getCpuFrequencyMhz();
     if (!n) { Serial.println("keine Abtastungen"); return; }
-    Serial.printf("perf rate_soll=%.1f abtastungen_je_s=%u rahmen_us=%.2f (max %.2f) rest_us=%.2f (max %.2f) spi_fast=%d\n",
-                  sampleRate(), (unsigned)(statSamples - n0), fs / mhz / n, fm / mhz, ps / mhz / n, pm / mhz, SPI_FAST);
+    Serial.printf("perf rate_soll=%.1f rate_ist=%.1f rahmen_us=%.2f (max %.2f) rest_us=%.2f (max %.2f) spi_fast=%d\n",
+                  sampleRate(), (n1 - n0) * 1e6 / (double)(t1 - t0), fs / mhz / n, fm / mhz, ps / mhz / n, pm / mhz, SPI_FAST);
     Serial.printf("  abstaende: ueber_1,5_perioden=%u davon ueber_2=%u ueber_3=%u max_us=%u crc_fehler=%u status_fehler=%u\n",
                   (unsigned)statLate, (unsigned)(statGap2 + statGap3), (unsigned)statGap3, (unsigned)statMaxGap,
                   (unsigned)statCrc, (unsigned)statStatus);
   }
   else if ((cmd == "raw" || cmd == "reg" || cmd == "init") && !arg.length()) {
     if (busy) { Serial.println(BUSY); return; }
+#ifdef DRDY_EMULATION
+    if (cmd != "raw") { Serial.println("im Zeittest nicht vorhanden (kein Wandler)"); return; }
+#endif
     dbgN = 0;
     dbgReq = cmd == "raw" ? 1 : cmd == "reg" ? 2 : 3;
     for (int i = 0; i < 200 && dbgReq; i++) delay(5);
-    if (dbgReq) { dbgReq = 0; Serial.println("keine Antwort vom Aufnahme-Task"); return; }
+    if (dbgReq) {
+      dbgReq = 0;
+      Serial.println(cmd == "raw" ? "es kommen keine Abtastungen ('reg' zeigt, ob der Wandler antwortet)"
+                                  : "keine Antwort vom Aufnahme-Task");
+      return;
+    }
     if (cmd == "raw") {
       for (int f = 0; f < DBG_FRAMES; f++) {
         for (int b = 0; b < FRAME_BYTES; b++) Serial.printf("%02X%s", dbgBuf[f][b], b % 3 == 2 ? " " : "");
@@ -643,7 +678,7 @@ static void handle(String line) {
       }
     } else if (cmd == "reg") {
       Serial.printf("reg id=%04X status=%04X mode=%04X clock=%04X gain=%04X   (spi mode=%d hz=%d indelay=%d cspre=%d resetwait=%d)\n",
-                    dbgReg[0], dbgReg[1], dbgReg[2], dbgReg[3], dbgReg[4], SPI_MODE, SPI_HZ, SPI_INDELAY, SPI_CSPRE, RESET_WAIT_MS);
+                    dbgReg[0], dbgReg[1], dbgReg[2], dbgReg[3], dbgReg[4], SPI_MODE, SPI_HZ, spiInDelay, SPI_CSPRE, RESET_WAIT_MS);
     } else {
       statsReset();
       cmdStatus();
@@ -666,11 +701,7 @@ void setup() {
   // Quelle 80 MHz (APB), 1 Bit Aufloesung: Teiler 5, dann halbiert -> genau 62,5 ns hoch / 62,5 ns tief.
   // Die Voreinstellung des Arduino-Kerns (40-MHz-Quarz) ergaebe 50/75 ns, das ist die Grenze des Datenblatts
   // (mind. 49 ns, Tastgrad 40-60 %, Abschnitt 6.3/6.6).
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-  bool clkOk = ledcSetClockSource(LEDC_USE_APB_CLK);
-#else
-  bool clkOk = true;
-#endif
+  clkOk = ledcSetClockSource(LEDC_USE_APB_CLK);
   clkOk = pwmStart(PIN_CLK, PWM_CH_CLK, ADC_CLK_HZ, 1, 1) && clkOk;
   if (!clkOk) Serial.println("# FEHLER: der 8-MHz-Takt fuer den Wandler liess sich nicht einstellen");
 
@@ -694,7 +725,9 @@ void setup() {
   if (spi_bus_add_device(SPI2_HOST, &dev, &adc) != ESP_OK) {
     dev.input_delay_ns = 0;
     if (spi_bus_add_device(SPI2_HOST, &dev, &adc) != ESP_OK) { Serial.println("# FEHLER: SPI"); while (true) delay(1000); }
+    Serial.println("# Hinweis: der Treiber lehnt den Laufzeitausgleich ab, SPI laeuft ohne (input_delay_ns = 0)");
   }
+  spiInDelay = dev.input_delay_ns;
 
   ring = (Sample *)ps_malloc(sizeof(Sample) * RING);
   cap = (Sample *)ps_malloc(sizeof(Sample) * CAP_MAX);

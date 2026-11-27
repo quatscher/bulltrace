@@ -45,7 +45,8 @@ KP="/c/Program Files/KiCad/10.0/bin/python.exe"
   die Firmware rechnet für Kanal 2 mit der Brückenspannung 1. Damit beide gleich sind, trägt die Speisung 2 dieselbe
   Last wie der Messteiler an Speisung 1 (R38/R39, 4 kΩ; ohne sie wäre sie 3,2 % höher). Restfehler durch Toleranzen
   der Widerstände und des Streifens: etwa 0,2 %; er zeigt sich im Kalibriersprung von Kanal 2.
-- Das Datenblatt widerspricht sich bei 64 kSPS (eine Tabelle nennt 32 kSPS als Maximum). Am Aufbau prüfen.
+- Das Datenblatt widerspricht sich bei 64 kSPS (eine Tabelle nennt 32 kSPS als Maximum). Am Aufbau geprüft:
+  62,5 kSPS laufen (siehe „Erste Inbetriebnahme").
 
 ## Was die Firmware können muss (umgesetzt in `firmware/lite/`)
 
@@ -183,7 +184,8 @@ beim Druckanstieg. Alle Zahlen sind Überschläge mit geschätzter Wandstärke.
 ## Erste Inbetriebnahme (27.11.2026)
 
 Beide bestückten Platinen, nur am USB eines PC, ohne Akku, ohne Messstreifen und ohne Folie.
-Bedient mit `firmware/lite/tools/bt.py`. Die Tabelle zeigt die erste Platine; die zweite steht darunter.
+Bedient mit `firmware/lite/tools/bt.py` (z. B. `bt.py COM6 status selftest`; eine Aufnahme speichern:
+`bt.py COM6 -o schuss.csv arm:60`). Die Tabelle zeigt die erste Platine; die zweite steht darunter.
 
 **Gefundener Fehler in der Firmware (behoben):** In SPI-Modus 1 zieht der ESP32 CS gleichzeitig mit der ersten
 Taktflanke nach unten. Der Wandler braucht CS mindestens 16 ns vorher und verpasste deshalb den ersten Takt.
@@ -228,8 +230,24 @@ Befunde:
   (`frameFast()`), der Treiber stellt nur noch ein und überträgt die seltenen Registerzugriffe. Danach 9,3 µs je
   Rahmen (höchstens 13 µs), und bei allen drei Raten keine verspätete Abtastung mehr, auch nicht während einer
   Datenausgabe. Jeder Rahmen wird weiterhin über seine Prüfsumme geprüft.
-- Der Wandler puffert zwei Abtastungen (Datenblatt 8.5.1.9.1). Eine Abtastung geht erst verloren, wenn der Abstand
-  drei Abtastperioden überschreitet; `late` zählt schon ab 1,5 Perioden und ist damit eine Vorwarnung.
+- Der Wandler puffert zwei Abtastungen (Datenblatt 8.5.1.9.1). Bei einem Abstand über drei Abtastperioden ist
+  sicher eine verloren, zwischen zwei und drei Perioden dann, wenn schon die vorige verspätet abgeholt wurde.
+  `late` zählt ab 1,5 Perioden und ist damit eine Vorwarnung; ob in einer Aufnahme etwas fehlt, zeigt `verloren`.
+
+**Nach der Code-Prüfung vom 27.11.2026 geändert, übersetzt, aber am Gerät noch nicht nachgemessen** (die beiden
+Platinen tragen den Stand davor, Commit `21e95c5`):
+
+- Das Warten auf die nächste Abtastung hat eine Zeitgrenze von 50 ms. Vorher blieben `reg`, `init` und das
+  Umschalten der Rate ohne Antwort, wenn der Wandler keine Abtastungen lieferte, also genau im Fehlerfall.
+- Die Zähler setzt der Aufnahme-Task selbst zurück (vorher vom anderen Prozessorkern aus, was vereinzelt falsche
+  `perf`-Werte ergeben konnte).
+- `init` setzt auch die rote LED neu; `reg` zeigt den tatsächlich verwendeten Laufzeitausgleich; `perf` misst
+  die Rate über die tatsächlich verstrichene Zeit; die Hilfe nennt die Befehle zur Fehlersuche.
+- Beide Änderungen am Aufnahme-Task liegen im Messpfad. Beim nächsten Aufspielen prüfen: `selftest` und `perf`
+  bei allen drei Raten (erwartet wie in der Tabelle: `rahmen_us` etwa 9,3, keine verspätete Abtastung).
+- `tools/bt.py` liest eine Aufnahme jetzt bis `# ende` statt bis zum Ablauf einer festen Zeit, speichert mit `-o`
+  nur die Zeilen der Aufnahme und entschärft das Gerät, wenn kein Schuss kam. Geprüft mit einer nachgebildeten
+  Schnittstelle, nicht am Gerät.
 - **Betrieb am USB ohne Akku funktioniert** in diesem Aufbau. Ob die Brückenkanäle dabei so ruhig sind wie am
   Akku, ist nicht gemessen (ohne Streifen nicht prüfbar).
 
@@ -259,5 +277,8 @@ LEDs, der 8-MHz-Takt am Oszilloskop.
 - Der ESP32 holt auch bei 62,5 kSPS jede Abtastung rechtzeitig ab. Ob sein Takt sauber genug ist, zeigt erst das
   Rauschen der Brückenkanäle mit Streifen (der Piezokanal rauscht wie im Datenblatt).
 - Funk und USB sitzen wenige Zentimeter neben Mikrovolt-Signalen.
-- Drehwinkel und Mittelpunkte in der Bestückungsdatei sind aus Bauteildaten abgeleitet, nicht am Aufbau bestätigt.
-  In der Bestückungsansicht von JLCPCB zur Bestellung am 16.11.2026 geprüft, ohne Befund (siehe `BESTELLUNG.md`).
+- Drehwinkel und Mittelpunkte in der Bestückungsdatei sind aus Bauteildaten abgeleitet und wurden in der
+  Bestückungsansicht von JLCPCB am 16.11.2026 geprüft (siehe `BESTELLUNG.md`).
+  Bestätigt, soweit die Funktion es zeigt: U1–U7, J1 und D2 (USB, Versorgung, Wandler, Piezo-Verstärker und
+  die grüne Lade-LED arbeiten auf beiden gelieferten Platinen). Noch nicht bestätigt: D1, D3, D4, die Taster,
+  Q1–Q3, D5–D7 und die Stecker J2–J5.
