@@ -2,9 +2,10 @@
 
 Zweck: mit möglichst wenig Elektronik echte Druckkurven am Lauf aufnehmen (Patronenlager und Mündung gleichzeitig)
 und dabei klären, ob dieser einfache Aufbau für den Abgleich mit der Ballistik-Simulation genügt.
-Stand 15.11.2026 (Platine r2): zusätzlich ein Versuchseingang für eine Piezofolie. Schaltplan und Platine geprüft
-(ERC 0/0, DRC ohne Befund), unabhängig gegengeprüft, Firmware übersetzt, Bestellunterlagen fertig (siehe `BESTELLUNG.md`).
-**Noch nichts bestellt, gebaut oder gemessen.**
+Stand 27.11.2026 (Platine r2 mit Versuchseingang für eine Piezofolie): zwei bestückte Platinen von JLCPCB sind da.
+Beide sind am USB in Betrieb genommen: Rechner, Wandler, Takt und die Aufnahmekette arbeiten (siehe
+„Erste Inbetriebnahme"). **Noch nicht geprüft: die Messstreifen-Kanäle mit angeschlossenem Streifen, der
+Kalibriersprung, Akkubetrieb und alles am Lauf.**
 
 Quelle der Wahrheit: `gen/design_lite.py`, `gen/design_lite_adc.py`. Erzeugen und prüfen:
 
@@ -46,7 +47,7 @@ KP="/c/Program Files/KiCad/10.0/bin/python.exe"
   der Widerstände und des Streifens: etwa 0,2 %; er zeigt sich im Kalibriersprung von Kanal 2.
 - Das Datenblatt widerspricht sich bei 64 kSPS (eine Tabelle nennt 32 kSPS als Maximum). Am Aufbau prüfen.
 
-## Was die Firmware können muss (umgesetzt in `firmware/lite/`, auf Hardware noch nicht gelaufen)
+## Was die Firmware können muss (umgesetzt in `firmware/lite/`)
 
 1. Takt 8 MHz erzeugen, Wandler einstellen (Kanal 0/1 Verstärkung 32, Kanal 2 Verstärkung 1, Kanal 3 einstellbar).
 2. Jede Abtastung abholen: der Wandler puffert nur zwei Werte, also alle 32 µs bzw. 16 µs. Ringpuffer im Speicher.
@@ -179,9 +180,67 @@ Druckmessung: Bei etwa 100 bar sind rund 10 µε und etwa 9 µV an der Brücke z
 etwa 60:1. Bei einem Knicklauf-Federdruckgewehr kommt der Schlag des Kolbens als Störung hinzu, er liegt zeitlich
 beim Druckanstieg. Alle Zahlen sind Überschläge mit geschätzter Wandstärke.
 
+## Erste Inbetriebnahme (27.11.2026)
+
+Beide bestückten Platinen, nur am USB eines PC, ohne Akku, ohne Messstreifen und ohne Folie.
+Bedient mit `firmware/lite/tools/bt.py`. Die Tabelle zeigt die erste Platine; die zweite steht darunter.
+
+**Gefundener Fehler in der Firmware (behoben):** In SPI-Modus 1 zieht der ESP32 CS gleichzeitig mit der ersten
+Taktflanke nach unten. Der Wandler braucht CS mindestens 16 ns vorher und verpasste deshalb den ersten Takt.
+Folge: Alle gelesenen Worte kamen um ein Bit nach rechts versetzt an (Statuswort `028780` statt `050F00`), jede
+Prüfsumme war falsch, und kein Befehl erreichte den Wandler (er lief mit seiner Grundeinstellung, 3906 Abtastungen
+je Sekunde). Um ein Bit zurückgeschoben stimmten Prüfsumme und Messwerte, die Platine war also in Ordnung.
+Abhilfe: `cs_ena_pretrans = 1` (CS eine Bitdauer vor dem ersten Takt). Ein langsamerer SPI-Takt half nicht.
+
+Gemessen nach der Korrektur:
+
+| Prüfung | Ergebnis | Erwartung |
+|---|---|---|
+| USB | ESP32 meldet sich, Firmware lässt sich aufspielen | |
+| Kennung des Wandlers | 0x2405 | 0x24xx |
+| Register MODE, CLOCK, GAIN | lassen sich schreiben und zurücklesen | |
+| 15,6 kSPS | Rate 15624,7; keine verspätete Abtastung, keine Prüfsummenfehler | |
+| 31,25 kSPS | Rate 31250,5; keine verspätete Abtastung, keine Prüfsummenfehler | |
+| 62,5 kSPS | Rate 62500,7; in 3,7 Millionen Rahmen keine verspätete Abtastung (größter Abstand 22 µs), keine Prüfsummenfehler | 62 500 |
+| Piezokanal, Ruhepegel | −0,38 mV | wenige mV |
+| Piezokanal, Rauschen | 11,2 / 20,4 / 74 µV bei 15,6 / 31,25 / 62,5 kSPS | 21 / 75 µV (Datenblatt, 31 / 62 kSPS) |
+| Brückenspeisung 1 ohne Streifen | 2,245 V | 2,24 V (gerechnet; mit Streifen 1,85 V) |
+| Brückenkanäle ohne Streifen | Vollausschlag −37,5 mV | so erwartet (Eingang offen) |
+| Versorgung am USB ohne Akku | 4,14–4,15 V, stabil | |
+| Aufnahme bei 31,25 kSPS (scharf, Auslösung auf Rauschen des Piezokanals) | 2500 Abtastungen, `rate_ist` 31250,0, `verloren` 0, `late` 0, `rahmenfehler` 0 | |
+| Aufnahme bei 62,5 kSPS (ebenso) | 5000 Abtastungen, `rate_ist` 62500,0, `verloren` 0, `late` 0, `rahmenfehler` 0 | |
+
+**Zweite Platine** (gleiche Firmware, gleiche Prüfungen): Kennung 0x2405, Register in Ordnung, alle drei Raten
+ohne verspätete Abtastung und ohne Prüfsummenfehler (Raten 15624,3 / 31249,4 / 62499,4), Piezokanal Ruhepegel
+−0,24 mV, Rauschen 12,5 / 22,7 / 76,8 µV, Brückenspeisung ohne Streifen 2,241 V, Versorgung 4,20 V,
+Probeaufnahme bei 31,25 kSPS sauber. Die Unterschiede zur ersten Platine liegen im Rahmen der Bauteiltoleranzen.
+
+Eine leere Platine startet in einer Endlosschleife neu (`invalid header`), ihr USB-Anschluss verschwindet dabei
+immer wieder kurz. Das Aufspielen gelang trotzdem ohne Tastendruck; schlägt es fehl: BOOT halten, RESET kurz
+drücken, BOOT loslassen.
+
+Befunde:
+
+- **62,5 kSPS wurden zunächst nicht gehalten** (nur etwa 42 800 Abtastungen je Sekunde), und bei 31,25 kSPS kam
+  etwa eine Abtastung je Sekunde verspätet, während einer Datenausgabe über USB deutlich mehr. Gemessen mit dem
+  Befehl `perf`: Der SPI-Treiber brauchte je Rahmen 20,3 µs (höchstens 42 µs), die Auswertung 2,5 µs; bei 62,5 kSPS
+  stehen 16 µs zur Verfügung. Abhilfe: Die Datenrahmen werden jetzt direkt an der SPI-Hardware abgeholt
+  (`frameFast()`), der Treiber stellt nur noch ein und überträgt die seltenen Registerzugriffe. Danach 9,3 µs je
+  Rahmen (höchstens 13 µs), und bei allen drei Raten keine verspätete Abtastung mehr, auch nicht während einer
+  Datenausgabe. Jeder Rahmen wird weiterhin über seine Prüfsumme geprüft.
+- Der Wandler puffert zwei Abtastungen (Datenblatt 8.5.1.9.1). Eine Abtastung geht erst verloren, wenn der Abstand
+  drei Abtastperioden überschreitet; `late` zählt schon ab 1,5 Perioden und ist damit eine Vorwarnung.
+- **Betrieb am USB ohne Akku funktioniert** in diesem Aufbau. Ob die Brückenkanäle dabei so ruhig sind wie am
+  Akku, ist nicht gemessen (ohne Streifen nicht prüfbar).
+
+Noch nicht geprüft: Brückenkanäle mit Streifen (Rauschen, Abgleich), Kalibriersprung, Akku und Laden, Taster und
+LEDs, der 8-MHz-Takt am Oszilloskop.
+
 ## Bedienhinweise, die sich aus der Schaltung ergeben
 
-- **Akku ist Pflicht.** Ohne Akku läuft das Gerät am USB nicht stabil (der Lader schaltet bei kleiner Last ab).
+- **Akku empfohlen, am USB allein läuft das Gerät aber auch** (am Aufbau geprüft, siehe oben). Ohne Akku ist der
+  Ladebaustein die einzige Quelle (höchstens 400 mA); unter etwa 40 mA Last schaltet er ab und wieder ein.
+  Die Lade-LEDs zeigen ohne Akku keinen sinnvollen Zustand.
 - **Zum Programmieren einschalten**, zum Laden ausschalten (sonst beendet der Lader die Ladung nicht).
 - **Nie USB anstecken, wenn der Akku verpolt angeschlossen ist** – der Verpolschutz wirkt dann nicht vollständig.
   Polung des Akkusteckers vor dem ersten Anschließen gegen die Platine prüfen (JST-PH-Akkus sind nicht einheitlich belegt).
@@ -189,14 +248,16 @@ beim Druckanstieg. Alle Zahlen sind Überschläge mit geschätzter Wandstärke.
 
 ## Offene Punkte und Risiken
 
-- Firmware `firmware/lite/` übersetzt, ist aber auf Hardware noch nicht gelaufen.
+- Firmware `firmware/lite/` läuft auf der Platine bei allen drei Abtastraten (siehe „Erste Inbetriebnahme"),
+  bisher nur über Minuten geprüft.
 - Der Piezo-Eingang ist nach Datenblatt und Überschlagsrechnung ausgelegt; Signalhöhe und Vorzeichen zeigt erst der Versuch.
 - Kein Überspannungsschutz für Entladungen direkt am Streifenstecker außer den Klemmdioden.
 - Die 10-µF-Kondensatoren an den Brückenspeisungen können bei Erschütterung mikrofonisch wirken.
 
 - Zeitauflösung: schnelle Anteile über etwa 8–16 kHz sieht dieses Gerät nicht. Liegt die gemessene Anstiegszeit
   nahe an der Einschwingzeit des Wandlers, war das Signal schneller als das Gerät.
-- Ob der ESP32 den Takt sauber genug liefert und 31–62 kHz Abholrate zuverlässig schafft, ist nicht belegt.
+- Der ESP32 holt auch bei 62,5 kSPS jede Abtastung rechtzeitig ab. Ob sein Takt sauber genug ist, zeigt erst das
+  Rauschen der Brückenkanäle mit Streifen (der Piezokanal rauscht wie im Datenblatt).
 - Funk und USB sitzen wenige Zentimeter neben Mikrovolt-Signalen.
 - Drehwinkel und Mittelpunkte in der Bestückungsdatei sind aus Bauteildaten abgeleitet, nicht am Aufbau bestätigt.
   In der Bestückungsansicht von JLCPCB zur Bestellung am 16.11.2026 geprüft, ohne Befund (siehe `BESTELLUNG.md`).

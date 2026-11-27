@@ -1,4 +1,5 @@
-// BullTrace Lite – Firmware, erste Fassung. Uebersetzt, aber auf Hardware noch nicht gelaufen.
+// BullTrace Lite – Firmware, erste Fassung. Seit 27.11.2026 auf der Platine r2 in Betrieb (siehe lite/README.md,
+// "Erste Inbetriebnahme"): 15,6, 31,25 und 62,5 kSPS laufen ohne verspaetete oder fehlerhafte Rahmen.
 //
 // Aufgabe: ADS131M04 dauernd auslesen (Ringpuffer), bei einem Dehnungsimpuls auf Kanal 0 ausloesen,
 // Vor- und Nachlauf sichern und als Text ueber USB ausgeben. Dazu Selbsttest und Kalibriersprung.
@@ -15,6 +16,10 @@
 //   arm               scharf schalten; nach dem Schuss wird die Aufnahme ausgegeben
 //   disarm            wieder entschaerfen
 //   dump              letzte Aufnahme noch einmal ausgeben
+//   raw               Fehlersuche: 8 Rahmen des Wandlers als Hex-Bytes (Status, 4 Kanaele, Pruefsumme)
+//   reg               Fehlersuche: Register ID, STATUS, MODE, CLOCK, GAIN lesen
+//   init              Fehlersuche: Wandler zuruecksetzen und neu einstellen
+//   perf              Fehlersuche: Zeitbedarf je Abtastung (Rahmen abholen, auswerten) und Verteilung der Abstaende
 //
 // Zwei Bauarten (platformio.ini):
 //   lite      normale Firmware fuer die Testplatine
@@ -29,6 +34,9 @@
 #include <Arduino.h>
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
+#include "esp_cpu.h"
+#include "hal/spi_ll.h"
+#include "soc/spi_struct.h"
 #ifdef DRDY_EMULATION
 #if ESP_ARDUINO_VERSION_MAJOR < 3
 #error "Der Zeittest braucht Arduino-ESP32 ab Version 3 (Impulszaehler-Treiber)."
@@ -87,6 +95,28 @@ static volatile uint32_t statSamples = 0, statLate = 0, statMaxGap = 0, statBack
 // Uebertragung: crc = Pruefsumme des Rahmens falsch; status = Statuswort unerwartet (z. B. Wandler neu gestartet)
 static volatile uint32_t statCrc = 0, statStatus = 0;
 static volatile bool regFault = false;            // ein Register liess sich nicht zurueckgelesen bestaetigen
+// Fehlersuche (Befehle raw, reg, init): der Aufnahme-Task fuehrt den Wunsch aus, weil ihm der SPI-Bus gehoert
+static volatile int dbgReq = 0;                   // 1 = Rahmen mitschreiben, 2 = Register lesen, 3 = neu einstellen
+static const int DBG_FRAMES = 8;
+static uint8_t dbgBuf[DBG_FRAMES][WORDS * 3];
+static volatile int dbgN = 0;
+static uint16_t dbgReg[5];
+// SPI-Einstellungen, zur Fehlersuche per -D uebersteuerbar
+#ifndef SPI_MODE
+#define SPI_MODE 1
+#endif
+#ifndef SPI_HZ
+#define SPI_HZ 20000000
+#endif
+#ifndef SPI_INDELAY
+#define SPI_INDELAY 20
+#endif
+#ifndef SPI_CSPRE
+#define SPI_CSPRE 1
+#endif
+#ifndef RESET_WAIT_MS
+#define RESET_WAIT_MS 10                          // Datenblatt: Register nach 5 ms gueltig
+#endif
 
 static double sampleRate() { return (double)ADC_CLK_HZ / 2.0 / osr; }
 static double lsb_uV(int gain) { return VREF * 1e6 / gain / 8388608.0; }
@@ -107,7 +137,15 @@ static void rateUpdate() {
   lateLimit_us = (uint32_t)(1.5e6 / r);
 }
 
-static void statsReset() { statLate = 0; statMaxGap = 0; statBacklogMax = 0; statLost = 0; statCrc = 0; statStatus = 0; }
+// Zeitbedarf in Prozessortakten (Befehl perf): Rahmen abholen / Rest des Durchlaufs; Abstaende ueber 2 und 3 Perioden
+// (der Wandler puffert zwei Abtastungen, Datenblatt 8.5.1.9.1: erst ab 3 Perioden geht eine verloren)
+static volatile uint32_t perfN = 0, perfFrameSum = 0, perfFrameMax = 0, perfProcSum = 0, perfProcMax = 0;
+static volatile uint32_t statGap2 = 0, statGap3 = 0;
+static void statsReset() {
+  statLate = 0; statMaxGap = 0; statBacklogMax = 0; statLost = 0; statCrc = 0; statStatus = 0;
+  statGap2 = 0; statGap3 = 0;
+  perfN = 0; perfFrameSum = 0; perfFrameMax = 0; perfProcSum = 0; perfProcMax = 0;
+}
 
 // Pruefsumme des Wandlers: CRC-16 CCITT, Polynom 1021h, Startwert FFFFh, ueber Status- und Datenworte (Datenblatt 8.3.12)
 static uint16_t crcTab[256];
@@ -145,6 +183,27 @@ static void frame(const uint8_t *tx, uint8_t *rx) {
   t.tx_buffer = tx;
   t.rx_buffer = rx;
   spi_device_polling_transmit(adc, &t);
+}
+
+// Rahmen mit lauter Nullen (NULL-Befehl) senden und die Antwort lesen - direkt an der SPI-Hardware, ohne den
+// Treiber. Der Treiber braucht je Rahmen etwa 15 us zusaetzlich zu den 7 us Uebertragung; damit waren 62,5 kSPS
+// (16 us je Abtastung) nicht zu halten. Voraussetzung: der Treiber hat vorher mindestens einen Rahmen gleicher
+// Laenge uebertragen (stellt Takt, Modus, CS und Bitzahl ein) und der Bus gehoert diesem Task.
+// Ablauf wie im Treiber (hal/spi_ll.h): Merker loeschen, Sendedaten schreiben, Einstellungen uebernehmen, starten.
+#ifndef SPI_FAST
+#define SPI_FAST 1
+#endif
+static inline void frameFast(uint8_t *rx) {
+  spi_dev_t *hw = &GPSPI2;
+  hw->dma_int_clr.trans_done = 1;
+  for (int i = 0; i < (FRAME_BYTES + 3) / 4; i++) hw->data_buf[i] = 0;   // die Empfangsdaten ueberschreiben sie jedes Mal
+  hw->cmd.update = 1;
+  while (hw->cmd.update) { }
+  hw->cmd.usr = 1;
+  while (!hw->dma_int_raw.trans_done) { }
+  uint32_t w[(FRAME_BYTES + 3) / 4];
+  for (int i = 0; i < (FRAME_BYTES + 3) / 4; i++) w[i] = hw->data_buf[i];
+  memcpy(rx, w, FRAME_BYTES);
 }
 
 [[maybe_unused]] static void writeReg(uint16_t addr, uint16_t value) {
@@ -256,7 +315,7 @@ static bool sourceBegin() {
   digitalWrite(PIN_RST, LOW);
   delay(2);
   digitalWrite(PIN_RST, HIGH);
-  delay(5);
+  delay(RESET_WAIT_MS);
   uint16_t id = readReg(REG_ID);
   // MODE wie nach dem Einschalten (0510h), aber RESET-Bit geloescht. Erscheint es spaeter wieder im Statuswort,
   // hat der Wandler neu gestartet und seine Einstellungen verloren.
@@ -280,6 +339,7 @@ static inline uint32_t sourceWait() {
 static void acqTask(void *) {
   uint8_t tx[FRAME_BYTES] = {0}, rx[FRAME_BYTES];
   spi_device_acquire_bus(adc, portMAX_DELAY);
+  frame(tx, rx);                                  // der Treiber stellt die SPI-Hardware fuer frameFast() ein
   int64_t last = esp_timer_get_time();
   int64_t trigTime = 0;
   uint32_t over = 0, trigAt = 0, armLate = 0, armBad = 0;
@@ -293,8 +353,19 @@ static void acqTask(void *) {
   for (;;) {
     if (pendingOsr) { osr = pendingOsr; pendingOsr = 0; sourceRate(); settle = SETTLE; }
     if (pendingGain) { gainPiezo = pendingGain; pendingGain = 0; sourceGain(); thresholdsUpdate(); settle = SETTLE; }
+#ifndef DRDY_EMULATION
+    if (dbgReq == 2) {
+      static const uint16_t REGS[5] = {REG_ID, 0x01, REG_MODE, REG_CLOCK, REG_GAIN};
+      for (int i = 0; i < 5; i++) dbgReg[i] = readReg(REGS[i]);
+      dbgReq = 0; settle = SETTLE;
+    }
+    if (dbgReq == 3) { regFault = false; sourceBegin(); dbgReq = 0; settle = SETTLE; }
+#endif
     uint32_t backlog = sourceWait();
-    frame(tx, rx);
+    uint32_t c0 = esp_cpu_get_cycle_count();
+    if (SPI_FAST) frameFast(rx); else frame(tx, rx);
+    uint32_t c1 = esp_cpu_get_cycle_count();
+    if (dbgReq == 1) { memcpy(dbgBuf[dbgN], rx, FRAME_BYTES); dbgN = dbgN + 1; if (dbgN >= DBG_FRAMES) dbgReq = 0; }
     int64_t now = esp_timer_get_time();
     uint32_t gap = (uint32_t)(now - last);
     last = now;
@@ -318,7 +389,12 @@ static void acqTask(void *) {
     }
 
     if (gap > statMaxGap) statMaxGap = gap;
-    if (gap > lateLimit_us) { statLate = statLate + 1; armLate++; }
+    if (gap > lateLimit_us) {
+      statLate = statLate + 1; armLate++;
+      uint32_t period3 = lateLimit_us * 2;        // 3 Abtastperioden
+      if (gap > period3) statGap3 = statGap3 + 1;
+      else if (gap * 3 > period3 * 2) statGap2 = statGap2 + 1;
+    }
     if (backlog > statBacklogMax) statBacklogMax = backlog;
     if (backlog >= 2) statLost = statLost + 1;    // der Wandler puffert nur zwei Abtastungen (Datenblatt 8.5)
     // Rahmen pruefen: Pruefsumme ueber Status + 4 Kanaele; Statuswort 01xxh = 24-Bit-Worte, kein Neustart, kein Fehlerbit
@@ -355,8 +431,16 @@ static void acqTask(void *) {
         triggered = false;
         over = 0;
         last = esp_timer_get_time();              // das Kopieren dauert einige ms: nicht als Verspaetung zaehlen
+        continue;                                 // und nicht in die Zeitmessung
       }
     }
+    uint32_t c2 = esp_cpu_get_cycle_count();
+    uint32_t cf = c1 - c0, cp = c2 - c1;
+    perfN = perfN + 1;
+    perfFrameSum = perfFrameSum + cf;
+    perfProcSum = perfProcSum + cp;
+    if (cf > perfFrameMax) perfFrameMax = cf;
+    if (cp > perfProcMax) perfProcMax = cp;
   }
 }
 
@@ -533,6 +617,38 @@ static void handle(String line) {
   else if (cmd == "arm" && !arg.length()) { capReady = false; armed = true; Serial.println("scharf"); }
   else if (cmd == "disarm" && !arg.length()) { armed = false; Serial.println("entschaerft"); }
   else if (cmd == "dump" && !arg.length()) { if (busy) Serial.println(BUSY); else cmdDump(); }
+  else if (cmd == "perf" && !arg.length()) {
+    statsReset();
+    uint32_t n0 = statSamples;
+    delay(1000);
+    uint32_t n = perfN, fs = perfFrameSum, fm = perfFrameMax, ps = perfProcSum, pm = perfProcMax;
+    double mhz = getCpuFrequencyMhz();
+    if (!n) { Serial.println("keine Abtastungen"); return; }
+    Serial.printf("perf rate_soll=%.1f abtastungen_je_s=%u rahmen_us=%.2f (max %.2f) rest_us=%.2f (max %.2f) spi_fast=%d\n",
+                  sampleRate(), (unsigned)(statSamples - n0), fs / mhz / n, fm / mhz, ps / mhz / n, pm / mhz, SPI_FAST);
+    Serial.printf("  abstaende: ueber_1,5_perioden=%u davon ueber_2=%u ueber_3=%u max_us=%u crc_fehler=%u status_fehler=%u\n",
+                  (unsigned)statLate, (unsigned)(statGap2 + statGap3), (unsigned)statGap3, (unsigned)statMaxGap,
+                  (unsigned)statCrc, (unsigned)statStatus);
+  }
+  else if ((cmd == "raw" || cmd == "reg" || cmd == "init") && !arg.length()) {
+    if (busy) { Serial.println(BUSY); return; }
+    dbgN = 0;
+    dbgReq = cmd == "raw" ? 1 : cmd == "reg" ? 2 : 3;
+    for (int i = 0; i < 200 && dbgReq; i++) delay(5);
+    if (dbgReq) { dbgReq = 0; Serial.println("keine Antwort vom Aufnahme-Task"); return; }
+    if (cmd == "raw") {
+      for (int f = 0; f < DBG_FRAMES; f++) {
+        for (int b = 0; b < FRAME_BYTES; b++) Serial.printf("%02X%s", dbgBuf[f][b], b % 3 == 2 ? " " : "");
+        Serial.printf(" crc_soll=%04X\n", crc16(dbgBuf[f], 15));
+      }
+    } else if (cmd == "reg") {
+      Serial.printf("reg id=%04X status=%04X mode=%04X clock=%04X gain=%04X   (spi mode=%d hz=%d indelay=%d cspre=%d resetwait=%d)\n",
+                    dbgReg[0], dbgReg[1], dbgReg[2], dbgReg[3], dbgReg[4], SPI_MODE, SPI_HZ, SPI_INDELAY, SPI_CSPRE, RESET_WAIT_MS);
+    } else {
+      statsReset();
+      cmdStatus();
+    }
+  }
   else Serial.println(HELP);
 }
 
@@ -563,14 +679,18 @@ void setup() {
   bus.quadwp_io_num = -1; bus.quadhd_io_num = -1;
   spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_DISABLED);
   spi_device_interface_config_t dev = {};
-  dev.mode = 1;                                   // CPOL = 0, CPHA = 1
-  dev.clock_speed_hz = 20000000;                  // Rahmen von 144 Bit in 7 us
+  dev.mode = SPI_MODE;                            // 1: CPOL = 0, CPHA = 1
+  dev.clock_speed_hz = SPI_HZ;                    // 20 MHz: Rahmen von 144 Bit in 7 us
   dev.spics_io_num = PIN_CS;
+  // CS eine Bitdauer vor dem ersten Takt. Ohne das zieht der ESP32 in Modus 1 CS gleichzeitig mit der ersten
+  // Taktflanke; der Wandler braucht mind. 16 ns davor (Datenblatt 6.6) und verpasst sonst den ersten Takt:
+  // alle gelesenen Worte um ein Bit versetzt, kein Befehl kommt an (am Aufbau gefunden, 27.11.2026).
+  dev.cs_ena_pretrans = SPI_CSPRE;
   dev.queue_size = 1;
   // Der Wandler gibt seine Daten bis zu 20 ns nach der Taktflanke aus (Datenblatt 6.7), bei 20 MHz bleibt eine halbe
   // Periode von 25 ns. Der Treiber soll das beim Einlesen beruecksichtigen. Zeigt der Selbsttest crc_fehler,
   // hier den Takt auf 10 MHz senken.
-  dev.input_delay_ns = 20;
+  dev.input_delay_ns = SPI_INDELAY;
   if (spi_bus_add_device(SPI2_HOST, &dev, &adc) != ESP_OK) {
     dev.input_delay_ns = 0;
     if (spi_bus_add_device(SPI2_HOST, &dev, &adc) != ESP_OK) { Serial.println("# FEHLER: SPI"); while (true) delay(1000); }

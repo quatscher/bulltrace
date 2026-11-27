@@ -14,6 +14,8 @@ Kabel der Messstreifen und der Piezofolie.
   auf der Dreiecksmarkierung, U5 mit Antenne zum rechten Rand und Pin 1 an der markierten Ecke, J1 und J2 mit
   Öffnung zum linken Rand, J3–J5 zum unteren Rand, SW1–SW4, Q1–Q3 und D5–D7 auf ihren Lötflächen. Kein Fehler
   gefunden. Das ist eine Prüfung am Bild von JLCPCB, nicht an einer gebauten Platine.
+- **27.11.2026 geliefert.** Beide bestückten Platinen sind am USB in Betrieb genommen und tragen die Firmware,
+  siehe `README.md`, „Erste Inbetriebnahme".
 - Ohne Bestätigung fertigt JLCPCB nach Ablauf der Frist (rund 3 Tage) automatisch nach dem gezeigten Stand.
 - Fragt JLCPCB wegen der Bohrungen unter U2 oder U5 nach: offen lassen.
 
@@ -72,9 +74,10 @@ dazu kommen Versand und Einfuhrumsatzsteuer. Den genauen Preis zeigt der Warenko
 | Stecker für die Streifen, 2 Stück | JST PH, 3-polig, Raster 2,0 mm, mit angecrimpten Litzen | „JST PH 2.0 3-Pin Kabel" | Belegung an J3/J4: 1 = Speisung (EXC), 2 = Signal, 3 = Schirm |
 | Piezofolie (Versuch), 2–3 Stück | PVDF-Folie mit Anschlüssen, Kapazität etwa 0,5–3 nF | TE Connectivity DT1-028K (dünn, ohne Schutzschicht) oder LDT1-028K (laminiert, mit Anschlussdrähten) | Bezeichnung und Ausführung vor dem Kauf im Datenblatt prüfen. Quer zur Laufachse neben den Messstreifen kleben. Höchstens 60 °C. |
 | Stecker für die Folie | JST PH, 3-polig, wie für die Streifen | | Belegung an J5: 1 = Signal, 2 = frei, 3 = Masse (äußere Elektrode und Schirm) |
-| Akku | LiPo 3,7 V, eine Zelle, **mit Schutzschaltung**, ab 800 mAh, Stecker JST PH 2-polig | 1000–1200 mAh | **Polung vor dem Anstecken gegen die Platine prüfen** (Beschriftung + und − an J2); die Stecker sind nicht einheitlich belegt. Beim ersten Anstecken darf kein USB-Kabel stecken: der Verpolschutz wirkt nur ohne USB. |
+| Akku | LiPo 3,7 V, eine Zelle, **mit Schutzschaltung**, ab 800 mAh, Stecker JST PH 2-polig | 1000–1200 mAh | **Polung vor dem Anstecken gegen die Platine prüfen** (Beschriftung + und − an J2); die Stecker sind nicht einheitlich belegt. Beim ersten Anstecken darf kein USB-Kabel stecken: der Verpolschutz wirkt nur ohne USB. Für erste Versuche am Schreibtisch genügt USB ohne Akku. |
 | USB-C-Kabel | Datenkabel, nicht nur Ladekabel | | |
-| Optional: Entwicklungsboard | ESP32-S3-DevKitC-1 in der Ausführung N16R8 | | Für den Zeittest der Firmware vor Ankunft der Platine |
+| Bügelmessschraube | passend zum Laufdurchmesser, z. B. 25–50 mm | | Außendurchmesser an der Klebestelle für die Druckberechnung; ein Messschieber ist zu ungenau |
+| Chronograph | | | Mündungsgeschwindigkeit für die Gegenprobe des Druckmaßstabs |
 
 Die Messstreifen haben oft die längste Lieferzeit und sollten zuerst bestellt werden.
 
