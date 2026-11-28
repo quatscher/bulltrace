@@ -264,6 +264,8 @@ geprüft, die Verbindung zur Platine selbst noch nicht.
 
 ## Bedienhinweise, die sich aus der Schaltung ergeben
 
+Messstreifen ankleben und anschließen (Belegung von J3/J4, Vorgehen, Prüfwerte): `lite/MESSSTREIFEN.md`.
+
 - **Akku empfohlen, am USB allein läuft das Gerät aber auch** (am Aufbau geprüft, siehe oben). Ohne Akku ist der
   Ladebaustein die einzige Quelle (höchstens 400 mA); unter etwa 40 mA Last schaltet er ab und wieder ein.
   Die Lade-LEDs zeigen ohne Akku keinen sinnvollen Zustand.
