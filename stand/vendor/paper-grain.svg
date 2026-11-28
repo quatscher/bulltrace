@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" seed="22" stitchTiles="stitch"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 .25 0 0 0 0 .20 0 0 0 0 .13 0 0 0 .055 0"/>
+    </filter>
+  </defs>
+  <rect width="256" height="256" filter="url(#grain)"/>
+  <g fill="none" stroke="#685640" stroke-opacity=".045" stroke-width=".6" stroke-linecap="round">
+    <path d="m19 28 9-.7m74-16 5 .3m77 25 12-1m-150 47 7 .4m82-29 13-.5m71 37 8-.6M9 142l11 .4m53-27 6-.6m76 17 10 .2m60 29 8-.5M30 203l12-.7m55-29 7 .4m69 37 11-.8m46 29 9 .2M8 244l6-.4m99-13 10 .5m38-65 5-.2"/>
+  </g>
+</svg>

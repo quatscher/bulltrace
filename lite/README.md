@@ -254,6 +254,14 @@ Platinen tragen den Stand davor, Commit `21e95c5`):
 Noch nicht geprüft: Brückenkanäle mit Streifen (Rauschen, Abgleich), Kalibriersprung, Akku und Laden, Taster und
 LEDs, der 8-MHz-Takt am Oszilloskop.
 
+## Programm für den Schießstand
+
+`stand/` enthält ein Programm zum Bedienen am Stand: scharf schalten, Kurve sofort sehen, Ladung und
+Geschwindigkeit eintragen, jede Aufnahme sichern. Es ist eine lokale Seite für Chrome oder Edge (Start mit
+`stand/starten.bat`), braucht kein Internet und spricht über USB direkt mit der Platine. Beschreibung und
+Dateiformat: `stand/README.md`. Stand 27.11.2026: mit einem nachgebildeten Gerät und einer echten Aufnahmedatei
+geprüft, die Verbindung zur Platine selbst noch nicht.
+
 ## Bedienhinweise, die sich aus der Schaltung ergeben
 
 - **Akku empfohlen, am USB allein läuft das Gerät aber auch** (am Aufbau geprüft, siehe oben). Ohne Akku ist der

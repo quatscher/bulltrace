@@ -1,0 +1,462 @@
+// BullTrace Stand – Kern: Ausgaben des Geraets lesen, Aufnahmen auswerten, Dateien erzeugen.
+// Ohne Oberflaeche; laeuft im Browser (window.BT) und fuer die Tests in Node (module.exports).
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.BT = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var CAPTURE_START = '# bulltrace_lite';
+  var CAPTURE_END = '# ende';
+  var STAND_LINE = '# stand ';          // Angaben des Standprogramms zum Schuss, zweite Zeile einer gespeicherten Aufnahme
+  var COLUMNS = ['t_us', 'k1_uV', 'k2_uV', 'exc_V', 'pz_mV'];     // Spalten einer Aufnahme
+  var FULL_SCALE_UV = 37500;            // Messbereich der Brueckenkanaele bei Verstaerkung 32
+  // Vorgaben der Auswertung: k-Faktor des Messstreifens; Elastizitaetsmodul (N/mm²) und Querkontraktionszahl von
+  // Laufstahl; Streckgrenze des Huelsenmessings am Huelsenkoerper in N/mm² (Richtwert, je nach Haerte 300 bis 400)
+  var DEFAULTS = { k: 2.1, E: 205000, nu: 0.29, case_yield: 350 };
+  // Brueckenspannung mit angeschlossenem Messstreifen (etwa 1,85 V); ohne Streifen sind es etwa 2,24 V
+  var EXC_MIN_V = 1.6, EXC_MAX_V = 2.1;
+  // Abtastraten des Geraets: Befehl "rate <arg>", Ueberabtastung, erwartetes Rauschen der Brueckenkanaele
+  // und des Piezokanals (Verstaerkung 1) laut Datenblatt
+  var RATES = [
+    { arg: 15, osr: 256, sps: 15625, noise_uV: 2.4, pzNoise_uV: 11 },
+    { arg: 31, osr: 128, sps: 31250, noise_uV: 3.4, pzNoise_uV: 21 },
+    { arg: 62, osr: 64, sps: 62500, noise_uV: 5.6, pzNoise_uV: 75 }
+  ];
+  // die Abtastrate des Geraets, die einer gemessenen am naechsten liegt
+  function rateFor(sps) {
+    return RATES.reduce(function (best, r) { return Math.abs(r.sps - sps) < Math.abs(best.sps - sps) ? r : best; });
+  }
+  // ein Brueckenkanal ohne Messstreifen steht am Rand des Messbereichs
+  function atRail(uV) { return Math.abs(uV) >= FULL_SCALE_UV - 100; }
+
+  // "a=1 b=2.5 c=text" -> {a: 1, b: 2.5, c: 'text'}; Woerter ohne "=" werden uebergangen
+  function parseKeyValues(text) {
+    var out = {};
+    text.split(/\s+/).forEach(function (tok) {
+      var i = tok.indexOf('=');
+      if (i <= 0) return;
+      var key = tok.slice(0, i), val = tok.slice(i + 1);
+      var num = Number(val);
+      out[key] = val !== '' && isFinite(num) ? num : val;
+    });
+    return out;
+  }
+
+  // Zerlegt einen Zeichenstrom in Zeilen (das Geraet sendet \r\n)
+  function LineSplitter(onLine) {
+    var rest = '';
+    this.push = function (chunk) {
+      rest += chunk;
+      var parts = rest.split('\n');
+      rest = parts.pop();
+      for (var i = 0; i < parts.length; i++) onLine(parts[i].replace(/\r$/, ''));
+    };
+    this.reset = function () { rest = ''; };
+  }
+
+  // Deutet die Zeilen des Geraets. handlers: line, status, armed, captureStart, captureProgress, capture,
+  // selftest, cal, ready, notice (alle optional)
+  function DeviceParser(handlers) {
+    var h = handlers || {};
+    var cap = null, cols = null;   // laufende Aufnahme und ihre Spalten
+    var st = null;                 // laufender Selbsttest
+    function emit(name, a, b) { if (h[name]) h[name](a, b); }
+
+    function finishCapture() {
+      var c = cap;
+      COLUMNS.forEach(function (name, i) { c[name] = Float64Array.from(cols[i]); });
+      cap = cols = null;
+      emit('armed', false, 'aufnahme');
+      emit('capture', c);
+    }
+    function finishSelftest() {
+      var done = st;
+      st = null;
+      emit('selftest', done);
+    }
+
+    this.capturing = function () { return !!cap; };
+    // neue Verbindung: was von der vorigen halb empfangen ist, verwerfen
+    this.reset = function () { cap = cols = st = null; };
+
+    this.feed = function (line) {
+      emit('line', line);
+      if (cap) {
+        // die Angaben des Standprogramms gehoeren nicht zu den Zeilen des Geraets (raw)
+        if (line.indexOf(STAND_LINE) === 0) {
+          try { cap.meta = JSON.parse(line.slice(STAND_LINE.length)); } catch (e) { /* fremde Zeile */ }
+          return;
+        }
+        cap.raw.push(line);
+        if (line.indexOf(CAPTURE_END) === 0) { finishCapture(); return; }
+        if (line.charAt(0) === '#') {
+          if (line.indexOf('# WARNUNG') === 0) cap.warning = line.slice(2);
+          return;
+        }
+        var p = line.split(',');
+        if (p.length >= COLUMNS.length && isFinite(Number(p[0]))) {
+          for (var i = 0; i < COLUMNS.length; i++) cols[i].push(Number(p[i]));
+          if (cols[0].length % 500 === 0) emit('captureProgress', cols[0].length);
+        }
+        return;
+      }
+      if (line.indexOf(CAPTURE_START) === 0) {
+        cap = { header: parseKeyValues(line), warning: null, meta: null, raw: [line] };
+        cols = COLUMNS.map(function () { return []; });
+        st = null;
+        emit('captureStart', cap.header);
+        return;
+      }
+      var text = line.trim();
+      if (!text) return;
+      if (st) {
+        var part = /^(uebertragung|kanal1|kanal2|zeittest) |^(piezo) ruhe_mV/.exec(text);
+        if (part) { st[part[1] || part[2]] = parseKeyValues(text); return; }
+        if (text.indexOf('erwartet:') === 0) return;
+        // "piezo: ..." ist die letzte Zeile; eine unerwartete Zeile schliesst den Selbsttest ebenfalls ab
+        // und wird danach normal gedeutet
+        finishSelftest();
+        if (text.indexOf('piezo:') === 0) return;
+      }
+      if (text.indexOf('selftest ') === 0) { st = parseKeyValues(text); return; }
+      if (text.indexOf('rate_sps=') === 0) { emit('status', parseKeyValues(text)); return; }
+      if (text.indexOf('cal kanal=') === 0) { emit('cal', parseKeyValues(text)); return; }
+      if (text === 'scharf' || text === 'scharf (Taster)') { emit('armed', true, text === 'scharf' ? 'befehl' : 'taster'); return; }
+      if (text === 'entschaerft') { emit('armed', false, 'befehl'); return; }
+      if (text.indexOf('# BullTrace Lite bereit') === 0) { emit('ready'); return; }
+      if (text.indexOf('FEHLER') >= 0) { emit('notice', { level: 'error', text: text.replace(/^#\s*/, '') }); return; }
+      if (text.indexOf('# ADC-Kennung') === 0) { emit('notice', { level: 'info', text: text.slice(2) }); return; }
+      if (text.indexOf('nicht moeglich, solange scharf') === 0) { emit('notice', { level: 'warn', text: 'Das geht nicht, solange das Gerät scharf ist. Erst entschärfen.' }); return; }
+    };
+  }
+
+  // Text einer gespeicherten Aufnahme (Datei des Standprogramms oder von bt.py -o) -> Aufnahme oder null
+  function parseCaptureText(text) {
+    var result = null;
+    var parser = new DeviceParser({ capture: function (c) { if (!result) result = c; } });
+    new LineSplitter(function (l) { parser.feed(l); }).push(text + '\n');
+    return result;
+  }
+
+  function mean(a, from, to) {
+    var s = 0;
+    for (var i = from; i < to; i++) s += a[i];
+    return to > from ? s / (to - from) : 0;
+  }
+  function rms(a, from, to, m) {
+    var s = 0;
+    for (var i = from; i < to; i++) s += (a[i] - m) * (a[i] - m);
+    return to > from ? Math.sqrt(s / (to - from)) : 0;
+  }
+  // Zeitpunkt, an dem y (ansteigend zwischen i und i+1) den Wert level kreuzt
+  function crossing(t, y, i, level) {
+    var d = y[i + 1] - y[i];
+    return d === 0 ? t[i] : t[i] + (level - y[i]) / d * (t[i + 1] - t[i]);
+  }
+
+  // Dehnung in µε aus dem Brueckensignal einer Viertelbruecke: ε = 4 · ΔU / (k · U_Speisung)
+  function strainFromSignal(signal_uV, exc_V, k) {
+    return exc_V > 0 && k > 0 ? 4 * signal_uV / (k * exc_V) : NaN;
+  }
+  // Innendruck in bar aus der Umfangsdehnung aussen an einem dickwandigen Rohr (Lamé):
+  // ε = p · ri² · (2 − ν · f) / (E · (ra² − ri²));  E in N/mm², Durchmesser in mm.
+  // f (axial) ist der Anteil des Laengszugs eines beidseitig verschlossenen Rohrs, den die Wand an der Messstelle
+  // traegt. Laengszug macht das Rohr duenner (Querkontraktion ν), der Streifen misst dann weniger Dehnung.
+  // Ohne ν und f gilt die Formel fuer ein Rohr ohne Laengszug.
+  function pressureFromStrain(strain_ue, E_Nmm2, outer_mm, inner_mm, nu, axial) {
+    if (!(outer_mm > inner_mm) || !(inner_mm > 0) || !(E_Nmm2 > 0)) return NaN;
+    var ra2 = outer_mm * outer_mm / 4, ri2 = inner_mm * inner_mm / 4;
+    var c = 2 - (nu > 0 && axial > 0 ? nu * axial : 0);
+    return strain_ue * 1e-6 * E_Nmm2 * (ra2 - ri2) / (c * ri2) * 10;
+  }
+  // Anteil des Laengszugs (0 bis 1): der eingetragene Wert, sonst aus Geschoss- und Lagerdurchmesser geschaetzt.
+  // Der Gasdruck schiebt den Lauf an der Schulter des Lagers nach vorn (Ringflaeche zwischen Lager und Bohrung);
+  // diese Kraft laeuft als Zug durch die Wand an der Messstelle. Massentraegheit des Laufs und Reibung von Huelse
+  // und Geschoss sind dabei nicht erfasst. Ohne Geschossdurchmesser gilt 0,5 (Flaschenhals-Buechsenpatrone).
+  function axialShare(s) {
+    if (typeof s.axial === 'number' && isFinite(s.axial)) return Math.min(1, Math.max(0, s.axial));
+    if (s.bore_mm > 0 && s.inner_mm >= s.bore_mm) return 1 - (s.bore_mm * s.bore_mm) / (s.inner_mm * s.inner_mm);
+    return 0.5;
+  }
+  // Was die Huelse selbst traegt, in bar. Das Messing liegt an der Lagerwand an und ist bei Gebrauchsdruck
+  // gestreckt; ein duennes Rohr mit Wandstaerke t und mittlerem Radius r haelt dann Streckgrenze · t / r.
+  // Dieser Teil des Gasdrucks kommt am Lauf nicht an.
+  function caseShare(s) {
+    var t = s.case_wall_mm, r = s.inner_mm / 2 - t / 2;
+    if (!(t > 0) || !(r > 0)) return 0;
+    return (s.case_yield > 0 ? s.case_yield : DEFAULTS.case_yield) * t / r * 10;
+  }
+
+  // Kennwerte eines Kanals: Ruhepegel aus dem Vorlauf, Spitze, Anstiegszeit 10-90 %, Breite bei halber Hoehe.
+  // sign = -1 fuer die Brueckenkanaele (Dehnung ergibt negative Spannung), +1 fuer den Piezokanal.
+  function channelStats(t_ms, raw, sign, baseEnd) {
+    var n = raw.length;
+    var base = mean(raw, 0, baseEnd);
+    var noise = rms(raw, 0, baseEnd, base);
+    var sig = new Float64Array(n);
+    var iPeak = 0, iMin = 0;
+    for (var i = 0; i < n; i++) {
+      sig[i] = sign * (raw[i] - base);
+      if (sig[i] > sig[iPeak]) iPeak = i;
+      if (sig[i] < sig[iMin]) iMin = i;
+    }
+    var out = { baseline: base, noise: noise, signal: sig, peak: sig[iPeak], tPeak_ms: t_ms[iPeak], iPeak: iPeak,
+                min: sig[iMin], rise_ms: null, width_ms: null, clear: sig[iPeak] > 5 * noise && sig[iPeak] > 0 };
+    if (!out.clear) return out;
+    var p = out.peak, i10 = -1, i90 = -1, j;
+    for (j = iPeak; j > 0; j--) {
+      if (i90 < 0 && sig[j - 1] < 0.9 * p) i90 = j - 1;
+      if (sig[j - 1] < 0.1 * p) { i10 = j - 1; break; }
+    }
+    if (i10 >= 0 && i90 >= 0) out.rise_ms = crossing(t_ms, sig, i90, 0.9 * p) - crossing(t_ms, sig, i10, 0.1 * p);
+    var a = -1, b = -1;
+    for (j = iPeak; j > 0; j--) if (sig[j - 1] < 0.5 * p) { a = j - 1; break; }
+    for (j = iPeak; j < n - 1; j++) if (sig[j + 1] < 0.5 * p) { b = j; break; }
+    if (a >= 0 && b >= 0) out.width_ms = crossing(t_ms, sig, b, 0.5 * p) - crossing(t_ms, sig, a, 0.5 * p);
+    return out;
+  }
+
+  // Auswertung einer Aufnahme. settings: die Waffe mit k, E, nu, axial, bore_mm, outer_mm, inner_mm, case_wall_mm,
+  // case_yield (alles optional; ohne Laufmasse gibt es keinen Druck)
+  function analyse(c, settings) {
+    var s = settings || {};
+    var n = c.t_us.length;
+    var t_ms = new Float64Array(n);
+    var baseEnd = 0;
+    for (var i = 0; i < n; i++) {
+      t_ms[i] = c.t_us[i] / 1000;
+      if (c.t_us[i] <= -2000) baseEnd = i + 1;   // Ruhepegel: alles bis 2 ms vor der Ausloesung
+    }
+    if (baseEnd < 16) baseEnd = Math.max(1, Math.floor(n / 10));
+    var k1 = channelStats(t_ms, c.k1_uV, -1, baseEnd);
+    var k2 = channelStats(t_ms, c.k2_uV, -1, baseEnd);
+    var pz = channelStats(t_ms, c.pz_mV, 1, baseEnd);
+    var exc = mean(c.exc_V, 0, baseEnd);
+    var k = s.k > 0 ? s.k : DEFAULTS.k, E = s.E > 0 ? s.E : DEFAULTS.E, nu = s.nu > 0 ? s.nu : DEFAULTS.nu;
+    var axial = axialShare(s), share = caseShare(s);
+    // Die Huelse liegt an, solange Kanal 1 klar ueber dem Rauschen steht: der zusammenhaengende Bereich um die
+    // Spitze. Davor und danach ist ihr Anteil nicht bekannt und wird nicht zugeschlagen.
+    var seat = { from: 0, to: -1 };
+    if (k1.clear && share > 0) {
+      seat.from = seat.to = k1.iPeak;
+      while (seat.from > 0 && k1.signal[seat.from - 1] > 5 * k1.noise) seat.from--;
+      while (seat.to < n - 1 && k1.signal[seat.to + 1] > 5 * k1.noise) seat.to++;
+    }
+    // Umrechnung beliebiger Brueckenwerte (µV, Ruhepegel abgezogen) in die Anzeigeeinheiten
+    function toStrain(uV) { return strainFromSignal(uV, exc, k); }
+    function wallPressure(uV) { return pressureFromStrain(toStrain(uV), E, s.outer_mm, s.inner_mm, nu, axial); }
+    // Gasdruck: Druck auf die Lagerwand, fuer die Abtastung i im Bereich seat dazu der Anteil der Huelse
+    function toPressure(uV, i) { return wallPressure(uV) + (i >= seat.from && i <= seat.to ? share : 0); }
+
+    k1.saturated = c.k1_uV.some(atRail);
+    // ein Kanal ohne Streifen steht dauerhaft am Anschlag: dann nicht anzeigen
+    k1.connected = !atRail(k1.baseline);
+    k2.connected = !atRail(k2.baseline);
+    // der Piezokanal zeigt je nach Polung der Folie nach oben oder unten: die groessere Auslenkung zaehlt
+    pz.sign = Math.abs(pz.min) > pz.peak ? -1 : 1;
+    pz.extreme = pz.sign < 0 ? pz.min : pz.peak;
+    pz.connected = Math.abs(pz.extreme) > 10 * pz.noise && Math.abs(pz.extreme) > 0.5;
+
+    var reasons = [];
+    var hd = c.header || {};
+    if (hd.samples && hd.samples !== n) reasons.push('Aufnahme unvollständig: ' + n + ' von ' + hd.samples + ' Abtastungen');
+    if (hd.verloren) reasons.push(hd.verloren + ' Abtastungen verloren');
+    if (hd.late) reasons.push(hd.late + ' Abtastungen verspätet abgeholt');
+    if (hd.rahmenfehler) reasons.push(hd.rahmenfehler + ' fehlerhafte Rahmen');
+    if (hd.register_fehler) reasons.push('Einstellungen des Wandlers nicht bestätigt');
+    if (!k1.connected) reasons.push('Kanal 1 steht am Anschlag: Messstreifen nicht angeschlossen oder Kabel unterbrochen');
+    else if (k1.saturated) reasons.push('Kanal 1 übersteuert');
+    if (k1.connected && (exc < EXC_MIN_V || exc > EXC_MAX_V)) reasons.push('Brückenspannung ' + fmt(exc, 3) + ' V (erwartet etwa 1,85 V)');
+    if (c.warning && !reasons.length) reasons.push('Das Gerät meldet: ' + c.warning);
+
+    return {
+      t_ms: t_ms, n: n, exc_V: exc,
+      k1: k1, k2: k2, pz: pz,
+      strain_ue: k1.clear ? toStrain(k1.peak) : NaN,
+      pressure_bar: k1.clear ? toPressure(k1.peak, k1.iPeak) : NaN,     // Gasdruck an der Spitze
+      caseShare_bar: seat.to >= seat.from ? share : 0,                  // davon traegt die Huelse
+      hasPressure: isFinite(wallPressure(1)),     // Laufmasse eingetragen: Anzeige in bar moeglich
+      ok: reasons.length === 0, reasons: reasons,
+      toStrain: toStrain, toPressure: toPressure
+    };
+  }
+
+  // ---- Urteile ueber Selbsttest und Kalibriersprung ----
+  // Zeilen {name, value, expected, verdict}; verdict: true = in Ordnung, false = auffaellig, Text = Hinweis
+  function selftestRows(r) {
+    var rate = r.rate_soll || 31250, exp = rateFor(rate), u = r.uebertragung || {}, rows = [];
+    function row(name, value, expected, verdict) { rows.push({ name: name, value: value, expected: expected, verdict: verdict }); }
+    row('Abtastrate', fmt(r.rate_ist, 1) + ' je s', fmt(rate, 1), Math.abs(r.rate_ist / rate - 1) < 0.003);
+    row('Verspätete Abtastungen', fmt(r.late, 0), '0', r.late === 0);
+    row('Übertragungsfehler', fmt((u.crc_fehler || 0) + (u.status_fehler || 0) + (u.register_fehler || 0), 0), '0',
+        u.crc_fehler === 0 && u.status_fehler === 0 && u.register_fehler === 0);
+    [['Kanal 1', r.kanal1], ['Kanal 2', r.kanal2]].forEach(function (ch) {
+      var name = ch[0], k = ch[1];
+      if (!k) return;
+      if (atRail(k.ruhe_uV)) { row(name, 'am Anschlag', 'Messstreifen angeschlossen', 'kein Streifen angeschlossen'); return; }
+      row(name + ': Rauschen', fmt(k.rauschen_uV, 2) + ' µV', 'etwa ' + fmt(exp.noise_uV, 1) + ' µV', k.rauschen_uV <= 2 * exp.noise_uV);
+      row(name + ': Ruhepegel', fmt(k.ruhe_uV, 0) + ' µV', 'innerhalb ±20000 µV', Math.abs(k.ruhe_uV) < 20000);
+    });
+    if (r.kanal1) {
+      row('Brückenspannung', fmt(r.kanal1.bruecke_V, 3) + ' V', 'etwa 1,85 V mit Streifen',
+          r.kanal1.bruecke_V > EXC_MAX_V ? 'ohne Streifen etwa 2,24 V' : r.kanal1.bruecke_V >= EXC_MIN_V);
+    }
+    if (r.piezo) {
+      // der Erwartungswert gilt fuer Verstaerkung 1; bei hoeherer Verstaerkung nur grob pruefen
+      row('Piezo-Eingang: Rauschen', fmt(r.piezo.rauschen_uV, 1) + ' µV', 'etwa ' + exp.pzNoise_uV + ' µV',
+          r.piezo.rauschen_uV <= 2 * exp.pzNoise_uV * (r.piezo.verstaerkung === 1 ? 1 : 100));
+      row('Piezo-Eingang: Ruhepegel', fmt(r.piezo.ruhe_mV, 2) + ' mV', 'wenige mV', Math.abs(r.piezo.ruhe_mV) < 50);
+    }
+    row('Versorgung', fmt(r.vbat_V, 2) + ' V', 'über 3,5 V', r.vbat_V > 3.5);
+    return rows;
+  }
+  function calRow(r) {
+    return {
+      name: 'Kalibriersprung Kanal ' + r.kanal,
+      value: fmt(r.sprung_uV, 1) + ' µV, Abweichung ' + fmt(r.abweichung_prozent, 2) + ' %',
+      expected: 'Abweichung unter 1 %',
+      verdict: r.bruecke_V > EXC_MAX_V ? 'kein Streifen angeschlossen' : Math.abs(r.abweichung_prozent) <= 1
+    };
+  }
+
+  // ---- Dateien ----
+  // Aufnahme als Text: die Zeilen des Geraets unveraendert, dazu nach der Kopfzeile eine Zeile "# stand {json}"
+  // mit den Angaben zum Schuss. Jede Zeile mit "#" ist fuer andere Programme ein Kommentar.
+  function captureFileText(rawLines, meta) {
+    return [rawLines[0], STAND_LINE + JSON.stringify(meta)].concat(rawLines.slice(1)).join('\n') + '\n';
+  }
+
+  function csvField(v) {
+    if (v === null || v === undefined || (typeof v === 'number' && !isFinite(v))) return '';
+    var s = String(v);
+    return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  // Tabelle aller Schuesse einer Sitzung; rows: [{nr, zeit, bezeichnung, v0_mps, ..., datei}]
+  function sessionTableCsv(rows) {
+    var cols = ['schuss', 'zeit', 'bezeichnung', 'v0_mps', 'pulver', 'pulver_gr', 'geschoss', 'geschoss_gr', 'patronenlaenge_mm',
+                'temperatur_C', 'spitze_uV', 'dehnung_ue', 'druck_bar', 'huelse_bar', 'anstieg_ms',
+                'breite_ms', 'rate_sps', 'bruecke_V', 'guete', 'hinweise', 'notiz', 'waffe', 'datei'];
+    var out = [cols.join(',')];
+    rows.forEach(function (r) { out.push(cols.map(function (c) { return csvField(r[c]); }).join(',')); });
+    return out.join('\n') + '\n';
+  }
+
+  function fileName(nr) { return 'schuss_' + String(nr).padStart(3, '0') + '.csv'; }
+
+  // Zahl mit Komma als Dezimaltrennzeichen, ohne Tausendertrennung; "–" fuer fehlende Werte
+  function fmt(v, digits) {
+    if (v === null || v === undefined || !isFinite(v)) return '–';
+    return v.toFixed(digits === undefined ? 0 : digits).replace('.', ',').replace(/^-/, '−');
+  }
+
+  // ---- Nachgebildetes Geraet zum Ausprobieren ohne Platine ----
+  // Verhaelt sich an der Schnittstelle wie die Firmware: write(zeile) hinein, onData(text) heraus.
+  function DemoDevice(options) {
+    var o = options || {};
+    var self = this;
+    var seed = o.seed || 12345;
+    var delay = o.delay === undefined ? 1 : o.delay;       // 0 = alles sofort (Tests)
+    var st = { rate: RATES[1], thr: 100, pzgain: 1, pzthr: 0, armed: false, samples: 100000, last: null };
+    var timers = [];
+    this.onData = function () {};
+
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    function gauss() { return Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd()); }
+    function out(text) { self.onData(text + '\r\n'); }
+    function later(ms, fn) { if (!delay) fn(); else timers.push(setTimeout(fn, ms * delay)); }
+    function status() {
+      st.samples += 31250;
+      out('rate_sps=' + st.rate.sps.toFixed(1) + ' osr=' + st.rate.osr + ' armed=' + (st.armed ? 1 : 0) + ' threshold_uV=' + st.thr +
+          ' pzgain=' + st.pzgain + ' pzthr_mV=' + st.pzthr.toFixed(1) + ' vbat_V=4.15 samples=' + st.samples +
+          ' late=0 max_gap_us=' + Math.round(1.2e6 / st.rate.sps) + ' crc_fehler=0 status_fehler=0 register_fehler=0' +
+          ' fw=uebung id=P000000');
+    }
+    // Druckverlauf in Einheiten der Spitze: steiler Anstieg, langsamer Abfall
+    function pulse(t_ms, rise) {
+      if (t_ms <= 0) return 0;
+      var x = t_ms / rise;
+      return Math.pow(x, 2.2) * Math.exp(2.2 * (1 - x));
+    }
+    function capture() {
+      var r = st.rate.sps, pre = Math.floor(0.020 * r), post = Math.floor(0.060 * r), dt = 1e6 / r;
+      var noise = st.rate.noise_uV;
+      var peak = 640 + rnd() * 120, t0 = -0.25;       // die Schwelle wird kurz nach Beginn des Anstiegs erreicht
+      var lines = [CAPTURE_START + ' v2 rate_sps=' + r.toFixed(1) + ' osr=' + st.rate.osr + ' gain=32 pzgain=' + st.pzgain +
+        ' piezo_cf_nF=100 samples=' + (pre + post) + ' pre=' + pre + ' vbat_V=4.14 rate_ist=' + r.toFixed(1) +
+        ' verloren=0 late=0 rahmenfehler=0 register_fehler=0 fw=uebung id=P000000',
+        '# t_us,kanal1_uV,kanal2_uV,bruecke_V,piezo_mV   (Rohwerte, Ruhepegel nicht abgezogen; Ladung in pC = -piezo_mV x piezo_cf_nF)'];
+      for (var i = 0; i < pre + post; i++) {
+        var t = (i - pre) * dt / 1000;
+        var p = pulse(t - t0, 0.42);
+        var k1 = -2710 - peak * p + noise * gauss();
+        var k2 = -2590 - 0.22 * peak * pulse(t - t0 - 1.15, 0.12) - 0.1 * peak * (t > t0 + 1.15 ? Math.exp(-(t - t0 - 1.15) / 0.8) : 0) + noise * gauss();
+        var pz = -0.38 + 160 * p + 0.021 * gauss();
+        lines.push(((i - pre) * dt).toFixed(1) + ',' + k1.toFixed(2) + ',' + k2.toFixed(2) + ',' + (1.8512 + 0.0002 * gauss()).toFixed(4) + ',' + pz.toFixed(4));
+      }
+      lines.push(CAPTURE_END);
+      st.last = lines;
+      return lines;
+    }
+    function send(lines) {
+      if (!delay) { self.onData(lines.join('\r\n') + '\r\n'); return; }
+      var i = 0;
+      (function chunk() {
+        self.onData(lines.slice(i, i + 400).join('\r\n') + '\r\n');
+        i += 400;
+        if (i < lines.length) timers.push(setTimeout(chunk, 40 * delay));
+      })();
+    }
+    this.fire = function () {                          // Schuss ausloesen (nur wenn scharf)
+      if (!st.armed) return;
+      st.armed = false;
+      send(capture());
+    };
+    this.close = function () { timers.forEach(clearTimeout); timers = []; };
+    this.write = function (line) {
+      var parts = line.trim().split(/\s+/), cmd = parts[0], arg = Number(parts[1]);
+      if (cmd === 'status') status();
+      else if (cmd === 'selftest') {
+        later(600, function () {
+          var r = st.rate.sps, n = st.rate.noise_uV + 0.1;
+          out('selftest rate_soll=' + r.toFixed(1) + ' rate_ist=' + (r + 0.4).toFixed(1) + ' late=0 max_gap_us=' + Math.round(1.2e6 / r) + ' vbat_V=4.15');
+          out('  uebertragung crc_fehler=0 status_fehler=0 register_fehler=0   (alle 0 erwartet)');
+          out('  kanal1 ruhe_uV=-2710.4 rauschen_uV=' + n.toFixed(2) + ' bruecke_V=1.8512 abgleich_ppm=-1464');
+          out('  kanal2 ruhe_uV=-2590.1 rauschen_uV=' + (n + 0.1).toFixed(2) + ' bruecke_V=1.8512 abgleich_ppm=-1399');
+          out('  piezo ruhe_mV=-0.380 rauschen_uV=20.4 verstaerkung=' + st.pzgain);
+          out('  erwartet: rauschen ca. 3,4 uV (31 kSPS) / 5,6 uV (62 kSPS), bruecke ca. 1,85 V, late = 0');
+          out('  piezo: ruhe wenige mV, rauschen ca. 21 uV (Verstaerkung 1, 31 kSPS) / 75 uV (62 kSPS)');
+        });
+      } else if (cmd === 'cal') {
+        if (st.armed) { out("nicht moeglich, solange scharf (erst 'disarm')"); return; }
+        later(300, function () {
+          out('cal kanal=' + (arg === 2 ? 2 : 1) + ' sprung_uV=-1612.9 bruecke_V=1.8512 verhaeltnis=-0.000871 soll=-0.000868 abweichung_prozent=0.38');
+        });
+      } else if (cmd === 'rate') {
+        if (st.armed) { out("nicht moeglich, solange scharf (erst 'disarm')"); return; }
+        var wanted = RATES.filter(function (x) { return x.arg === arg; })[0];
+        if (wanted) { st.rate = wanted; later(60, status); }
+        else out('rate 15, 31 oder 62');
+      } else if (cmd === 'thr') {
+        if (arg >= 5 && arg <= 30000) { st.thr = arg; status(); } else out('thr <uV>: 5 bis 30000');
+      } else if (cmd === 'pzthr') {
+        if (arg >= 0 && arg <= 1000) { st.pzthr = arg; status(); } else out('pzthr <mV>: 0 (aus) bis 1000 bei dieser Verstaerkung');
+      } else if (cmd === 'arm') {
+        st.armed = true;
+        out('scharf');
+        if (o.autoFire !== false) later(2500, self.fire);
+      } else if (cmd === 'disarm') { st.armed = false; out('entschaerft'); }
+      else if (cmd === 'dump') { if (st.last) send(st.last); else out('keine Aufnahme'); }
+      else if (cmd) out('Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, pzgain <n>, pzthr <mV>, arm, disarm, dump; Fehlersuche: raw, reg, init, perf');
+    };
+  }
+
+  return {
+    CAPTURE_START: CAPTURE_START, CAPTURE_END: CAPTURE_END, FULL_SCALE_UV: FULL_SCALE_UV, DEFAULTS: DEFAULTS,
+    RATES: RATES, rateFor: rateFor, selftestRows: selftestRows, calRow: calRow, axialShare: axialShare, caseShare: caseShare,
+    parseKeyValues: parseKeyValues, LineSplitter: LineSplitter, DeviceParser: DeviceParser,
+    parseCaptureText: parseCaptureText, analyse: analyse, strainFromSignal: strainFromSignal,
+    pressureFromStrain: pressureFromStrain, captureFileText: captureFileText, sessionTableCsv: sessionTableCsv,
+    fileName: fileName, fmt: fmt, DemoDevice: DemoDevice
+  };
+});
