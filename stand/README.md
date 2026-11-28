@@ -4,8 +4,17 @@ Programm für den Schießstand: Gerät scharf schalten, die Kurve sofort sehen, 
 eintragen, alles sichern. Es ist eine lokale Seite für Chrome oder Edge und braucht kein Internet und keine
 Installation.
 
-Stand 28.11.2026: mit einem nachgebildeten Gerät, einer echten Aufnahmedatei der Platine und einem nachgebildeten bullistics geprüft.
-**Die Verbindung zur echten Platine über USB ist noch nicht ausprobiert.**
+Stand 28.11.2026: mit einem nachgebildeten Gerät, einem nachgebildeten bullistics und an Platine 1 über USB
+geprüft (Verbinden, Selbsttest, Aufnahmen bei 31,25 und 62,5 kSPS, Trennen, Wiederverbinden).
+**Noch nicht geprüft: Aufnahmen mit angeschlossenem Messstreifen und der Kalibriersprung.**
+
+Was dabei herauskam:
+
+- Die Platine startet neu, wenn die Steuerleitung DTR abfällt, solange RTS noch gesetzt ist. Das Programm nimmt
+  deshalb nach dem Öffnen erst RTS, dann DTR weg; so bleiben Abtastrate und Schwellen beim Verbinden und Trennen
+  erhalten. Das Öffnen der Schnittstelle selbst startet sie nicht neu.
+- Bei 62,5 kSPS meldete eine von 53 Aufnahmen eine verspätet abgeholte Abtastung (keine verloren), bei 31,25 kSPS
+  keine von 50. Die Ursache ist nicht geklärt. Für den Stand 31,25 kSPS nehmen.
 
 ## Starten
 

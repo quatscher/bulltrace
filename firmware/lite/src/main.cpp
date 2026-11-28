@@ -513,7 +513,7 @@ static const char *boardId() {
 }
 
 static void cmdStatus() {
-  Serial.printf("rate_sps=%.1f osr=%d armed=%d threshold_uV=%.0f pzgain=%d pzthr_mV=%.1f vbat_V=%.2f samples=%u late=%u max_gap_us=%u"
+  Serial.printf("rate_sps=%.1f osr=%d armed=%d threshold_uV=%.0f pzgain=%d pzthr_mV=%.3f vbat_V=%.2f samples=%u late=%u max_gap_us=%u"
                 " crc_fehler=%u status_fehler=%u register_fehler=%d fw=%s id=%s\n",
                 sampleRate(), (int)osr, (int)armed, (double)threshold_uV, (int)gainPiezo, (double)pzThreshold_mV, vbat(),
                 (unsigned)statSamples, (unsigned)statLate, (unsigned)statMaxGap, (unsigned)statCrc, (unsigned)statStatus,

@@ -262,7 +262,9 @@
     var hd = c.header || {};
     if (hd.samples && hd.samples !== n) reasons.push('Aufnahme unvollständig: ' + n + ' von ' + hd.samples + ' Abtastungen');
     if (hd.verloren) reasons.push(hd.verloren + ' Abtastungen verloren');
-    if (hd.late) reasons.push(hd.late + ' Abtastungen verspätet abgeholt');
+    // verspaetet abgeholt heisst nicht verloren: der Wandler tastet im eigenen Takt ab und puffert zwei Werte
+    if (hd.late) reasons.push(hd.late + (hd.late === 1 ? ' Abtastung' : ' Abtastungen') + ' verspätet abgeholt' +
+                              (hd.verloren ? '' : ' (keine verloren, die Aufnahme ist vollständig)'));
     if (hd.rahmenfehler) reasons.push(hd.rahmenfehler + ' fehlerhafte Rahmen');
     if (hd.register_fehler) reasons.push('Einstellungen des Wandlers nicht bestätigt');
     if (!k1.connected) reasons.push('Kanal 1 steht am Anschlag: Messstreifen nicht angeschlossen oder Kabel unterbrochen');

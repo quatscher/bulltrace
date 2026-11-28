@@ -29,7 +29,7 @@
     dir: null, dirLabel: '',          // Ordner der Sitzung (File System Access), sonst null
     view: { unit: 'uV', range: 'event', k2: true, pz: true, overlay: true },
     cursorPx: null,
-    lastStatusAt: 0, pendingCheck: null,
+    lastStatusAt: 0, linkedAt: 0, pendingCheck: null,
     checks: {}                        // letzter Selbsttest und Kalibriersprung dieser Verbindung
   };
 
@@ -867,7 +867,12 @@
     },
     selftest(r) { showSelftest(r); },
     cal(r) { showCal(r); },
-    ready() { notify('info', 'Das Gerät ist neu gestartet. Abtastrate und Schwelle stehen wieder auf den Grundwerten.'); send('status', true); },
+    ready() {
+      // Gleich nach dem Verbinden ist das die Startmeldung vom Einstecken, die das Geraet noch im Puffer hatte:
+      // keine Nachricht wert. Spaeter heisst es, dass das Geraet mitten in der Sitzung neu gestartet ist.
+      if (Date.now() - state.linkedAt > 2000) notify('info', 'Das Gerät ist neu gestartet. Abtastrate und Schwelle stehen wieder auf den Grundwerten.');
+      send('status', true);
+    },
     notice(n) { notify(n.level, n.text); }
   });
   const splitter = new BT.LineSplitter(l => parser.feed(l));
@@ -883,6 +888,7 @@
     state.link = link;
     state.dev = idleDev();
     state.checks = {};                // womoeglich eine andere Platine
+    state.linkedAt = Date.now();
     splitter.reset();                 // nichts halb Empfangenes aus der vorigen Verbindung weiterdeuten
     parser.reset();
     $('notice').hidden = true;
@@ -907,8 +913,13 @@
 
   async function connectSerial(port) {
     await port.open({ baudRate: 115200, bufferSize: 1 << 20 });
-    // beide Steuerleitungen in einem Schritt aus: so startet das Geraet beim Verbinden nicht neu
-    try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) { /* manche Treiber kennen das nicht */ }
+    // Steuerleitungen aus, RTS zuerst. Faellt DTR, solange RTS noch gesetzt ist, startet der ESP32 neu: beim Setzen
+    // beider zugleich und beim Schliessen mit gesetzten Leitungen (an der Platine ausprobiert, 28.11.2026).
+    // Das Oeffnen selbst startet ihn nicht neu.
+    try {
+      await port.setSignals({ requestToSend: false });
+      await port.setSignals({ dataTerminalReady: false });
+    } catch (e) { /* manche Treiber kennen das nicht */ }
     const encoder = new TextEncoder();
     const writer = port.writable.getWriter();
     const link = {
