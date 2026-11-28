@@ -499,12 +499,25 @@ static double excVolts(double counts) { return counts * lsb_uV(1) * 1e-6 * EXC_D
 static double vbat() { return analogReadMilliVolts(PIN_VBAT) * 2e-3; }
 static double piezo_mV(double counts) { return counts * lsb_uV(gainPiezo) * 1e-3; }
 
+// Stand der Firmware und Kennung der Platine (P + die letzten drei Bytes der MAC-Adresse des ESP32). Beides steht in
+// der Statuszeile und in der Kopfzeile jeder Aufnahme, damit sich spaeter nachvollziehen laesst, womit gemessen wurde.
+// Das P haelt die Kennung fuer lesende Programme ein Text, auch wenn sie nur aus Ziffern besteht.
+#define FW_VERSION "2026-11-28"
+static const char *boardId() {
+  static char id[8];
+  if (!id[0]) {
+    uint64_t mac = ESP.getEfuseMac();             // Byte 0 der Adresse steht im niedrigsten Byte
+    snprintf(id, sizeof id, "P%02X%02X%02X", (unsigned)((mac >> 24) & 0xFF), (unsigned)((mac >> 32) & 0xFF), (unsigned)((mac >> 40) & 0xFF));
+  }
+  return id;
+}
+
 static void cmdStatus() {
   Serial.printf("rate_sps=%.1f osr=%d armed=%d threshold_uV=%.0f pzgain=%d pzthr_mV=%.1f vbat_V=%.2f samples=%u late=%u max_gap_us=%u"
-                " crc_fehler=%u status_fehler=%u register_fehler=%d\n",
+                " crc_fehler=%u status_fehler=%u register_fehler=%d fw=%s id=%s\n",
                 sampleRate(), (int)osr, (int)armed, (double)threshold_uV, (int)gainPiezo, (double)pzThreshold_mV, vbat(),
                 (unsigned)statSamples, (unsigned)statLate, (unsigned)statMaxGap, (unsigned)statCrc, (unsigned)statStatus,
-                (int)regFault);
+                (int)regFault, FW_VERSION, boardId());
 }
 
 static void cmdSelftest() {
@@ -566,9 +579,9 @@ static void cmdDump() {
   long lost = lround(capDur_us / dt_us) - (long)capPost;   // fehlende Abtastungen im Nachlauf
   bool good = capLate == 0 && capBad == 0 && !regFault && lost == 0;
   Serial.printf("# bulltrace_lite v2 rate_sps=%.1f osr=%d gain=%d pzgain=%d piezo_cf_nF=%.0f samples=%u pre=%u vbat_V=%.2f"
-                " rate_ist=%.1f verloren=%ld late=%u rahmenfehler=%u register_fehler=%d\n",
+                " rate_ist=%.1f verloren=%ld late=%u rahmenfehler=%u register_fehler=%d fw=%s id=%s\n",
                 rate, (int)capOsr, GAIN_BRIDGE, (int)capGainPiezo, PIEZO_CF_NF, (unsigned)capLen, (unsigned)capPre, vbat(),
-                rateIst, lost, (unsigned)capLate, (unsigned)capBad, (int)regFault);
+                rateIst, lost, (unsigned)capLate, (unsigned)capBad, (int)regFault, FW_VERSION, boardId());
   if (!good) Serial.println("# WARNUNG: Aufnahme nicht einwandfrei (Abtastungen verspaetet, verloren oder fehlerhaft) - nicht auswerten");
   Serial.println("# t_us,kanal1_uV,kanal2_uV,bruecke_V,piezo_mV   (Rohwerte, Ruhepegel nicht abgezogen; Ladung in pC = -piezo_mV x piezo_cf_nF)");
   for (uint32_t i = 0; i < capLen; i++) {
