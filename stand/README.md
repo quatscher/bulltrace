@@ -5,7 +5,8 @@ eintragen, alles sichern. Es ist eine lokale Seite für Chrome oder Edge und bra
 Installation.
 
 Stand 28.11.2026: mit einem nachgebildeten Gerät, einem nachgebildeten bullistics und an Platine 1 über USB
-geprüft (Verbinden, Selbsttest, Aufnahmen bei 31,25 und 62,5 kSPS, Trennen, Wiederverbinden).
+geprüft (Verbinden, Selbsttest, Aufnahmen bei 31,25 und 62,5 kSPS, Trennen, Wiederverbinden). Platine 2 ist mit
+`bt.py` geprüft, nicht mit diesem Programm.
 **Noch nicht geprüft: Aufnahmen mit angeschlossenem Messstreifen und der Kalibriersprung.**
 
 Was dabei herauskam:
@@ -13,8 +14,14 @@ Was dabei herauskam:
 - Die Platine startet neu, wenn die Steuerleitung DTR abfällt, solange RTS noch gesetzt ist. Das Programm nimmt
   deshalb nach dem Öffnen erst RTS, dann DTR weg; so bleiben Abtastrate und Schwellen beim Verbinden und Trennen
   erhalten. Das Öffnen der Schnittstelle selbst startet sie nicht neu.
-- Bei 62,5 kSPS meldete eine von 53 Aufnahmen eine verspätet abgeholte Abtastung (keine verloren), bei 31,25 kSPS
-  keine von 50. Die Ursache ist nicht geklärt. Für den Stand 31,25 kSPS nehmen.
+- Bei 62,5 kSPS meldeten einzelne Aufnahmen verspätet abgeholte Abtastungen. Dahinter steckten zwei Dinge. Erstens
+  lag die Grenze für „verspätet" (1,5 Abtastperioden = 24 µs) nur 1 bis 2 µs über dem üblichen Abstand, und
+  „verloren" wurde aus zwei einzelnen Zeitstempeln gerundet. Zweitens verzögert Datenverkehr über USB während der
+  Aufnahme das Abholen wirklich: in einem von 30 Versuchen fehlte dann eine Abtastung. Seit der Firmware
+  2026-11-28.3 schweigt das Gerät während der Aufnahme, bestimmt Verluste aus je 32 Zeitstempeln am Anfang und
+  Ende des Nachlaufs und warnt erst ab zwei Abtastperioden (`late2`). Danach an Platine 2: 100 Aufnahmen bei
+  62,5 kSPS und 30 bei 31,25 kSPS ohne Verlust und ohne Warnung. Bei 31,25 kSPS trat in keinem Versuch etwas auf;
+  das bleibt die Empfehlung für den Stand. `late` allein zeigt das Programm nur noch als Hinweis.
 
 ## Starten
 

@@ -28,6 +28,14 @@ check('echte Aufnahme: Piezo-Rauschen etwa 20 µV', near(ra.pz.noise * 1000, 20.
 check('echte Aufnahme: kein Druckwert ohne Signal', isNaN(ra.strain_ue) && isNaN(ra.pressure_bar));
 check('ohne Laufmaße keine Anzeige in bar', ra.hasPressure === false && BT.analyse(real, { outer_mm: 30, inner_mm: 12 }).hasPressure === true);
 
+// ---- Hinweise aus der Kopfzeile: verspaetet ist nicht verloren ----
+const head = h => BT.analyse(Object.assign({}, real, { header: Object.assign({}, real.header, h) }), {}).reasons.join('|');
+const note = h => BT.analyse(Object.assign({}, real, { header: Object.assign({}, real.header, h) }), {}).notes.join('|');
+check('etwas spät abgeholt ist nur ein Hinweis', !/spät|verloren|-1/.test(head({ late: 1, late2: 0, verloren: 0 })) && /^1 Abtastung wurde etwas spät abgeholt/.test(note({ late: 1, late2: 0 })) &&
+  !/spät|verloren|-1/.test(head({ late: 1, verloren: -1 })) && note({}) === '', head({ late: 1 }) + ' / ' + note({ late: 1 }));
+check('sehr spät abgeholt oder verloren: prüfen', /^1 Abtastung verloren\|1 Abtastung sehr spät abgeholt, knapp am Verlust\|/.test(head({ late: 3, late2: 1, verloren: 1 })) &&
+  note({ late: 3, late2: 1, verloren: 1 }) === '' && /^2 Abtastungen sehr spät/.test(head({ late: 2, late2: 2 })), head({ late: 3, late2: 1, verloren: 1 }));
+
 // ---- Zeilen zerlegen ----
 const got = [];
 const sp = new BT.LineSplitter(l => got.push(l));
@@ -111,12 +119,19 @@ dev.write('rate 62');
 dev.write('arm'); dev.fire();
 check('62 kSPS: 5000 Abtastungen', ev.captures[1].t_us.length === 5000 && ev.captures[1].header.rate_sps === 62500, ev.captures[1].t_us.length);
 
+// ---- abgelehnte Werte: das Geraet nennt den erlaubten Bereich, das Programm sagt es dem Nutzer ----
+ev.notice.length = 0;
+dev.write('thr 0.3'); dev.write('pzthr 5000'); dev.write('rate 40'); dev.write('thr 250');
+check('abgelehnte Schwellen und Raten werden gemeldet', ev.notice.length === 3 && ev.notice.every(n => n.level === 'error') && /zwischen 5 und 30000 µV/.test(ev.notice[0].text) &&
+  /sind 0 \(aus\) bis 1000 mV bei dieser Verstärkung erlaubt/.test(ev.notice[1].text) && /rate 15, 31 oder 62/.test(ev.notice[2].text) &&
+  ev.status[ev.status.length - 1].threshold_uV === 250, ev.notice.map(n => n.text).join(' | '));
+
 // ---- abgebrochene Verbindung: die halbe Aufnahme darf nicht in die naechste geraten ----
 c.raw.slice(0, 40).forEach(l => parser.feed(l));
 check('halbe Aufnahme läuft', parser.capturing() && ev.captures.length === 2);
 parser.reset();
 dev.write('status');
-check('nach dem Zurücksetzen wird wieder normal gedeutet', !parser.capturing() && ev.status.length === 3 && ev.captures.length === 2, ev.status.length);
+check('nach dem Zurücksetzen wird wieder normal gedeutet', !parser.capturing() && ev.status.length === 4 && ev.captures.length === 2, ev.status.length);
 
 // ---- Datei schreiben und wieder lesen ----
 const meta = { schuss: 3, zeit: '2026-11-28T10:15:02', bezeichnung: 'N135 44,0 gr; "Test"', v0_mps: 812.5, notiz: 'Zeile\nzwei' };

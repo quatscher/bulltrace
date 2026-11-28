@@ -11,6 +11,7 @@
   var STAND_LINE = '# stand ';          // Angaben des Standprogramms zum Schuss, zweite Zeile einer gespeicherten Aufnahme
   var COLUMNS = ['t_us', 'k1_uV', 'k2_uV', 'exc_V', 'pz_mV'];     // Spalten einer Aufnahme
   var FULL_SCALE_UV = 37500;            // Messbereich der Brueckenkanaele bei Verstaerkung 32
+  var THR_UV = [5, 30000];              // erlaubte Ausloeseschwelle der Brueckenkanaele (Befehl "thr")
   // Vorgaben der Auswertung: k-Faktor des Messstreifens; Elastizitaetsmodul (N/mm²) und Querkontraktionszahl von
   // Laufstahl; Streckgrenze des Huelsenmessings am Huelsenkoerper in N/mm² (Richtwert, je nach Haerte 300 bis 400)
   var DEFAULTS = { k: 2.1, E: 205000, nu: 0.29, case_yield: 350 };
@@ -127,6 +128,19 @@
       if (text.indexOf('# BullTrace Lite bereit') === 0) { emit('ready'); return; }
       if (text.indexOf('FEHLER') >= 0) { emit('notice', { level: 'error', text: text.replace(/^#\s*/, '') }); return; }
       if (text.indexOf('# ADC-Kennung') === 0) { emit('notice', { level: 'info', text: text.slice(2) }); return; }
+      // das Geraet lehnt einen Wert ab und nennt, was erlaubt ist; der alte Wert gilt dann weiter
+      if (text.indexOf('thr <uV>:') === 0) {
+        emit('notice', { level: 'error', text: 'Die Auslöseschwelle muss zwischen ' + THR_UV[0] + ' und ' + THR_UV[1] + ' µV liegen. Der alte Wert gilt weiter.' });
+        return;
+      }
+      if (text.indexOf('pzthr <mV>:') === 0) {
+        emit('notice', { level: 'error', text: 'Für die Piezo-Schwelle sind ' + text.slice(12).replace('Verstaerkung', 'Verstärkung').replace(/ bei/, ' mV bei') + ' erlaubt. Der alte Wert gilt weiter.' });
+        return;
+      }
+      if (/^(rate 15, 31 oder 62|pzgain 1, 2, 4|cal 1 oder cal 2)/.test(text)) {
+        emit('notice', { level: 'error', text: 'Das Gerät hat den Wert nicht angenommen. Erlaubt ist: ' + text + '.' });
+        return;
+      }
       if (text.indexOf('nicht moeglich, solange scharf') === 0) { emit('notice', { level: 'warn', text: 'Das geht nicht, solange das Gerät scharf ist. Erst entschärfen.' }); return; }
     };
   }
@@ -261,10 +275,16 @@
     var reasons = [];
     var hd = c.header || {};
     if (hd.samples && hd.samples !== n) reasons.push('Aufnahme unvollständig: ' + n + ' von ' + hd.samples + ' Abtastungen');
-    if (hd.verloren) reasons.push(hd.verloren + ' Abtastungen verloren');
-    // verspaetet abgeholt heisst nicht verloren: der Wandler tastet im eigenen Takt ab und puffert zwei Werte
-    if (hd.late) reasons.push(hd.late + (hd.late === 1 ? ' Abtastung' : ' Abtastungen') + ' verspätet abgeholt' +
-                              (hd.verloren ? '' : ' (keine verloren, die Aufnahme ist vollständig)'));
+    // verloren < 0 meldete nur die Firmware vor 2026-11-28.2, wenn die ausloesende Abtastung spaet abgeholt wurde:
+    // ihr Zeitstempel lag dann eine Abtastung daneben, es fehlte nichts
+    if (hd.verloren > 0) reasons.push(hd.verloren + (hd.verloren === 1 ? ' Abtastung' : ' Abtastungen') + ' verloren');
+    // late2: mehr als zwei Abtastperioden nach der vorigen abgeholt; der Wandler puffert zwei Werte, das ist knapp
+    if (hd.late2) reasons.push(hd.late2 + (hd.late2 === 1 ? ' Abtastung' : ' Abtastungen') + ' sehr spät abgeholt, knapp am Verlust');
+    // late (mehr als 1,5 Perioden) ist fuer sich nur ein Hinweis: der Wandler tastet im eigenen Takt ab
+    var notes = [];
+    if (hd.late && !hd.late2 && !(hd.verloren > 0)) {
+      notes.push(hd.late + (hd.late === 1 ? ' Abtastung wurde' : ' Abtastungen wurden') + ' etwas spät abgeholt; verloren ging nichts');
+    }
     if (hd.rahmenfehler) reasons.push(hd.rahmenfehler + ' fehlerhafte Rahmen');
     if (hd.register_fehler) reasons.push('Einstellungen des Wandlers nicht bestätigt');
     if (!k1.connected) reasons.push('Kanal 1 steht am Anschlag: Messstreifen nicht angeschlossen oder Kabel unterbrochen');
@@ -279,7 +299,7 @@
       pressure_bar: k1.clear ? toPressure(k1.peak, k1.iPeak) : NaN,     // Gasdruck an der Spitze
       caseShare_bar: seat.to >= seat.from ? share : 0,                  // davon traegt die Huelse
       hasPressure: isFinite(wallPressure(1)),     // Laufmasse eingetragen: Anzeige in bar moeglich
-      ok: reasons.length === 0, reasons: reasons,
+      ok: reasons.length === 0, reasons: reasons, notes: notes,
       toStrain: toStrain, toPressure: toPressure
     };
   }
@@ -296,7 +316,7 @@
     [['Kanal 1', r.kanal1], ['Kanal 2', r.kanal2]].forEach(function (ch) {
       var name = ch[0], k = ch[1];
       if (!k) return;
-      if (atRail(k.ruhe_uV)) { row(name, 'am Anschlag', 'Messstreifen angeschlossen', 'kein Streifen angeschlossen'); return; }
+      if (atRail(k.ruhe_uV)) { row(name, 'Eingang offen, Messwert am Anschlag', 'mit Streifen: Ruhepegel innerhalb ±20000 µV', 'kein Streifen angeschlossen'); return; }
       row(name + ': Rauschen', fmt(k.rauschen_uV, 2) + ' µV', 'etwa ' + fmt(exp.noise_uV, 1) + ' µV', k.rauschen_uV <= 2 * exp.noise_uV);
       row(name + ': Ruhepegel', fmt(k.ruhe_uV, 0) + ' µV', 'innerhalb ±20000 µV', Math.abs(k.ruhe_uV) < 20000);
     });
@@ -386,7 +406,7 @@
       var peak = 640 + rnd() * 120, t0 = -0.25;       // die Schwelle wird kurz nach Beginn des Anstiegs erreicht
       var lines = [CAPTURE_START + ' v2 rate_sps=' + r.toFixed(1) + ' osr=' + st.rate.osr + ' gain=32 pzgain=' + st.pzgain +
         ' piezo_cf_nF=100 samples=' + (pre + post) + ' pre=' + pre + ' vbat_V=4.14 rate_ist=' + r.toFixed(1) +
-        ' verloren=0 late=0 rahmenfehler=0 register_fehler=0 fw=uebung id=P000000',
+        ' verloren=0 late=0 late2=0 rahmenfehler=0 register_fehler=0 fw=uebung id=P000000',
         '# t_us,kanal1_uV,kanal2_uV,bruecke_V,piezo_mV   (Rohwerte, Ruhepegel nicht abgezogen; Ladung in pC = -piezo_mV x piezo_cf_nF)'];
       for (var i = 0; i < pre + post; i++) {
         var t = (i - pre) * dt / 1000;
@@ -454,7 +474,7 @@
   }
 
   return {
-    CAPTURE_START: CAPTURE_START, CAPTURE_END: CAPTURE_END, FULL_SCALE_UV: FULL_SCALE_UV, DEFAULTS: DEFAULTS,
+    CAPTURE_START: CAPTURE_START, CAPTURE_END: CAPTURE_END, FULL_SCALE_UV: FULL_SCALE_UV, THR_UV: THR_UV, DEFAULTS: DEFAULTS,
     RATES: RATES, rateFor: rateFor, selftestRows: selftestRows, calRow: calRow, axialShare: axialShare, caseShare: caseShare,
     parseKeyValues: parseKeyValues, LineSplitter: LineSplitter, DeviceParser: DeviceParser,
     parseCaptureText: parseCaptureText, analyse: analyse, strainFromSignal: strainFromSignal,

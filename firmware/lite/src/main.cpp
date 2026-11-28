@@ -83,15 +83,24 @@ static const uint32_t CAP_MAX = 8192;
 static Sample *cap;
 static volatile uint32_t capLen = 0, capPre = 0;
 static volatile int capOsr = 128, capGainPiezo = 1;   // Einstellungen zum Zeitpunkt der Aufnahme
-// Guete der Aufnahme: Nachlauf in Abtastungen und seine gemessene Dauer; verspaetete und fehlerhafte Rahmen seit "arm"
-static volatile uint32_t capPost = 0, capDur_us = 0, capLate = 0, capBad = 0;
+// Guete der Aufnahme. capLate / capLate2: Abtastungen im Aufnahmefenster, die mehr als 1,5 / 2 Perioden nach der
+// vorigen abgeholt wurden. Der Wandler tastet im eigenen Takt ab und puffert zwei Werte: bis 2 Perioden ist das
+// harmlos (bei 62,5 kSPS liegt schon der uebliche Abstand bis 23 us knapp unter 1,5 Perioden = 24 us), darueber wird
+// es knapp. capBad: fehlerhafte Rahmen seit "arm".
+// capOffStart / capOffEnd: kleinste Abweichung der Abholzeit vom Raster der Abtastperioden unter den ersten / letzten
+// EDGE_N Abtastungen des Nachlaufs. Abholen kann sich nur verspaeten, nie verfruehen; das Minimum trifft das Raster
+// deshalb auf etwa 1 us. Fehlt eine Abtastung, liegt das Ende eine ganze Periode spaeter.
+static const uint32_t EDGE_N = 32;
+static volatile uint32_t capPost = 0, capLate = 0, capLate2 = 0, capBad = 0;
+static volatile int32_t capOffStart = 0, capOffEnd = 0;
 static volatile bool armed = false, capReady = false;
+static volatile bool capBusy = false;             // eine Aufnahme laeuft: von der Ausloesung bis zum Ende des Nachlaufs
 static volatile double threshold_uV = 100.0;
 static volatile double pzThreshold_mV = 0.0;      // 0 = Piezokanal loest nicht aus
 // Alles, was der Aufnahme-Task je Abtastung braucht, steht vorab als Ganzzahl bereit (der ESP32-S3 rechnet
 // double in Software): Schwellen in Zaehlwerten (Piezo: 0 = aus), Grenze fuer "verspaetet", Vor- und Nachlauf
 static volatile int32_t thrCounts = 1, pzThrCounts = 0;
-static volatile uint32_t lateLimit_us = 48, winPre = 625, winPost = 1875;
+static volatile uint32_t lateLimit_us = 48, period_us = 32, winPre = 625, winPost = 1875;
 // Taktung: late = Abstand > 1,5 Abtastperioden; backlog/lost nur im Zeittest (dort exakt gezaehlt)
 static volatile uint32_t statSamples = 0, statLate = 0, statMaxGap = 0, statBacklogMax = 0, statLost = 0;
 // Uebertragung: crc = Pruefsumme des Rahmens falsch; status = Statuswort unerwartet (z. B. Wandler neu gestartet)
@@ -139,6 +148,7 @@ static void rateUpdate() {
   winPre = pre;
   winPost = post;
   lateLimit_us = (uint32_t)(1.5e6 / r);
+  period_us = (uint32_t)lround(1e6 / r);          // 16, 32 oder 64 us, jeweils genau
 }
 
 // Zeitbedarf in Prozessortakten (Befehl perf): Rahmen abholen / Rest des Durchlaufs; Abstaende ueber 2 und 3 Perioden.
@@ -358,7 +368,10 @@ static void acqTask(void *) {
   frame(tx, rx);                                  // der Treiber stellt die SPI-Hardware fuer frameFast() ein
   int64_t last = esp_timer_get_time();
   int64_t trigTime = 0;
-  uint32_t over = 0, trigAt = 0, armLate = 0, armBad = 0;
+  uint32_t over = 0, trigAt = 0, armLate = 0, armLate2 = 0, armBad = 0;
+  uint32_t lastLateAt = 0, lastLate2At = 0;       // Nummer der letzten spaet abgeholten Abtastung
+  bool anyLate = false, anyLate2 = false;
+  int32_t offStart = 0, offEnd = 0;
   bool triggered = false, wasArmed = false;
   // Ruhepegel von Kanal 0 und 3 als Festkomma (Zaehlwerte x 2048), Tiefpass ueber 2048 Abtastungen
   int64_t blAcc0 = 0, blAcc3 = 0;
@@ -400,8 +413,8 @@ static void acqTask(void *) {
 
     statSamples = statSamples + 1;
     bool isArmed = armed;
-    if (isArmed && !wasArmed) { armLate = 0; armBad = 0; }
-    if (!isArmed) { triggered = false; over = 0; }   // auch nach "disarm" mitten in einer Aufnahme
+    if (isArmed && !wasArmed) armBad = 0;
+    if (!isArmed) { triggered = false; capBusy = false; over = 0; }   // auch nach "disarm" mitten in einer Aufnahme
     wasArmed = isArmed;
     if (settle) {
       settle--;
@@ -414,9 +427,11 @@ static void acqTask(void *) {
     if (gap > statMaxGap) statMaxGap = gap;
     if (gap > lateLimit_us) {
       statLate = statLate + 1; armLate++;
+      lastLateAt = w; anyLate = true;
       uint32_t period3 = lateLimit_us * 2;        // 3 Abtastperioden
       if (gap > period3) statGap3 = statGap3 + 1;
       else if (gap * 3 > period3 * 2) statGap2 = statGap2 + 1;
+      if (gap * 3 > period3 * 2) { armLate2++; lastLate2At = w; anyLate2 = true; }   // mehr als 2 Perioden
     }
     if (backlog > statBacklogMax) statBacklogMax = backlog;
     if (backlog >= 2) statLost = statLost + 1;    // der Wandler puffert nur zwei Abtastungen (Datenblatt 8.5)
@@ -430,18 +445,30 @@ static void acqTask(void *) {
     if (!triggered) {
       bool hit = dev > thrCounts || (pzThr > 0 && pzDev > pzThr);
       if (isArmed && hit) {
-        if (++over >= 3) { triggered = true; trigAt = w; trigTime = now; }
+        if (++over >= 3) {
+          triggered = true; capBusy = true; trigAt = w; trigTime = now;
+          offStart = 0; offEnd = INT32_MAX;
+          // gezaehlt wird nur im Aufnahmefenster: was im Vorlauf spaet kam (hoechstens als 1), dann der Nachlauf.
+          // Wie lange das Geraet davor scharf gewartet hat, spielt keine Rolle.
+          armLate = anyLate && w - lastLateAt <= winPre ? 1 : 0;
+          armLate2 = anyLate2 && w - lastLate2At <= winPre ? 1 : 0;
+        }
       } else {
         over = 0;
         blAcc0 += s.ch[0] - (blAcc0 >> 11);       // Ruhepegel nur nachfuehren, solange nichts passiert
         blAcc3 += s.ch[3] - (blAcc3 >> 11);
       }
     } else {
-      uint32_t pre = winPre, post = winPost;
-      if (w - trigAt >= post) {
-        capDur_us = (uint32_t)(now - trigTime);   // Dauer von genau "post" Abtastperioden
+      uint32_t pre = winPre, post = winPost, idx = w - trigAt;   // idx: Abtastungen seit der Ausloesung, 1 bis post
+      int32_t off = (int32_t)(now - trigTime) - (int32_t)(idx * period_us);
+      if (idx <= EDGE_N) { if (off < offStart) offStart = off; }
+      else if (idx + EDGE_N > post) { if (off < offEnd) offEnd = off; }
+      if (idx >= post) {
+        capOffStart = offStart;
+        capOffEnd = offEnd;
         capPost = post;
         capLate = armLate;
+        capLate2 = armLate2;
         capBad = armBad;
         uint32_t start = trigAt - pre;
         for (uint32_t i = 0; i < pre + post; i++) cap[i] = ring[(start + i) & (RING - 1)];
@@ -450,6 +477,7 @@ static void acqTask(void *) {
         capGainPiezo = gainPiezo;
         capLen = pre + post;
         capReady = true;
+        capBusy = false;
         armed = false;
         triggered = false;
         over = 0;
@@ -502,7 +530,7 @@ static double piezo_mV(double counts) { return counts * lsb_uV(gainPiezo) * 1e-3
 // Stand der Firmware und Kennung der Platine (P + die letzten drei Bytes der MAC-Adresse des ESP32). Beides steht in
 // der Statuszeile und in der Kopfzeile jeder Aufnahme, damit sich spaeter nachvollziehen laesst, womit gemessen wurde.
 // Das P haelt die Kennung fuer lesende Programme ein Text, auch wenn sie nur aus Ziffern besteht.
-#define FW_VERSION "2026-11-28"
+#define FW_VERSION "2026-11-28.3"
 static const char *boardId() {
   static char id[8];
   if (!id[0]) {
@@ -512,7 +540,16 @@ static const char *boardId() {
   return id;
 }
 
+// Waehrend eine Aufnahme laeuft, schweigt das Geraet. Datenverkehr ueber USB in diesem Fenster hat bei 62,5 kSPS
+// Abholungen verzoegert und in einem von 30 Versuchen eine Abtastung gekostet (gemessen 28.11.2026). Der Nachlauf
+// dauert 60 ms; die Zeitgrenze verhindert, dass ein haengender Zustand die Bedienung sperrt.
+static void waitCapture() {
+  uint32_t t0 = millis();
+  while (capBusy && millis() - t0 < 200) delay(1);
+}
+
 static void cmdStatus() {
+  waitCapture();                                  // "thr" und "pzthr" koennen selbst die Aufnahme ausloesen
   Serial.printf("rate_sps=%.1f osr=%d armed=%d threshold_uV=%.0f pzgain=%d pzthr_mV=%.3f vbat_V=%.2f samples=%u late=%u max_gap_us=%u"
                 " crc_fehler=%u status_fehler=%u register_fehler=%d fw=%s id=%s\n",
                 sampleRate(), (int)osr, (int)armed, (double)threshold_uV, (int)gainPiezo, (double)pzThreshold_mV, vbat(),
@@ -573,16 +610,19 @@ static void cmdDump() {
   double rate = (double)ADC_CLK_HZ / 2.0 / capOsr;      // Einstellungen der Aufnahme, nicht die aktuellen
   double dt_us = 1e6 / rate;
   double pzLsb_mV = lsb_uV(capGainPiezo) * 1e-3;
-  // Gemessene Rate ueber den Nachlauf. Takt des Wandlers und Uhr des ESP32 haengen am selben Quarz: weicht sie ab,
-  // fehlen Abtastungen und die Zeitachse stimmt nicht.
-  double rateIst = capDur_us ? capPost * 1e6 / (double)capDur_us : 0.0;
-  long lost = lround(capDur_us / dt_us) - (long)capPost;   // fehlende Abtastungen im Nachlauf
-  bool good = capLate == 0 && capBad == 0 && !regFault && lost == 0;
+  // Gemessene Dauer des Nachlaufs gegen seine Abtastungen. Takt des Wandlers und Uhr des ESP32 haengen am selben
+  // Quarz: ist der Nachlauf um ganze Perioden laenger als seine Abtastungen, fehlen so viele, und die Zeitachse
+  // stimmt nicht.
+  double slip_us = (double)capOffEnd - (double)capOffStart;
+  double rateIst = capPost ? capPost * 1e6 / (capPost * dt_us + slip_us) : 0.0;
+  long lost = lround(slip_us / dt_us);                     // fehlende Abtastungen im Nachlauf
+  // late (ueber 1,5 Perioden) ist nur ein Hinweis; nicht einwandfrei ist die Aufnahme erst ab 2 Perioden (late2)
+  bool good = capLate2 == 0 && capBad == 0 && !regFault && lost == 0;
   Serial.printf("# bulltrace_lite v2 rate_sps=%.1f osr=%d gain=%d pzgain=%d piezo_cf_nF=%.0f samples=%u pre=%u vbat_V=%.2f"
-                " rate_ist=%.1f verloren=%ld late=%u rahmenfehler=%u register_fehler=%d fw=%s id=%s\n",
+                " rate_ist=%.1f verloren=%ld late=%u late2=%u rahmenfehler=%u register_fehler=%d fw=%s id=%s\n",
                 rate, (int)capOsr, GAIN_BRIDGE, (int)capGainPiezo, PIEZO_CF_NF, (unsigned)capLen, (unsigned)capPre, vbat(),
-                rateIst, lost, (unsigned)capLate, (unsigned)capBad, (int)regFault, FW_VERSION, boardId());
-  if (!good) Serial.println("# WARNUNG: Aufnahme nicht einwandfrei (Abtastungen verspaetet, verloren oder fehlerhaft) - nicht auswerten");
+                rateIst, lost, (unsigned)capLate, (unsigned)capLate2, (unsigned)capBad, (int)regFault, FW_VERSION, boardId());
+  if (!good) Serial.println("# WARNUNG: Aufnahme nicht einwandfrei (Abtastungen verloren, sehr spaet abgeholt oder fehlerhaft) - nicht auswerten");
   Serial.println("# t_us,kanal1_uV,kanal2_uV,bruecke_V,piezo_mV   (Rohwerte, Ruhepegel nicht abgezogen; Ladung in pC = -piezo_mV x piezo_cf_nF)");
   for (uint32_t i = 0; i < capLen; i++) {
     const Sample &s = cap[i];
@@ -604,6 +644,7 @@ static bool parseNumber(const String &arg, double &value) {
 }
 
 static void handle(String line) {
+  waitCapture();
   line.trim();
   if (!line.length()) return;
   // Befehlswort und Argument trennen: nur das genaue Wort gilt ("threshold" ist nicht "thr")

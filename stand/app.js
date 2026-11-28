@@ -285,7 +285,7 @@
         huelse_bar: a && a.caseShare_bar ? +a.caseShare_bar.toFixed(0) : null,
         anstieg_ms: a && a.k1.rise_ms !== null ? +a.k1.rise_ms.toFixed(4) : null, breite_ms: a && a.k1.width_ms !== null ? +a.k1.width_ms.toFixed(4) : null,
         rate_sps: capture ? capture.header.rate_sps : null, bruecke_V: a ? +a.exc_V.toFixed(4) : null,
-        guete: a && a.ok ? 'sauber' : 'pruefen', hinweise: a ? a.reasons.join('; ') : 'nicht lesbar',
+        guete: a && a.ok ? 'sauber' : 'pruefen', hinweise: a ? a.reasons.concat(a.notes).join('; ') : 'nicht lesbar',
         notiz: [shot.note, shot.demo ? '(Uebung)' : ''].filter(Boolean).join(' '),
         waffe: state.session.settings.id ? weaponTitle(state.session.settings) : '', datei: BT.fileName(shot.nr)
       };
@@ -640,7 +640,8 @@
     v.hidden = !a;
     if (a) {
       v.className = 'verdict' + (a.ok ? '' : ' bad');
-      v.textContent = a.ok ? 'Aufnahme sauber: nichts verloren, nichts verspätet, Prüfsummen in Ordnung.' : 'Aufnahme prüfen: ' + a.reasons.join('. ') + '.';
+      v.textContent = (a.ok ? 'Aufnahme sauber: nichts verloren, Prüfsummen in Ordnung.' : 'Aufnahme prüfen: ' + a.reasons.join('. ') + '.') +
+        (a.notes.length ? ' Hinweis: ' + a.notes.join('. ') + '.' : '');
     }
   }
   function renderSelected() {
@@ -1153,7 +1154,14 @@
   $('btnCal1').addEventListener('click', () => startCheck('cal 1', 'Kalibriersprung Kanal 1'));
   $('btnCal2').addEventListener('click', () => startCheck('cal 2', 'Kalibriersprung Kanal 2'));
   $('selRate').addEventListener('change', e => send('rate ' + e.target.value));
-  $('inThr').addEventListener('change', e => { const v = num(e.target.value); if (v !== null) send('thr ' + v); });
+  $('inThr').addEventListener('change', e => {
+    const v = num(e.target.value);
+    if (v !== null && v >= BT.THR_UV[0] && v <= BT.THR_UV[1]) { send('thr ' + v); return; }
+    // nichts senden und den geltenden Wert wieder zeigen; kleine Werte gehoeren meist ins Nachbarfeld
+    e.target.value = state.dev.status ? fmt(state.dev.status.threshold_uV, 0) : '';
+    notify('error', 'Die Auslöseschwelle für die Messstreifen muss zwischen ' + BT.THR_UV[0] + ' und ' + BT.THR_UV[1] + ' µV liegen; es gilt weiter der alte Wert. ' +
+      'Die Schwelle für die Piezofolie (in mV, auch Bruchteile wie 0,03) steht im Feld daneben.');
+  });
   $('inPzThr').addEventListener('change', e => { const v = num(e.target.value); if (v !== null) send('pzthr ' + v); });
   $('cmdForm').addEventListener('submit', e => { e.preventDefault(); const v = $('inCmd').value.trim(); if (v && send(v)) $('inCmd').value = ''; });
 
