@@ -33,3 +33,6 @@ sim/*.raw
 
 # PlatformIO-Zwischendateien
 .pio/
+
+# Freerouting (GPL) liegt nicht im Repository: Bezug siehe README.md
+freerouting.jar
