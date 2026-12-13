@@ -274,6 +274,38 @@ Messstreifen ankleben und anschließen (Belegung von J3/J4, Vorgehen, Prüfwerte
   Polung des Akkusteckers vor dem ersten Anschließen gegen die Platine prüfen (JST-PH-Akkus sind nicht einheitlich belegt).
 - Unter etwa 3,6 V Akkuspannung reicht der 3,3-V-Regler für Funk-Sendespitzen nicht mehr.
 
+## Durchsicht durch einen Kollegen und Rauschen am ersten Messtag (Nachtrag 13.12.2026)
+
+Ein Kollege aus der Elektronik hat Schaltplan und Platine r2 am 27.11.2026 durchgesehen. Seine Punkte:
+
+- **Der Schaltplan ist anstrengend zu lesen.** Er wird von einem Skript erzeugt und verbindet über Netznamen statt
+  über gezeichnete Leitungen. Das betrifft die Lesbarkeit, nicht die Funktion.
+- **Die analogen Paare (AIN-P und AIN-N je Kanal) sind nicht eng und parallel geführt.** An der Platine
+  nachgemessen: zwischen Eingangsfilter und Wandler laufen die beiden Leitungen eines Kanals 12 bis 22 mm weit und
+  liegen im Mittel 1,0 bis 1,5 mm auseinander, stellenweise 3,5 mm. Davor kommen sie aus verschiedenen Richtungen,
+  eine vom Stecker, die andere von den Ergänzungswiderständen der Brücke.
+- Sein Urteil: für einen Test reicht es, solange das Nutzsignal deutlich über dem Rauschen liegt.
+
+Was der erste Messtag dazu zeigt (4.12.2026, Platine 2, Firmware 2026-11-28.3, 31,25 kSPS, ein Streifen an Kanal 1,
+Kanal 2 und Piezo-Eingang nicht angeschlossen; 33 Aufnahmen, davon 25 Schüsse .223 Rem.):
+
+- Keine Aufnahme hat verlorene oder verspätete Abtastungen oder Rahmenfehler.
+- Kanal 1 rauscht im Vorlauf mit 11,9 µV (Median; 10,0 bis 16,1 µV). Das ist das 3,5-Fache des Datenblattwerts
+  des Wandlers (3,4 µV). Es ist keine Drift; etwa ein Viertel der Rauschleistung liegt unter 1 kHz, der Rest ist
+  gleichmäßig über die Bandbreite verteilt.
+- Der Piezokanal rauschte dabei wie am Schreibtisch (21,9 µV gegen 22,7 µV). Wandler und Takt sind also nicht
+  schlechter geworden; das Mehr an Rauschen sitzt im Brückenkanal.
+- Die Spitzen der 25 Schüsse liegen bei 211 bis 389 µV an der Brücke, erwartet waren 0,7 mV. Der
+  Signal-Rausch-Abstand an der Spitze ist damit 18:1 bis 33:1 statt der gerechneten 200:1.
+
+Woher das zusätzliche Rauschen kommt, ist nicht geklärt. In Frage kommen das Kabel zum Streifen, die Führung der
+Paare auf der Platine und Einstreuung von USB und Rechner. Der Versuch, der Platine und Kabel trennt, steht noch
+aus: ein Widerstand von 350 Ω direkt an J3 (zwischen Pin 1 und Pin 2) statt Kabel und Streifen. Rauscht Kanal 1
+dann wie im Datenblatt, liegt es an Kabel oder Streifen; bleibt es bei rund 12 µV, liegt es an der Platine.
+
+Vorgemerkt für eine nächste Revision: die Paare eng und parallel führen, die Ergänzungswiderstände direkt an den
+Stecker setzen.
+
 ## Offene Punkte und Risiken
 
 - Firmware `firmware/lite/` läuft auf der Platine bei allen drei Abtastraten (siehe „Erste Inbetriebnahme"),
