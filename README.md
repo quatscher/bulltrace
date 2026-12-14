@@ -197,6 +197,7 @@ CERN-OHL-P v2.
 - `stand/vendor/` contains third-party components under their own licences: Chart.js (MIT) and the typefaces
   Bricolage Grotesque, DM Sans and JetBrains Mono (OFL-1.1). The licence texts are included. The paper texture
   `paper-grain.svg` in the same folder is not a third-party component and is under the MIT License.
+- Images in `docs/images/` are licensed CC BY 4.0, see [docs/images/LICENSE.md](docs/images/LICENSE.md).
 - The names Bullistics and BullTrace and the associated marks are not covered by the licences. Bullistics is the
   subject of a pending trademark application.
 

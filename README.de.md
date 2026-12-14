@@ -201,6 +201,7 @@ die Software unter der MIT-Lizenz, die Hardware (Schaltplan, Platine, Stücklist
 - `stand/vendor/` enthält Fremdbestandteile unter ihren eigenen Lizenzen: Chart.js (MIT) und die Schriften
   Bricolage Grotesque, DM Sans und JetBrains Mono (OFL-1.1). Die Lizenztexte liegen dabei. Die Papierstruktur
   `paper-grain.svg` im selben Ordner ist kein Fremdbestandteil und steht unter der MIT-Lizenz.
+- Die Bilder in `docs/images/` stehen unter CC BY 4.0, siehe [docs/images/LICENSE.md](docs/images/LICENSE.md).
 - Die Namen Bullistics und BullTrace und die zugehörigen Zeichen sind von den Lizenzen nicht erfasst. Bullistics
   ist als Marke angemeldet.
 
