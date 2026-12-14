@@ -1,7 +1,8 @@
 // BullTrace Lite – Firmware, erste Fassung. Seit 27.11.2026 auf der Platine r2 in Betrieb (siehe lite/README.md,
 // "Erste Inbetriebnahme"): 15,6, 31,25 und 62,5 kSPS laufen ohne verspaetete oder fehlerhafte Rahmen.
 //
-// Aufgabe: ADS131M04 dauernd auslesen (Ringpuffer), bei einem Dehnungsimpuls auf Kanal 0 ausloesen,
+// Aufgabe: ADS131M04 dauernd auslesen (Ringpuffer), bei einem Dehnungsimpuls auf Kanal 0 ausloesen (nur in Richtung
+// Dehnung, Schwelle 0,3 ms lang in Folge ueberschritten; t = 0 ist die erste Abtastung ueber der Schwelle),
 // Vor- und Nachlauf sichern und als Text ueber USB ausgeben. Dazu Selbsttest und Kalibriersprung.
 // Wandlerkanaele: 0/1 = Messstreifen 1/2, 2 = Brueckenspeisung 1, 3 = Piezofolie (Ladungsverstaerker, 100 nF).
 //
@@ -101,6 +102,12 @@ static volatile double pzThreshold_mV = 0.0;      // 0 = Piezokanal loest nicht 
 // double in Software): Schwellen in Zaehlwerten (Piezo: 0 = aus), Grenze fuer "verspaetet", Vor- und Nachlauf
 static volatile int32_t thrCounts = 1, pzThrCounts = 0;
 static volatile uint32_t lateLimit_us = 48, period_us = 32, winPre = 625, winPost = 1875;
+// Ausloesung Messstreifen: so viele Abtastungen in Folge muessen die Schwelle in Richtung Dehnung ueberschreiten
+// (0,3 ms: 5 / 10 / 19 Abtastungen bei 15,6 / 31,25 / 62,5 kSPS). Grund: Schiessstand 4.12.2026, 33 Aufnahmen.
+// Elektrische Stoerimpulse (beide Richtungen) lagen dort 3 bis 8 Abtastungen bei 31,25 kSPS ueber 100 uV, jeder
+// Schuss 18 bis 20. Der Piezokanal loest wie bisher nach 3 Abtastungen in beide Richtungen aus.
+static volatile uint32_t winHold = 10;
+static const uint32_t PZ_HOLD = 3;
 // Taktung: late = Abstand > 1,5 Abtastperioden; backlog/lost nur im Zeittest (dort exakt gezaehlt)
 static volatile uint32_t statSamples = 0, statLate = 0, statMaxGap = 0, statBacklogMax = 0, statLost = 0;
 // Uebertragung: crc = Pruefsumme des Rahmens falsch; status = Statuswort unerwartet (z. B. Wandler neu gestartet)
@@ -147,6 +154,7 @@ static void rateUpdate() {
   if (pre + post > CAP_MAX) { pre = CAP_MAX / 4; post = CAP_MAX - pre; }
   winPre = pre;
   winPost = post;
+  winHold = (uint32_t)ceil(0.0003 * r);
   lateLimit_us = (uint32_t)(1.5e6 / r);
   period_us = (uint32_t)lround(1e6 / r);          // 16, 32 oder 64 us, jeweils genau
 }
@@ -368,7 +376,7 @@ static void acqTask(void *) {
   frame(tx, rx);                                  // der Treiber stellt die SPI-Hardware fuer frameFast() ein
   int64_t last = esp_timer_get_time();
   int64_t trigTime = 0;
-  uint32_t over = 0, trigAt = 0, armLate = 0, armLate2 = 0, armBad = 0;
+  uint32_t overB = 0, overP = 0, trigAt = 0, armLate = 0, armLate2 = 0, armBad = 0;
   uint32_t lastLateAt = 0, lastLate2At = 0;       // Nummer der letzten spaet abgeholten Abtastung
   bool anyLate = false, anyLate2 = false;
   int32_t offStart = 0, offEnd = 0;
@@ -414,13 +422,13 @@ static void acqTask(void *) {
     statSamples = statSamples + 1;
     bool isArmed = armed;
     if (isArmed && !wasArmed) armBad = 0;
-    if (!isArmed) { triggered = false; capBusy = false; over = 0; }   // auch nach "disarm" mitten in einer Aufnahme
+    if (!isArmed) { triggered = false; capBusy = false; overB = overP = 0; }   // auch nach "disarm" mitten in einer Aufnahme
     wasArmed = isArmed;
     if (settle) {
       settle--;
       blAcc0 = (int64_t)s.ch[0] << 11;
       blAcc3 = (int64_t)s.ch[3] << 11;
-      over = 0;
+      overB = overP = 0;
       continue;
     }
 
@@ -439,14 +447,21 @@ static void acqTask(void *) {
     if (crc16(rx, 15) != (uint16_t)(rx[15] << 8 | rx[16])) { statCrc = statCrc + 1; armBad++; }
     else if (rx[0] != 0x01) { statStatus = statStatus + 1; armBad++; }
 
-    int32_t dev = abs(s.ch[0] - (int32_t)(blAcc0 >> 11));
+    // Dehnung des Streifens hebt seinen Widerstand, SIG+ sinkt: Kanal 0 laeuft bei Druck immer ins Negative
+    // (Schaltung, nicht Anschluss: der Streifen hat keine Polung). Nur diese Richtung loest aus.
+    int32_t strain = (int32_t)(blAcc0 >> 11) - s.ch[0];
     int32_t pzDev = abs(s.ch[3] - (int32_t)(blAcc3 >> 11));
     int32_t pzThr = pzThrCounts;
     if (!triggered) {
-      bool hit = dev > thrCounts || (pzThr > 0 && pzDev > pzThr);
-      if (isArmed && hit) {
-        if (++over >= 3) {
-          triggered = true; capBusy = true; trigAt = w; trigTime = now;
+      bool hitB = strain > thrCounts, hitP = pzThr > 0 && pzDev > pzThr;
+      overB = isArmed && hitB ? overB + 1 : 0;      // nur scharf zaehlen: die Folge beginnt fruehestens mit "arm"
+      overP = isArmed && hitP ? overP + 1 : 0;
+      if (isArmed && (hitB || hitP)) {
+        uint32_t hold = winHold;
+        if (overB >= hold || overP >= PZ_HOLD) {
+          // t = 0 ist die erste Abtastung der Folge ueber der Schwelle, nicht die, bei der die Folge lang genug war
+          uint32_t back = (overB >= hold ? overB : overP) - 1;
+          triggered = true; capBusy = true; trigAt = w - back; trigTime = now - (int64_t)back * period_us;
           offStart = 0; offEnd = INT32_MAX;
           // gezaehlt wird nur im Aufnahmefenster: was im Vorlauf spaet kam (hoechstens als 1), dann der Nachlauf.
           // Wie lange das Geraet davor scharf gewartet hat, spielt keine Rolle.
@@ -454,7 +469,6 @@ static void acqTask(void *) {
           armLate2 = anyLate2 && w - lastLate2At <= winPre ? 1 : 0;
         }
       } else {
-        over = 0;
         blAcc0 += s.ch[0] - (blAcc0 >> 11);       // Ruhepegel nur nachfuehren, solange nichts passiert
         blAcc3 += s.ch[3] - (blAcc3 >> 11);
       }
@@ -480,7 +494,7 @@ static void acqTask(void *) {
         capBusy = false;
         armed = false;
         triggered = false;
-        over = 0;
+        overB = overP = 0;
         last = esp_timer_get_time();              // das Kopieren dauert einige ms: nicht als Verspaetung zaehlen
         continue;                                 // und nicht in die Zeitmessung
       }
@@ -530,7 +544,7 @@ static double piezo_mV(double counts) { return counts * lsb_uV(gainPiezo) * 1e-3
 // Stand der Firmware und Kennung der Platine (P + die letzten drei Bytes der MAC-Adresse des ESP32). Beides steht in
 // der Statuszeile und in der Kopfzeile jeder Aufnahme, damit sich spaeter nachvollziehen laesst, womit gemessen wurde.
 // Das P haelt die Kennung fuer lesende Programme ein Text, auch wenn sie nur aus Ziffern besteht.
-#define FW_VERSION "2026-11-28.3"
+#define FW_VERSION "2026-12-04"
 static const char *boardId() {
   static char id[8];
   if (!id[0]) {
