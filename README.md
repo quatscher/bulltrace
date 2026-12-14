@@ -114,6 +114,16 @@ Literatur oder ein anderes Programm geprüft (siehe „Waffe und Druckrechnung" 
 [stand/README.md](stand/README.md)); dort ist von 5 bis 10 % Unsicherheit die Rede. Die Werte ersetzen keine
 Beschussprüfung und sind kein Grund, eine Ladung über veröffentlichte Ladedaten hinaus zu steigern.
 
+## Sicherheit
+
+- Munition herzustellen und zu verschießen kann zu schweren Verletzungen, zum Tod und zu erheblichen Sachschäden
+  führen.
+- BullTrace ist ein unkalibriertes Selbstbaugerät. Seine Werte sind weder eine Sicherheitsfreigabe noch eine
+  Ladeempfehlung und nie die alleinige Grundlage für eine Ladung.
+- Nur veröffentlichte Ladedaten verwenden und in deren Grenzen bleiben.
+
+Für Gerät, Firmware und Programme gibt es keine Gewährleistung, siehe [Lizenz](#lizenz).
+
 ## Bullistics
 
 BullTrace entstand neben [Bullistics](https://bullistics.net), einer Software zur Ladungsentwicklung und
@@ -125,9 +135,17 @@ BullTrace läuft ohne Bullistics. Eine Anbindung für Nutzer von Bullistics gibt
 
 ## Lizenz
 
+Copyright (c) 2026 chris (https://github.com/quatscher). Bauplan, Firmware und Messprogramm von BullTrace sind offen:
+die Software unter der MIT-Lizenz, die Hardware (Schaltplan, Platine, Stückliste) unter CERN-OHL-P v2.
+
 - Firmware, Standprogramm und Skripte (`firmware/`, `stand/`, `gen/`, `sim/`): MIT-Lizenz, siehe [LICENSE](LICENSE).
 - Schaltpläne, Platinen und Stücklisten (`pressure_trace/`, `lite/`, `bom/`): CERN Open Hardware Licence
   Version 2 – Permissive (CERN-OHL-P v2), siehe [LICENSE-HARDWARE](LICENSE-HARDWARE). Ohne Gewährleistung, auch
   nicht für Marktgängigkeit oder Eignung für einen bestimmten Zweck.
 - `stand/vendor/` enthält Fremdbestandteile unter ihren eigenen Lizenzen: Chart.js (MIT) und die Schriften
-  Bricolage Grotesque, DM Sans und JetBrains Mono (OFL-1.1). Die Lizenztexte liegen dabei.
+  Bricolage Grotesque, DM Sans und JetBrains Mono (OFL-1.1). Die Lizenztexte liegen dabei. Die Papierstruktur
+  `paper-grain.svg` im selben Ordner ist kein Fremdbestandteil und steht unter der MIT-Lizenz.
+- Die Namen Bullistics und BullTrace und die zugehörigen Zeichen sind von den Lizenzen nicht erfasst. Bullistics
+  ist als Marke angemeldet.
+
+Quelle der Hardware-Unterlagen (Source Location im Sinne der CERN-OHL-P): https://github.com/quatscher/bulltrace
