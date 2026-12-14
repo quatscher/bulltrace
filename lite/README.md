@@ -169,7 +169,8 @@ Bewusst nicht geändert:
   (0,6 µA typ.). Abweichungen des Kalibriersprungs unter 0,5 % sind deshalb unauffällig.
 - Vorzeichen: Der Streifen ist der obere Brückenzweig. Druck (Dehnung) ergibt eine **negative** Spannung, wie der
   Kalibriersprung. Für den Vergleich mit der Simulation das Vorzeichen umkehren.
-- t = 0 in der Aufnahme ist die dritte Abtastung in Folge über der Schwelle, nicht der erste Anstieg.
+- t = 0 in der Aufnahme ist bis zur Firmware 2026-11-28.3 die dritte Abtastung in Folge über der Schwelle, nicht
+  der erste Anstieg. Ab der Fassung 2026-12-04 ist es die erste Abtastung über der Schwelle (siehe unten).
 
 Die Korrekturen aus dieser Prüfung sind übersetzt und mit ERC/DRC geprüft, aber nicht noch einmal unabhängig gegengelesen.
 
@@ -306,10 +307,42 @@ dann wie im Datenblatt, liegt es an Kabel oder Streifen; bleibt es bei rund 12 �
 Vorgemerkt für eine nächste Revision: die Paare eng und parallel führen, die Ergänzungswiderstände direkt an den
 Stecker setzen.
 
+## Firmware 2026-12-04: Auslösung nach dem ersten Messtag geändert (noch nicht am Gerät geprüft)
+
+Am Messtag haben nicht nur Schüsse ausgelöst. Von den 33 Aufnahmen sind 25 Schüsse, 6 elektrische Störspitzen und
+2 stammen vom Hantieren an der Waffe. Nach jeder Aufnahme ist das Gerät nicht mehr scharf: sechs Schüsse blieben
+deshalb ohne Aufnahme, vier nach einer Störspitze, zwei nach dem Hantieren.
+
+Die Firmware 2026-11-28.3 löste aus, sobald Kanal 1 an drei Abtastungen in Folge um mehr als die Schwelle (100 µV)
+vom Ruhepegel abwich, gleich in welche Richtung. Die Fassung 2026-12-04 ändert das für die Messstreifen:
+
+- Es zählt nur noch die Richtung der Dehnung (der Rohwert fällt unter den Ruhepegel, siehe „Vorzeichen" oben).
+- Die Schwelle muss 0,3 ms lang in Folge überschritten sein: 5, 10 oder 19 Abtastungen bei 15,6, 31,25 oder
+  62,5 kSPS.
+- t = 0 ist die erste Abtastung dieser Folge, nicht mehr die, bei der die Folge lang genug war.
+- Der Piezo-Eingang löst wie bisher nach drei Abtastungen in beide Richtungen aus (nur wenn `pzthr` gesetzt ist).
+
+Nachgerechnet an den 33 Aufnahmen des Messtags (31,25 kSPS, Schwelle 100 µV; die Regel ist dafür in einem Skript
+nachgebildet, es lief nicht die Firmware selbst):
+
+- Die sechs Störspitzen liegen 3 bis 8 Abtastungen über der Schwelle, vier davon in der Gegenrichtung. Keine würde
+  mehr auslösen.
+- Alle 25 Schüsse liegen 16 Abtastungen oder länger über der Schwelle und lösen aus. t = 0 liegt bei ihnen ein bis
+  zwei Abtastungen (0,03 bis 0,06 ms) früher als bisher.
+- Die beiden Aufnahmen vom Hantieren lösen weiterhin aus: dabei liegt wirklich Dehnung am Lauf an.
+- Der Abstand ist nicht groß: 8 Abtastungen bei der längsten Störspitze, 10 als Grenze, 16 beim kürzesten Schuss.
+  Das sind die Zahlen eines Tages mit einer Waffe und einer Patrone.
+
+**Stand:** Die Fassung ist übersetzt, aber nach bisherigem Stand auf keine Platine aufgespielt und nicht am Gerät
+geprüft. Gemessen wurde am 4.12.2026 mit 2026-11-28.3; das ist der Stand von `firmware/lite/src/main.cpp` vor dem
+Commit zur Fassung 2026-12-04. Nach dem Aufspielen: `selftest` und `perf` bei allen drei Abtastraten, dann
+Probeaufnahmen.
+
 ## Offene Punkte und Risiken
 
 - Firmware `firmware/lite/` läuft auf der Platine bei allen drei Abtastraten (siehe „Erste Inbetriebnahme"),
-  bisher nur über Minuten geprüft.
+  bisher nur über Minuten geprüft. Das gilt für die Fassung 2026-11-28.3; die Fassung 2026-12-04 mit der
+  geänderten Auslösung ist noch nicht am Gerät geprüft.
 - Der Piezo-Eingang ist nach Datenblatt und Überschlagsrechnung ausgelegt; Signalhöhe und Vorzeichen zeigt erst der Versuch.
 - Kein Überspannungsschutz für Entladungen direkt am Streifenstecker außer den Klemmdioden.
 - Die 10-µF-Kondensatoren an den Brückenspeisungen können bei Erschütterung mikrofonisch wirken.

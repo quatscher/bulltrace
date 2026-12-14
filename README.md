@@ -12,11 +12,12 @@ Innenballistik-Rechnung.
 
 | Teil | Ordner | Stand |
 |---|---|---|
-| **BullTrace Lite**, die vereinfachte Testplatine (ADS131M04 + ESP32-S3, zwei Kanäle, Versuchseingang für eine Piezofolie) | `lite/`, `firmware/lite/`, `stand/` | Platine r2 gebaut (zwei bestückte Platinen von JLCPCB, geliefert am 27.11.2026) und in Betrieb genommen, Firmware und Programm für den Schießstand vorhanden. Erster Messtag am 4.12.2026, siehe [Bullistics](#bullistics). |
+| **BullTrace Lite**, die vereinfachte Testplatine (ADS131M04 + ESP32-S3, zwei Kanäle, Versuchseingang für eine Piezofolie) | `lite/`, `firmware/lite/`, `stand/` | Platine r2 gebaut (zwei bestückte Platinen von JLCPCB, geliefert am 27.11.2026) und in Betrieb genommen, Firmware und Programm für den Schießstand vorhanden. Erster Messtag am 4.12.2026, siehe [Bullistics](#bullistics). Die Firmware im Repo hat den Stand 2026-12-04 (Auslösung nach dem Messtag geändert): übersetzt, aber noch nicht am Gerät geprüft; gemessen wurde mit 2026-11-28.3. |
 | **BullTrace**, der große Entwurf (Brückenverstärker INA849, Filter, ADS8866 mit 16 Bit, Teensy 4.1, ESP32-S3) | `pressure_trace/`, `gen/design.py` | Schaltplan und Platine sind fertig und gegen die Datenblätter geprüft. **Nicht gebaut, nicht gemessen, keine Firmware.** |
 
 Die Unterlagen in `lite/` und `stand/` haben den Stand vom 28.11.2026, also vor dem ersten Messtag. Was dort als
-„noch nicht geprüft" steht, ist seither nicht nachgeführt.
+„noch nicht geprüft" steht, ist seither nicht nachgeführt. Nachgetragen sind in `lite/README.md` die Durchsicht
+durch einen Kollegen, das Rauschen am Messtag und die geänderte Auslösung der Firmware 2026-12-04.
 
 ## Wo was steht
 
