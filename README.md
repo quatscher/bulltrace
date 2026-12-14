@@ -1,151 +1,199 @@
+**English** · [Deutsch](README.de.md)
+
 # BullTrace
 
-Messgerät für den Druckverlauf in Gewehrläufen. Ein Dehnungsmessstreifen (350 Ω), quer über dem Patronenlager auf
-den Lauf geklebt, misst die Aufweitung des Laufs beim Schuss; daraus entsteht eine Druck-Zeit-Kurve. Es geht nicht
-nur um den Spitzendruck, sondern um die ganze Kurve mit Zeitachse und Rohdaten, zum Abgleich mit einer
-Innenballistik-Rechnung.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: CERN-OHL-P v2](https://img.shields.io/badge/license-CERN--OHL--P%20v2-blue)](LICENSE-HARDWARE)
+![hardware: KiCad 10](https://img.shields.io/badge/hardware-KiCad%2010-informational)
+![MCU: ESP32-S3](https://img.shields.io/badge/MCU-ESP32--S3-informational)
 
-*BullTrace records pressure-time curves of rifle barrels with a strain gauge over the chamber: open hardware
-(KiCad, generated from Python), firmware and a browser-based range program. The documentation is in German.*
+**[First range day with BullTrace: 25 pressure traces from a .223 Rem.](https://bullistics.net/guides/articles/bulltrace-first-range-day-223-rem)**
+— write-up on Bullistics.
 
-## Stand
+![BullTrace Stand, the range program: the trace of shot 19 with its key figures, next to it the arm button, the load for the next shot and the shot list with charge, velocity and peak](docs/images/range-program.png)
 
-| Teil | Ordner | Stand |
-|---|---|---|
-| **BullTrace Lite**, die vereinfachte Testplatine (ADS131M04 + ESP32-S3, zwei Kanäle, Versuchseingang für eine Piezofolie) | `lite/`, `firmware/lite/`, `stand/` | Platine r2 gebaut (zwei bestückte Platinen von JLCPCB, geliefert am 27.11.2026) und in Betrieb genommen, Firmware und Programm für den Schießstand vorhanden. Erster Messtag am 4.12.2026, siehe [Bullistics](#bullistics). Die Firmware im Repo hat den Stand 2026-12-04 (Auslösung nach dem Messtag geändert): übersetzt, aber noch nicht am Gerät geprüft; gemessen wurde mit 2026-11-28.3. |
-| **BullTrace**, der große Entwurf (Brückenverstärker INA849, Filter, ADS8866 mit 16 Bit, Teensy 4.1, ESP32-S3) | `pressure_trace/`, `gen/design.py` | Schaltplan und Platine sind fertig und gegen die Datenblätter geprüft. **Nicht gebaut, nicht gemessen, keine Firmware.** |
+*The range program with shot 19 of the first range day, the earlier shots of that day faint behind it. The
+screenshot was made afterwards from the saved session; the interface is German.*
 
-Die Unterlagen in `lite/` und `stand/` haben den Stand vom 28.11.2026, also vor dem ersten Messtag. Was dort als
-„noch nicht geprüft" steht, ist seither nicht nachgeführt. Nachgetragen sind in `lite/README.md` die Durchsicht
-durch einen Kollegen, das Rauschen am Messtag und die geänderte Auslösung der Firmware 2026-12-04.
+BullTrace is a pressure-trace recorder for rifle barrels. A strain gauge (350 Ω), glued across the barrel over the
+chamber, measures how the barrel expands when a shot is fired; from that comes a pressure-time curve. The point is
+not only peak pressure but the whole curve with its time axis and the raw data, for comparison with an
+interior-ballistics calculation.
 
-## Wo was steht
+Detailed build docs are in German for now; the range program's interface is German.
 
-| Ordner | Inhalt |
+## What it does
+
+- **Records every shot as a trace.** BullTrace Lite (ADS131M04 24-bit converter, ESP32-S3) samples the gauge bridge
+  at 15.6, 31.25 or 62.5 kSPS. When the signal crosses a set threshold, it keeps the 20 ms before and the 60 ms after.
+- **Shows the trace at once.** BullTrace Stand, the range program, is a local page for Chrome or Edge that needs
+  neither installation nor internet. It talks to the board over USB, draws each trace right after the shot with
+  peak, rise time, width at half height and noise, and writes every shot to a CSV file with the raw values.
+- **Converts strain to pressure** from the barrel dimensions at the gauge. This conversion is not calibrated, see
+  [Limits](#limits).
+- **Is open and reproducible.** Schematics, boards and manufacturing data are generated from Python scripts;
+  firmware and range program are in this repository.
+
+| | |
 |---|---|
-| `lite/` | BullTrace Lite: Schaltplan und Platine (KiCad 10), [Beschreibung, Prüfungen, Inbetriebnahme](lite/README.md), [Bestellung bei JLCPCB und Einkaufsliste](lite/BESTELLUNG.md), [Messstreifen ankleben und anschließen](lite/MESSSTREIFEN.md) |
-| `firmware/lite/` | Firmware für BullTrace Lite (PlatformIO, Arduino-ESP32) und `tools/bt.py` zum Bedienen über USB |
-| `stand/` | BullTrace Stand, das [Programm für den Schießstand](stand/README.md): eine lokale Seite für Chrome oder Edge, spricht über USB mit der Platine, zeigt jede Kurve sofort und schreibt jeden Schuss als CSV-Datei |
-| `pressure_trace/` | der große Entwurf: Schaltplan und Platine (KiCad 10), [Beschreibung](pressure_trace/README.md) |
-| `gen/` | Python-Skripte, aus denen Schaltpläne, Platinen und Fertigungsdaten beider Varianten erzeugt werden |
-| `sim/` | [Simulation der Analogkette](sim/README.md) des großen Entwurfs mit ngspice |
-| `bom/` | Stückliste des großen Entwurfs |
+| ![A shooting bench with a rifle on a bipod, a white cable running from its barrel across the table, a small radar on a tripod, a laptop at the back and a tablet showing a target on the left](docs/images/range-setup.jpg) | ![3D render of the BullTrace Lite r2 board seen from above at an angle: ESP32-S3 module on the right, the converter next to it, three push buttons, and the footprints of the connectors for channel 1, channel 2 and the piezo input along the front edge](docs/images/board-lite-r2-render.jpg) |
+| *The bench on the first range day. The white cable comes from the strain gauge on the barrel; at the back the laptop with the range program, next to the rifle the radar that measured the velocities, on the left a tablet with a target camera.* | *BullTrace Lite r2, a render from KiCad, not a photo. The USB-C socket, the JST connectors and the slide switch have no 3D model and show as bare pads.* |
+| ![Chart of pressure in bar over time in milliseconds: seven mean traces rise steeply to peaks between about 2600 and 4000 bar and fall back within a millisecond](docs/images/mean-curves.png) | ![Chart of peak pressure in bar over velocity in m/s: the seven strings as points with error bars, behind them a grey line with a band for printed load data; the line runs a little above most points](docs/images/printed-data-check.png) |
+| *The mean trace of each of the seven strings of the first range day, converted to bar. The numbers are the powder charges in grains.* | *The same strings beside printed load data that state a pressure. The line of those data sits on average 8 % above the readings, see [Limits](#limits).* |
 
-## Schaltplan und Platine werden erzeugt
+Both charts come from the article
+[First range day with BullTrace: 25 pressure traces from a .223 Rem.](https://bullistics.net/guides/articles/bulltrace-first-range-day-223-rem)
+The charges belong to that one rifle on that one day and are not a load recommendation.
 
-Die KiCad-Dateien sind Ausgaben. Geändert wird die Beschreibung in `gen/`, danach wird neu erzeugt; von Hand
-geänderte `.kicad_sch`- und `.kicad_pcb`-Dateien werden beim nächsten Lauf überschrieben.
+## Status
 
-Gebraucht werden KiCad 10 (bringt ein eigenes Python und `kicad-cli` mit), Python 3 und für das Routing Java und
-Freerouting 1.9.0. Freerouting liegt nicht im Repository: `freerouting-1.9.0.jar` von
-<https://github.com/freerouting/freerouting/releases/tag/v1.9.0> laden und als `freerouting.jar` in den
-Wurzelordner legen (SHA-256 `9084a4888937a7f31f857ecc12aa7a37407f51160e4d2892dff9c9bb47ae3102`).
+| Part | Folder | Status |
+|---|---|---|
+| **BullTrace Lite**, the simplified test board (ADS131M04 + ESP32-S3, two channels, experimental input for a piezo film) | `lite/`, `firmware/lite/`, `stand/` | Board r2 built (two assembled boards from JLCPCB, delivered on 27 November 2026) and brought up; firmware and range program exist. First range day on 4 December 2026, see [Bullistics](#bullistics). The firmware in the repository is version 2026-12-04 (trigger changed after the range day): it compiles but has not yet been tested on the device; the measurements were made with 2026-11-28.3. |
+| **BullTrace**, the full design (INA849 bridge amplifier, filter, 16-bit ADS8866, Teensy 4.1, ESP32-S3) | `pressure_trace/`, `gen/design.py` | Schematic and board are finished and checked against the datasheets. **Not built, not measured, no firmware.** |
 
-Die Pfade unten gelten für Windows mit Git Bash; `kicad-cli` liegt dort unter
-`C:\Program Files\KiCad\10.0\bin\kicad-cli.exe`.
+The documents in `lite/` and `stand/` reflect the state of 28 November 2026, that is, before the first range day.
+What they call "not yet tested" has not been updated since. Added afterwards in `lite/README.md`: the review by a
+colleague, the noise on the range day and the changed trigger of firmware 2026-12-04; in `stand/README.md` and
+`lite/MESSSTREIFEN.md` a short note each on the state after the range day.
+
+## Where things are
+
+| Folder | Contents |
+|---|---|
+| `lite/` | BullTrace Lite: schematic and board (KiCad 10), [description, checks, bring-up](lite/README.md) (German), [ordering at JLCPCB and shopping list](lite/BESTELLUNG.md) (German), [gluing on and connecting the strain gauges](lite/MESSSTREIFEN.en.md) |
+| `firmware/lite/` | Firmware for BullTrace Lite (PlatformIO, Arduino-ESP32) and `tools/bt.py` for talking to the board over USB |
+| `stand/` | BullTrace Stand, the [range program](stand/README.md) (German): a local page for Chrome or Edge that talks to the board over USB, shows each trace at once and writes every shot to a CSV file |
+| `pressure_trace/` | the full design: schematic and board (KiCad 10), [description](pressure_trace/README.md) (German) |
+| `gen/` | Python scripts that generate schematics, boards and manufacturing data of both variants |
+| `sim/` | [simulation of the analogue chain](sim/README.md) of the full design with ngspice (German) |
+| `bom/` | bill of materials of the full design |
+
+## Schematic and board are generated
+
+The KiCad files are outputs. Changes go into the description in `gen/`, then everything is generated again;
+`.kicad_sch` and `.kicad_pcb` files edited by hand are overwritten on the next run.
+
+You need KiCad 10 (it brings its own Python and `kicad-cli`), Python 3 and, for routing, Java and Freerouting 1.9.0.
+Freerouting is not in the repository: download `freerouting-1.9.0.jar` from
+<https://github.com/freerouting/freerouting/releases/tag/v1.9.0> and put it into the root folder as
+`freerouting.jar` (SHA-256 `9084a4888937a7f31f857ecc12aa7a37407f51160e4d2892dff9c9bb47ae3102`).
+
+The paths below are for Windows with Git Bash; `kicad-cli` is at
+`C:\Program Files\KiCad\10.0\bin\kicad-cli.exe` there.
 
 ### BullTrace Lite
 
 ```bash
-python gen/build_lite.py                      # Schaltplan nach lite/, Prüfungen, PDF nach build/lite/
+python gen/build_lite.py                      # schematic to lite/, checks, PDF to build/lite/
 KP="/c/Program Files/KiCad/10.0/bin/python.exe"
-"$KP" gen/pcb_lite.py place                   # Platine, Footprints, Netze, Massefläche auf Innenlage 1
-"$KP" gen/pcb_lite.py stitch                  # Massepads durchkontaktieren (vor dem Routing)
-"$KP" gen/pcb_lite.py route 30                # Freerouting, routet bei offenen Verbindungen nach
-"$KP" gen/pcb_lite.py clean                   # Leiterbahnstummel entfernen
-"$KP" gen/pcb_lite.py finish                  # Kupferflächen, Bezeichner, Massefläche unten, füllen
-python gen/jlc_lite.py                        # Gerber-Archiv, Stückliste und Bestückungsdatei nach build/lite/
+"$KP" gen/pcb_lite.py place                   # board, footprints, nets, ground plane on inner layer 1
+"$KP" gen/pcb_lite.py stitch                  # vias for the ground pads (before routing)
+"$KP" gen/pcb_lite.py route 30                # Freerouting, routes again if connections are left open
+"$KP" gen/pcb_lite.py clean                   # remove track stubs
+"$KP" gen/pcb_lite.py finish                  # copper pours, reference texts, bottom ground plane, fill
+python gen/jlc_lite.py                        # Gerber archive, bill of materials and placement file to build/lite/
 ```
 
-Ändert sich nur ein Bauteilwert, überträgt `gen/pcb_lite.py values` ihn in die fertige Platine, ohne neu zu
-routen; `gen/pcb_lite.py labels` erneuert nur den Bestückungsdruck. Die gebauten Platinen sind r2:
-Änderungen an der Platine gehören in eine neue Revision.
+If only a part value changes, `gen/pcb_lite.py values` carries it over into the finished board without routing
+again; `gen/pcb_lite.py labels` only redoes the silkscreen. The built boards are r2: changes to the board belong in
+a new revision.
 
-### Großer Entwurf
+### Full design
 
 ```bash
-python gen/build.py         # Schaltplan nach pressure_trace/, Prüfungen, Ausgaben nach build/ und bom/
+python gen/build.py         # schematic to pressure_trace/, checks, outputs to build/ and bom/
 KP="/c/Program Files/KiCad/10.0/bin/python.exe"
-"$KP" gen/pcb.py            # Platine 120 x 80 mm mit 4 Lagen, Footprints, Netze, Masseflächen auf Innenlage 1
-"$KP" gen/post.py stitch    # Massepins an die Massefläche (vor dem Routing)
-"$KP" gen/route.py 30       # Freerouting (öffnet ein Fenster, braucht etwa 5 Minuten, schließt sich selbst)
-"$KP" gen/post.py finish    # einige Leiterbahnen von Hand, Kupferflächen an den Wandlern, Masse unten, füllen
+"$KP" gen/pcb.py            # board 120 x 80 mm with 4 layers, footprints, nets, ground planes on inner layer 1
+"$KP" gen/post.py stitch    # ground pins to the ground plane (before routing)
+"$KP" gen/route.py 30       # Freerouting (opens a window, takes about 5 minutes, closes itself)
+"$KP" gen/post.py finish    # a few tracks by hand, copper pours at the converters, bottom ground, fill
 kicad-cli pcb drc pressure_trace/pressure_trace.kicad_pcb --severity-all --schematic-parity --output build/drc.rpt
-python gen/jlc.py           # nach sauberem DRC und dem Export von Gerber- und Bohrdaten: Stückliste und Bestückungsdatei
+python gen/jlc.py           # after a clean DRC and the export of Gerber and drill data: bill of materials and placement file
 ```
 
-`gen/build.py` und `gen/build_lite.py` prüfen nach dem Schreiben vier Dinge: jeder Pin eines Symbols hat eine
-Lötfläche, die von KiCad ausgegebene Netzliste stimmt mit der Beschreibung überein, kein Netz hat nur einen
-Anschluss, und der ERC meldet nichts. Ziel für die Platine: DRC ohne Befund, nichts unverbunden, Schaltplan und
-Platine stimmen überein.
+After writing, `gen/build.py` and `gen/build_lite.py` check four things: every pin of a symbol has a pad, the
+netlist exported by KiCad matches the description, no net has only one connection, and the ERC reports nothing.
+Target for the board: DRC without findings, nothing unconnected, schematic and board in agreement.
 
-### Was beim Routing zu beachten ist
+### What to watch when routing
 
-- Freerouting schließt Massepins nicht an die Massefläche an und führt keine breiten Leiterbahnen an Bauteile mit
-  feinem Raster. Deshalb kommt `stitch` vor dem Routing, und breite Netze dürfen nicht an solchen Pins enden.
-- Freerouting arbeitet nicht bei jedem Lauf gleich. `gen/route.py` routet bis zu dreimal nach, wenn Verbindungen
-  offen bleiben, und sichert nach jedem Durchlauf. Bleibt ein Netz offen, sitzen seine Bauteile meist zu weit von
-  einem Pin mit feinem Raster: in `gen/placement.py` näher heranrücken.
-- Eine Sperrfläche für Kupfer in der Platine lässt Freerouting beim Einlesen hängen. Sperrflächen kommen deshalb
-  erst nach dem Routing dazu.
-- Die ineinander verschränkten Datenleitungen der USB-C-Buchse werden vor dem Routing von Hand gelegt.
-- `gen/post.py` setzt einige Leiterbahnen mit festen Koordinaten (am TPS61088 und am SET-Pin des LT3094). Ändert
-  sich die Platzierung dort, gleich nach `stitch` mit einem DRC prüfen.
+- Freerouting does not connect ground pins to the ground plane and does not route wide tracks into fine-pitch
+  parts. That is why `stitch` comes before routing, and wide nets must not end at such pins.
+- Freerouting does not work the same way on every run. `gen/route.py` routes up to three more times if connections
+  are left open, and saves after each pass. If a net stays open, its parts usually sit too far from a fine-pitch
+  pin: move them closer in `gen/placement.py`.
+- A copper keep-out area in the board makes Freerouting hang while loading. Keep-out areas are therefore added
+  only after routing.
+- The interleaved data lines of the USB-C socket are laid by hand before routing.
+- `gen/post.py` sets a few tracks with fixed coordinates (at the TPS61088 and at the SET pin of the LT3094). If the
+  placement there changes, check with a DRC right after `stitch`.
 
-## Firmware und Programm für den Schießstand
+## Firmware and range program
 
 ```bash
-pio run -d firmware/lite -e lite -t upload                 # übersetzen und über USB-C aufspielen
-python firmware/lite/tools/bt.py COM6 status selftest      # mit der Platine sprechen (braucht pyserial)
-python firmware/lite/tools/bt.py COM6 -o schuss.csv arm:60 # scharf schalten, bis 60 s warten, Aufnahme speichern
-node stand/test/test_core.js                               # Tests des Standprogramms
+pio run -d firmware/lite -e lite -t upload                 # build and upload over USB-C
+python firmware/lite/tools/bt.py COM6 status selftest      # talk to the board (needs pyserial)
+python firmware/lite/tools/bt.py COM6 -o schuss.csv arm:60 # arm, wait up to 60 s, save the recording
+node stand/test/test_core.js                               # tests of the range program
 ```
 
-`platformio.ini` legt die Plattform auf `espressif32@8.0.0` fest, weil die Firmware die Datenrahmen direkt an der
-SPI-Hardware abholt und sich dabei auf das Verhalten dieser Treiberversion verlässt.
+`platformio.ini` pins the platform to `espressif32@8.0.0`, because the firmware fetches the data frames directly
+at the SPI hardware and relies on the behaviour of this driver version.
 
-Das Standprogramm braucht weder Installation noch Internet: `stand/starten.bat` öffnet es in Chrome oder Edge.
-Ohne Platine lässt es sich mit „Ohne Gerät ausprobieren" ansehen.
+The range program needs neither installation nor internet: `stand/starten.bat` opens it in Chrome or Edge.
+Without a board you can look at it with "Ohne Gerät ausprobieren" (try without a device).
 
-## Grenzen
+## Limits
 
-Die Umrechnung von Dehnung in Druck beruht auf eigenen Abschätzungen, nach dem Stand der Unterlagen nicht gegen
-Literatur oder ein anderes Programm geprüft (siehe „Waffe und Druckrechnung" in
-[stand/README.md](stand/README.md)); dort ist von 5 bis 10 % Unsicherheit die Rede. Die Werte ersetzen keine
-Beschussprüfung und sind kein Grund, eine Ladung über veröffentlichte Ladedaten hinaus zu steigern.
+The conversion from strain to pressure (see "Waffe und Druckrechnung" in [stand/README.md](stand/README.md),
+German) is not calibrated. It treats the barrel as a thick-walled tube and adds two corrections that are the
+author's own estimates (axial load, share carried by the cartridge case). For the first range day the figures in
+bar also rest on two values that were assumed, not measured: the inside diameter of the chamber from the cartridge
+drawing and the usual gauge factor of the strain gauge. If either is off, all figures shift together.
 
-## Sicherheit
+After the range day the figures were checked against printed load data that state a pressure: for the measured
+velocities, the line of those data sits on average 8 % above BullTrace's readings. Because a single powder can sit
+beside that line, the check confirms the order of magnitude and no more: the true pressure may be a little below
+the reading or up to a quarter above it. Details are in the
+[article](https://bullistics.net/guides/articles/bulltrace-first-range-day-223-rem). The 5 to 10 % uncertainty
+given in `stand/README.md` and in the range program's hint text dates from before the range day and is superseded
+by this.
 
-- Munition herzustellen und zu verschießen kann zu schweren Verletzungen, zum Tod und zu erheblichen Sachschäden
-  führen.
-- BullTrace ist ein unkalibriertes Selbstbaugerät. Seine Werte sind weder eine Sicherheitsfreigabe noch eine
-  Ladeempfehlung und nie die alleinige Grundlage für eine Ladung.
-- Nur veröffentlichte Ladedaten verwenden und in deren Grenzen bleiben.
+The readings do not replace proof testing and are no reason to take a load beyond published load data.
 
-Für Gerät, Firmware und Programme gibt es keine Gewährleistung, siehe [Lizenz](#lizenz).
+## Safety
+
+- Making and firing ammunition can cause serious injury, death and considerable damage to property.
+- BullTrace is an uncalibrated, home-built device. Its readings are neither a safety clearance nor a load
+  recommendation, and never the sole basis for a load.
+- Use only published load data and stay within its limits.
+
+There is no warranty for the device, the firmware or the programs, see [Licence](#licence).
 
 ## Bullistics
 
-BullTrace entstand neben [Bullistics](https://bullistics.net), einer Software zur Ladungsentwicklung und
-Innenballistik für Wiederlader. Den ersten Messtag mit BullTrace beschreibt dieser Artikel:
-[Erster Messtag mit BullTrace: 25 Druckkurven aus einer .223 Rem.](https://bullistics.net/de/ratgeber/artikel/bulltrace-erster-messtag-223-rem)
-([English](https://bullistics.net/guides/articles/bulltrace-first-range-day-223-rem)).
+BullTrace came into being alongside [Bullistics](https://bullistics.net), software for load development and
+interior ballistics for handloaders. The first range day with BullTrace is described in this article:
+[First range day with BullTrace: 25 pressure traces from a .223 Rem.](https://bullistics.net/guides/articles/bulltrace-first-range-day-223-rem)
+([Deutsch](https://bullistics.net/de/ratgeber/artikel/bulltrace-erster-messtag-223-rem)).
 
-BullTrace läuft ohne Bullistics. Eine Anbindung für Nutzer von Bullistics gibt es derzeit nicht.
+BullTrace runs without Bullistics. There is currently no integration for users of Bullistics.
 
-## Lizenz
+## Licence
 
-Copyright (c) 2026 chris (https://github.com/quatscher). Bauplan, Firmware und Messprogramm von BullTrace sind offen:
-die Software unter der MIT-Lizenz, die Hardware (Schaltplan, Platine, Stückliste) unter CERN-OHL-P v2.
+Copyright (c) 2026 chris (https://github.com/quatscher). The design, firmware and measuring program of BullTrace
+are open: the software under the MIT License, the hardware (schematic, board, bill of materials) under
+CERN-OHL-P v2.
 
-- Firmware, Standprogramm und Skripte (`firmware/`, `stand/`, `gen/`, `sim/`): MIT-Lizenz, siehe [LICENSE](LICENSE).
-- Schaltpläne, Platinen und Stücklisten (`pressure_trace/`, `lite/`, `bom/`): CERN Open Hardware Licence
-  Version 2 – Permissive (CERN-OHL-P v2), siehe [LICENSE-HARDWARE](LICENSE-HARDWARE). Ohne Gewährleistung, auch
-  nicht für Marktgängigkeit oder Eignung für einen bestimmten Zweck.
-- `stand/vendor/` enthält Fremdbestandteile unter ihren eigenen Lizenzen: Chart.js (MIT) und die Schriften
-  Bricolage Grotesque, DM Sans und JetBrains Mono (OFL-1.1). Die Lizenztexte liegen dabei. Die Papierstruktur
-  `paper-grain.svg` im selben Ordner ist kein Fremdbestandteil und steht unter der MIT-Lizenz.
-- Die Namen Bullistics und BullTrace und die zugehörigen Zeichen sind von den Lizenzen nicht erfasst. Bullistics
-  ist als Marke angemeldet.
+- Firmware, range program and scripts (`firmware/`, `stand/`, `gen/`, `sim/`): MIT License, see [LICENSE](LICENSE).
+- Schematics, boards and bills of materials (`pressure_trace/`, `lite/`, `bom/`): CERN Open Hardware Licence
+  Version 2 – Permissive (CERN-OHL-P v2), see [LICENSE-HARDWARE](LICENSE-HARDWARE). Without warranty, including
+  any warranty of merchantability or fitness for a particular purpose.
+- `stand/vendor/` contains third-party components under their own licences: Chart.js (MIT) and the typefaces
+  Bricolage Grotesque, DM Sans and JetBrains Mono (OFL-1.1). The licence texts are included. The paper texture
+  `paper-grain.svg` in the same folder is not a third-party component and is under the MIT License.
+- The names Bullistics and BullTrace and the associated marks are not covered by the licences. Bullistics is the
+  subject of a pending trademark application.
 
-Quelle der Hardware-Unterlagen (Source Location im Sinne der CERN-OHL-P): https://github.com/quatscher/bulltrace
+Source of the hardware documentation (Source Location as defined in CERN-OHL-P): https://github.com/quatscher/bulltrace
