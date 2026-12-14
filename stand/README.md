@@ -121,6 +121,10 @@ erfasst sind die Massenträgheit des Laufs und die Reibung von Hülse und Gescho
 Spiel der Hülse im Lager. Rechne beim Druck mit 5 bis 10 % Unsicherheit; Faktoren (k, Maße, Längszug) fängt die
 spätere Skalierung über die Geschwindigkeit auf, den Anteil der Hülse nicht.
 
+**Nachtrag 14.12.2026:** Die 5 bis 10 % sind überholt. Nach dem ersten Messtag wurden die Zahlen in bar an
+gedruckten Ladedaten mit Druckangabe geprüft; danach kann der wahre Druck ein wenig unter der Anzeige oder bis zu
+einem Viertel darüber liegen. Siehe „Grenzen" in der [README](../README.de.md#grenzen).
+
 ## Waffen aus bullistics
 
 Optional kann das Standprogramm die eigenen Waffen aus einem Bullistics-Konto laden (experimentell, noch nicht
