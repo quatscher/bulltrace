@@ -7,20 +7,21 @@
 ![Hardware: KiCad 10](https://img.shields.io/badge/hardware-KiCad%2010-informational)
 ![MCU: ESP32-S3](https://img.shields.io/badge/MCU-ESP32--S3-informational)
 
-**[Erster Messtag mit BullTrace: 25 Druckkurven aus einer .223 Rem.](https://bullistics.net/de/ratgeber/artikel/bulltrace-erster-messtag-223-rem)**
-– der Bericht bei Bullistics.
-
-![BullTrace Stand, das Programm für den Schießstand: die Kurve von Schuss 19 mit ihren Kennzahlen, daneben die Taste zum Scharfschalten, die Ladung für den nächsten Schuss und die Schussliste mit Pulvermenge, Geschwindigkeit und Spitze](docs/images/range-program.png)
-
-*Das Standprogramm mit Schuss 19 des ersten Messtags, blass dahinter die früheren Schüsse des Tages. Das Bild ist
-nachträglich aus der gesicherten Sitzung entstanden.*
-
 BullTrace ist ein Messgerät für den Druckverlauf in Gewehrläufen. Ein Dehnungsmessstreifen (350 Ω), quer über dem
 Patronenlager auf den Lauf geklebt, misst die Aufweitung des Laufs beim Schuss; daraus entsteht eine
 Druck-Zeit-Kurve. Es geht nicht nur um den Spitzendruck, sondern um die ganze Kurve mit Zeitachse und Rohdaten, zum
 Abgleich mit einer Innenballistik-Rechnung.
 
-Die ausführlichen Unterlagen sind vorerst deutsch, ebenso die Oberfläche des Standprogramms.
+In diesem Repository liegt das ganze Projekt: die Platinen (KiCad, aus Python-Skripten erzeugt), die Firmware für
+den ESP32-S3 und BullTrace Stand, das Programm für den Laptop am Schießstand. Es gibt zwei Varianten: BullTrace
+Lite, eine vereinfachte Platine mit zwei Kanälen, die gebaut ist und am Schießstand gemessen hat, und den großen
+Entwurf, der gezeichnet und geprüft, aber nicht gebaut ist; siehe [Stand](#stand). Die ausführlichen Unterlagen sind
+vorerst deutsch, ebenso die Oberfläche des Standprogramms.
+
+![BullTrace Stand, das Programm für den Schießstand: die Kurve von Schuss 19 mit ihren Kennzahlen, daneben die Taste zum Scharfschalten, die Ladung für den nächsten Schuss und die Schussliste mit Pulvermenge, Geschwindigkeit und Spitze](docs/images/range-program.png)
+
+*Das Standprogramm mit Schuss 19 des ersten Messtags, blass dahinter die früheren Schüsse des Tages. Das Bild ist
+nachträglich aus der gesicherten Sitzung entstanden.*
 
 ## Was es kann
 
@@ -36,6 +37,11 @@ Die ausführlichen Unterlagen sind vorerst deutsch, ebenso die Oberfläche des S
 - **Ist offen und nachbaubar.** Schaltpläne, Platinen und Fertigungsdaten werden aus Python-Skripten erzeugt;
   Firmware und Standprogramm liegen in diesem Repository.
 
+## Erster Messtag
+
+Am 4.12.2026 hat BullTrace Lite 25 Schüsse aus einer .223 Rem. aufgezeichnet. Der Bericht steht bei Bullistics:
+**[Erster Messtag mit BullTrace: 25 Druckkurven aus einer .223 Rem.](https://bullistics.net/de/ratgeber/artikel/bulltrace-erster-messtag-223-rem)**
+
 | | |
 |---|---|
 | ![Ein Schießtisch mit einem Gewehr auf dem Zweibein, von dessen Lauf ein weißes Kabel über den Tisch läuft, einem kleinen Radar auf einem Stativ, einem Laptop im Hintergrund und links einem Tablet mit dem Bild einer Scheibe](docs/images/range-setup.jpg) | ![3D-Bild der Platine BullTrace Lite r2 schräg von oben: rechts das ESP32-S3-Modul, daneben der Wandler, drei Taster und am vorderen Rand die Lötflächen der Stecker für Kanal 1, Kanal 2 und den Piezo-Eingang](docs/images/board-lite-r2-render.jpg) |
@@ -43,16 +49,14 @@ Die ausführlichen Unterlagen sind vorerst deutsch, ebenso die Oberfläche des S
 | ![Diagramm Druck in bar über der Zeit in Millisekunden: sieben mittlere Kurven steigen steil auf Spitzen zwischen etwa 2600 und 4000 bar und fallen binnen einer Millisekunde wieder ab](docs/images/mean-curves.png) | ![Diagramm Spitzendruck in bar über der Geschwindigkeit in m/s: die sieben Serien als Punkte mit Streubalken, dahinter grau eine Linie mit Band für gedruckte Ladedaten; die Linie läuft etwas über den meisten Punkten](docs/images/printed-data-check.png) |
 | *Die mittlere Kurve jeder der sieben Serien des ersten Messtags, in bar umgerechnet. Die Zahlen sind die Pulvermengen in grain.* | *Dieselben Serien neben gedruckten Ladedaten mit Druckangabe. Die Linie dieser Daten liegt im Mittel 8 % über den Messwerten, siehe [Grenzen](#grenzen).* |
 
-Beide Diagramme stammen aus dem Artikel
-[Erster Messtag mit BullTrace: 25 Druckkurven aus einer .223 Rem.](https://bullistics.net/de/ratgeber/artikel/bulltrace-erster-messtag-223-rem)
-und sind englisch beschriftet. Die Ladungen gehören zu diesem einen Gewehr an diesem einen Tag und sind keine
-Ladeempfehlung.
+Beide Diagramme stammen aus diesem Artikel und sind englisch beschriftet. Die Ladungen gehören zu diesem einen
+Gewehr an diesem einen Tag und sind keine Ladeempfehlung.
 
 ## Stand
 
 | Teil | Ordner | Stand |
 |---|---|---|
-| **BullTrace Lite**, die vereinfachte Testplatine (ADS131M04 + ESP32-S3, zwei Kanäle, Versuchseingang für eine Piezofolie) | `lite/`, `firmware/lite/`, `stand/` | Platine r2 gebaut (zwei bestückte Platinen von JLCPCB, geliefert am 27.11.2026) und in Betrieb genommen, Firmware und Programm für den Schießstand vorhanden. Erster Messtag am 4.12.2026, siehe [Bullistics](#bullistics). Die Firmware im Repo hat den Stand 2026-12-04 (Auslösung nach dem Messtag geändert): übersetzt, aber noch nicht am Gerät geprüft; gemessen wurde mit 2026-11-28.3. |
+| **BullTrace Lite**, die vereinfachte Testplatine (ADS131M04 + ESP32-S3, zwei Kanäle, Versuchseingang für eine Piezofolie) | `lite/`, `firmware/lite/`, `stand/` | Platine r2 gebaut (zwei bestückte Platinen von JLCPCB, geliefert am 27.11.2026) und in Betrieb genommen, Firmware und Programm für den Schießstand vorhanden. Erster Messtag am 4.12.2026, siehe [Erster Messtag](#erster-messtag). Die Firmware im Repo hat den Stand 2026-12-04 (Auslösung nach dem Messtag geändert): übersetzt, aber noch nicht am Gerät geprüft; gemessen wurde mit 2026-11-28.3. |
 | **BullTrace**, der große Entwurf (Brückenverstärker INA849, Filter, ADS8866 mit 16 Bit, Teensy 4.1, ESP32-S3) | `pressure_trace/`, `gen/design.py` | Schaltplan und Platine sind fertig und gegen die Datenblätter geprüft. **Nicht gebaut, nicht gemessen, keine Firmware.** |
 
 Die Unterlagen in `lite/` und `stand/` haben den Stand vom 28.11.2026, also vor dem ersten Messtag. Was dort als

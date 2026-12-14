@@ -7,20 +7,21 @@
 ![hardware: KiCad 10](https://img.shields.io/badge/hardware-KiCad%2010-informational)
 ![MCU: ESP32-S3](https://img.shields.io/badge/MCU-ESP32--S3-informational)
 
-**[First range day with BullTrace: 25 pressure traces from a .223 Rem.](https://bullistics.net/guides/articles/bulltrace-first-range-day-223-rem)**
-— write-up on Bullistics.
-
-![BullTrace Stand, the range program: the trace of shot 19 with its key figures, next to it the arm button, the load for the next shot and the shot list with charge, velocity and peak](docs/images/range-program.png)
-
-*The range program with shot 19 of the first range day, the earlier shots of that day faint behind it. The
-screenshot was made afterwards from the saved session; the interface is German.*
-
 BullTrace is a pressure-trace recorder for rifle barrels. A strain gauge (350 Ω), glued across the barrel over the
 chamber, measures how the barrel expands when a shot is fired; from that comes a pressure-time curve. The point is
 not only peak pressure but the whole curve with its time axis and the raw data, for comparison with an
 interior-ballistics calculation.
 
-Detailed build docs are in German for now; the range program's interface is German.
+This repository holds the whole project: the boards (KiCad, generated from Python scripts), the firmware for the
+ESP32-S3 and BullTrace Stand, the program that runs on a laptop at the range. There are two variants: BullTrace
+Lite, a simplified two-channel board that is built and has been used at the range, and the full design, which is
+drawn and checked but not built; see [Status](#status). Detailed build docs are in German for now; the range
+program's interface is German.
+
+![BullTrace Stand, the range program: the trace of shot 19 with its key figures, next to it the arm button, the load for the next shot and the shot list with charge, velocity and peak](docs/images/range-program.png)
+
+*The range program with shot 19 of the first range day, the earlier shots of that day faint behind it. The
+screenshot was made afterwards from the saved session; the interface is German.*
 
 ## What it does
 
@@ -34,6 +35,11 @@ Detailed build docs are in German for now; the range program's interface is Germ
 - **Is open and reproducible.** Schematics, boards and manufacturing data are generated from Python scripts;
   firmware and range program are in this repository.
 
+## First range day
+
+On 4 December 2026 BullTrace Lite recorded 25 shots from a .223 Rem. The write-up is on Bullistics:
+**[First range day with BullTrace: 25 pressure traces from a .223 Rem.](https://bullistics.net/guides/articles/bulltrace-first-range-day-223-rem)**
+
 | | |
 |---|---|
 | ![A shooting bench with a rifle on a bipod, a white cable running from its barrel across the table, a small radar on a tripod, a laptop at the back and a tablet showing a target on the left](docs/images/range-setup.jpg) | ![3D render of the BullTrace Lite r2 board seen from above at an angle: ESP32-S3 module on the right, the converter next to it, three push buttons, and the footprints of the connectors for channel 1, channel 2 and the piezo input along the front edge](docs/images/board-lite-r2-render.jpg) |
@@ -41,15 +47,14 @@ Detailed build docs are in German for now; the range program's interface is Germ
 | ![Chart of pressure in bar over time in milliseconds: seven mean traces rise steeply to peaks between about 2600 and 4000 bar and fall back within a millisecond](docs/images/mean-curves.png) | ![Chart of peak pressure in bar over velocity in m/s: the seven strings as points with error bars, behind them a grey line with a band for printed load data; the line runs a little above most points](docs/images/printed-data-check.png) |
 | *The mean trace of each of the seven strings of the first range day, converted to bar. The numbers are the powder charges in grains.* | *The same strings beside printed load data that state a pressure. The line of those data sits on average 8 % above the readings, see [Limits](#limits).* |
 
-Both charts come from the article
-[First range day with BullTrace: 25 pressure traces from a .223 Rem.](https://bullistics.net/guides/articles/bulltrace-first-range-day-223-rem)
-The charges belong to that one rifle on that one day and are not a load recommendation.
+Both charts come from that article. The charges belong to that one rifle on that one day and are not a load
+recommendation.
 
 ## Status
 
 | Part | Folder | Status |
 |---|---|---|
-| **BullTrace Lite**, the simplified test board (ADS131M04 + ESP32-S3, two channels, experimental input for a piezo film) | `lite/`, `firmware/lite/`, `stand/` | Board r2 built (two assembled boards from JLCPCB, delivered on 27 November 2026) and brought up; firmware and range program exist. First range day on 4 December 2026, see [Bullistics](#bullistics). The firmware in the repository is version 2026-12-04 (trigger changed after the range day): it compiles but has not yet been tested on the device; the measurements were made with 2026-11-28.3. |
+| **BullTrace Lite**, the simplified test board (ADS131M04 + ESP32-S3, two channels, experimental input for a piezo film) | `lite/`, `firmware/lite/`, `stand/` | Board r2 built (two assembled boards from JLCPCB, delivered on 27 November 2026) and brought up; firmware and range program exist. First range day on 4 December 2026, see [First range day](#first-range-day). The firmware in the repository is version 2026-12-04 (trigger changed after the range day): it compiles but has not yet been tested on the device; the measurements were made with 2026-11-28.3. |
 | **BullTrace**, the full design (INA849 bridge amplifier, filter, 16-bit ADS8866, Teensy 4.1, ESP32-S3) | `pressure_trace/`, `gen/design.py` | Schematic and board are finished and checked against the datasheets. **Not built, not measured, no firmware.** |
 
 The documents in `lite/` and `stand/` reflect the state of 28 November 2026, that is, before the first range day.
