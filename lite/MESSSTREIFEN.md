@@ -1,3 +1,5 @@
+[English](MESSSTREIFEN.en.md) · **Deutsch**
+
 # Messstreifen ankleben und anschließen
 
 Für BullTrace Lite r2 und Folien-Messstreifen mit 350 Ω (z. B. BF350-3AA mit angelöteten Lackdrähten).
@@ -5,6 +7,11 @@ Für BullTrace Lite r2 und Folien-Messstreifen mit 350 Ω (z. B. BF350-3AA mit a
 Woher die Angaben stammen: Die Belegung der Stecker ist aus dem Platinenentwurf ausgelesen (`gen/design_lite.py`,
 Platinendatei). Das Kleben folgt dem üblichen Vorgehen für Folien-Messstreifen mit Sekundenkleber. **An einem Lauf
 ausprobiert ist diese Anleitung noch nicht**; die Zahlen zum erwarteten Signal sind eigene Abschätzungen.
+
+*Nachtrag 14.12.2026: Inzwischen ist ein Streifen auf einen Lauf geklebt worden, und am 4.12.2026 sind damit
+25 Schüsse aufgezeichnet worden. Die Anleitung ist danach nicht überarbeitet. Am Stand rauschte Kanal 1 in den Aufnahmen mit
+rund 12 µV statt der unten genannten 3,4 µV; die Ursache ist noch nicht geklärt (siehe „Durchsicht durch einen
+Kollegen und Rauschen am ersten Messtag" in [README.md](README.md)).*
 
 ## Reihenfolge
 
