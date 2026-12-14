@@ -156,9 +156,8 @@ After the range day the figures were checked against printed load data that stat
 velocities, the line of those data sits on average 8 % above BullTrace's readings. Because a single powder can sit
 beside that line, the check confirms the order of magnitude and no more: the true pressure may be a little below
 the reading or up to a quarter above it. Details are in the
-[article](https://bullistics.net/guides/articles/bulltrace-first-range-day-223-rem). The 5 to 10 % uncertainty
-given in `stand/README.md` and in the range program's hint text dates from before the range day and is superseded
-by this.
+[article](https://bullistics.net/guides/articles/bulltrace-first-range-day-223-rem). The range program's hint text and
+`stand/README.md` say the same.
 
 The readings do not replace proof testing and are no reason to take a load beyond published load data.
 

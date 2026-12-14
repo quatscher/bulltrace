@@ -160,9 +160,8 @@ Nach dem Messtag wurden die Zahlen an gedruckten Ladedaten mit Druckangabe gepr�
 Geschwindigkeiten liegt die Linie dieser Daten im Mittel 8 % über den Werten von BullTrace. Weil ein einzelnes
 Pulver neben dieser Linie liegen kann, bestätigt der Vergleich die Größenordnung und nicht mehr: Der wahre Druck
 kann ein wenig unter der Anzeige oder bis zu einem Viertel darüber liegen. Einzelheiten stehen im
-[Artikel](https://bullistics.net/de/ratgeber/artikel/bulltrace-erster-messtag-223-rem). Die 5 bis 10 %
-Unsicherheit, die in `stand/README.md` und im Hinweistext des Standprogramms stehen, stammen aus der Zeit vor dem
-Messtag und sind damit überholt.
+[Artikel](https://bullistics.net/de/ratgeber/artikel/bulltrace-erster-messtag-223-rem). Dasselbe steht im Hinweistext des
+Standprogramms und in `stand/README.md`.
 
 Die Werte ersetzen keine Beschussprüfung und sind kein Grund, eine Ladung über veröffentlichte Ladedaten hinaus zu
 steigern.

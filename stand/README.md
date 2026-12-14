@@ -118,12 +118,14 @@ Die Rechnung:
 
 Die Schritte 2 und 3 sind eigene Abschätzungen, nicht gegen Literatur oder ein anderes Programm geprüft. Nicht
 erfasst sind die Massenträgheit des Laufs und die Reibung von Hülse und Geschoss (beides erhöht f etwas) sowie das
-Spiel der Hülse im Lager. Rechne beim Druck mit 5 bis 10 % Unsicherheit; Faktoren (k, Maße, Längszug) fängt die
-spätere Skalierung über die Geschwindigkeit auf, den Anteil der Hülse nicht.
+Spiel der Hülse im Lager. Faktoren (k, Maße, Längszug) fängt die spätere Skalierung über die Geschwindigkeit auf,
+den Anteil der Hülse nicht.
 
-**Nachtrag 14.12.2026:** Die 5 bis 10 % sind überholt. Nach dem ersten Messtag wurden die Zahlen in bar an
-gedruckten Ladedaten mit Druckangabe geprüft; danach kann der wahre Druck ein wenig unter der Anzeige oder bis zu
-einem Viertel darüber liegen. Siehe „Grenzen" in der [README](../README.de.md#grenzen).
+**Stand 14.12.2026:** Nach dem ersten Messtag (.223 Rem.) wurden die Zahlen in bar an gedruckten Ladedaten mit
+Druckangabe geprüft: Die Linie dieser Daten liegt im Mittel 8 % über den Messwerten; der wahre Druck kann ein wenig
+unter der Anzeige oder bis zu einem Viertel darüber liegen. Dasselbe steht im Hinweistext des Programms unter
+„Waffe und Auswertung". Die frühere Angabe von 5 bis 10 % Unsicherheit an beiden Stellen ist damit ersetzt. Siehe
+„Grenzen" in der [README](../README.de.md#grenzen).
 
 ## Waffen aus bullistics
 
