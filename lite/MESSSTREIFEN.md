@@ -17,7 +17,7 @@ nicht zu:
   (siehe „Durchsicht durch einen Kollegen und Rauschen am ersten Messtag" in [README.md](README.md)). Die Grenze
   von 7 µV aus der Tabelle unter „Wenn etwas nicht stimmt" hat dieser Aufbau also nicht eingehalten; auswertbar
   waren die Kurven trotzdem.
-- Die Spitzen lagen bei 211 bis 389 µV an der Brücke; abgeschätzt waren vorher 0,7 mV.
+- Die Spitzen lagen bei 212 bis 396 µV an der Brücke; abgeschätzt waren vorher 0,7 mV.
 
 Der Kalibriersprung ist mit angeschlossenem Streifen noch nie ausgeführt worden; was unten dazu steht, ist nicht
 erprobt. Der Text der Anleitung ab hier ist seit dem 28.11.2026 unverändert.
@@ -188,7 +188,7 @@ Selbsttest und Kalibriersprung.
 - **Vor dem ersten Schuss:** Selbsttest und Kalibriersprung, damit beides mit dem Schuss gespeichert wird.
 - **Auslöseschwelle:** Die Grundeinstellung von 100 µV passt. Zur Einordnung: Bei einem Lauf in .308 mit 30 mm
   Außendurchmesser am Lager erwarte ich bei 3500 bar grob 500 bis 600 µV (eigene Abschätzung aus den Formeln in
-  `stand/README.md`). Am ersten Messtag (.223 Rem., Spitzen 211 bis 389 µV) haben mit 100 µV auch sechs elektrische
+  `stand/README.md`). Am ersten Messtag (.223 Rem., Spitzen 212 bis 396 µV) haben mit 100 µV auch sechs elektrische
   Störspitzen und zweimal das Hantieren an der Waffe ausgelöst, und sechs Schüsse blieben ohne Aufnahme, weil das
   Gerät danach nicht mehr scharf war. Vor jedem Schuss also nachsehen, ob es noch scharf ist. Die Firmware
   2026-12-04 ändert die Auslösung deshalb (siehe [README.md](README.md)); sie ist noch nicht am Gerät geprüft.

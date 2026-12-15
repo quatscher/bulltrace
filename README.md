@@ -44,14 +44,18 @@ On 4 December 2026 BullTrace Lite recorded 25 shots from a .223 Rem. The write-u
 |---|---|
 | ![A shooting bench with a rifle on a bipod, a white cable running from its barrel across the table, a small radar on a tripod, a laptop at the back and a tablet showing a target on the left](docs/images/range-setup.jpg) | ![3D render of the BullTrace Lite r2 board seen from above at an angle: ESP32-S3 module on the right, the converter next to it, three push buttons, and the footprints of the connectors for channel 1, channel 2 and the piezo input along the front edge](docs/images/board-lite-r2-render.jpg) |
 | *The bench on the first range day. The white cable comes from the strain gauge on the barrel; at the back the laptop with the range program, next to the rifle the radar that measured the velocities, on the left a tablet with a target camera.* | *BullTrace Lite r2, a render from KiCad, not a photo. The USB-C socket, the JST connectors and the slide switch have no 3D model and show as bare pads.* |
-| ![Three charts side by side of pressure in bar over time in milliseconds, one per powder charge of 22.0, 23.0 and 24.0 grains with long cartridges: small dots for every sample of the three shots, joined by faint lines, and bold on top their mean trace; the traces rise steeply to mean peaks of 2910, 3220 and 3850 bar and fall back within a millisecond, with the dots scattered around the lines](docs/images/long-cartridge-traces.png) | ![Chart of peak pressure in bar over velocity in m/s: the seven strings as points with error bars, behind them a grey line with a band for printed load data; the line runs a little above most points](docs/images/printed-data-check.png) |
-| *Three of the four strings with long cartridges of the first range day, converted to bar, one panel per powder charge in grains. Dots: every sample of the three shots, unsmoothed, 32 µs apart. Bold: the mean of the three shots, each smoothed over 160 µs first.* | *All seven strings of that day, long and short cartridges, beside printed load data that state a pressure. The line of those data sits on average 8 % above the readings, see [Limits](#limits).* |
+| ![Three charts side by side of pressure in bar over time in milliseconds, one per powder charge of 22.0, 23.0 and 24.0 grains with long cartridges: small dots for every sample of the three shots, joined by faint lines, bold on top their mean trace, and a ring just above its top for the mean peak of 2990, 3330 and 4010 bar; the traces rise steeply and fall back within a millisecond, with the dots scattered around the lines](docs/images/long-cartridge-traces.png) | ![Chart of peak pressure in bar over velocity in m/s: the seven strings as points with error bars, behind them a grey line with a band for printed load data; the line runs a little above most points](docs/images/printed-data-check.png) |
+| *Three of the four strings with long cartridges of the first range day, converted to bar, one panel per powder charge in grains. Dots: every sample of the three shots, unsmoothed, 32 µs apart. Bold: the mean of the three shots, each smoothed over 160 µs first. Ring: the mean of the three peaks, each read from the unsmoothed samples.* | *All seven strings of that day, long and short cartridges, beside printed load data that state a pressure. The line of those data sits on average 8 % above the readings, see [Limits](#limits).* |
 
 Both charts show the measurements of that article. The article draws the smoothed traces of all seven strings; the
 left chart here shows three strings with long cartridges and adds the single samples behind the lines. The dots
 scatter around the lines because the measuring chain is noisy (about 12 µV per sample, here roughly 130 bar; more than
-expected, cause open, see [lite/README.md](lite/README.md)) and because the shots of a string differ. The charges
-belong to that one rifle on that one day and are not a load recommendation.
+expected, cause open, see [lite/README.md](lite/README.md)) and because the shots of a string differ. The ring sits
+above the top of the bold line because smoothing flattens the top of a trace, here by 3 to 4 %. The peak of a shot
+is therefore not taken from the smoothed trace: it is the top of a curve fitted to the unsmoothed samples around the
+peak (see "Wie die Spitze gelesen wird" in [stand/README.md](stand/README.md)). The highest single sample would be
+too high, because of the noise. The charges belong to that one rifle on that one day and are not a load
+recommendation.
 
 ## Status
 

@@ -311,8 +311,8 @@ Kanal 2 und Piezo-Eingang nicht angeschlossen, Versorgung nur über USB vom Lapt
   gleichmäßig über die Bandbreite verteilt.
 - Der Piezokanal rauschte dabei wie am Schreibtisch (21,9 µV gegen 22,7 µV). Wandler und Takt sind also nicht
   schlechter geworden; das Mehr an Rauschen sitzt im Brückenkanal.
-- Die Spitzen der 25 Schüsse liegen bei 211 bis 389 µV an der Brücke, erwartet waren 0,7 mV. Der
-  Signal-Rausch-Abstand an der Spitze ist damit 18:1 bis 33:1 statt der gerechneten 200:1.
+- Die Spitzen der 25 Schüsse liegen bei 212 bis 396 µV an der Brücke, erwartet waren 0,7 mV. Der
+  Signal-Rausch-Abstand an der Spitze ist damit 17:1 bis 35:1 statt der gerechneten 200:1.
 
 Woher das zusätzliche Rauschen kommt, ist nicht geklärt. In Frage kommen das Kabel zum Streifen, die Führung der
 Paare auf der Platine und Einstreuung von USB und Rechner. Der Versuch, der Platine und Kabel trennt, steht noch

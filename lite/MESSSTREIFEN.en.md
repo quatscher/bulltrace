@@ -21,7 +21,7 @@ baseline (−4.6 to −4.7 mV over the whole day) were as expected under "Checki
   "Durchsicht durch einen Kollegen und Rauschen am ersten Messtag" in [README.md](README.md), German). So this
   setup did not keep the limit of 7 µV from the table under "If something is wrong"; the curves could be evaluated
   all the same.
-- The peaks were 211 to 389 µV at the bridge; the estimate beforehand was 0.7 mV.
+- The peaks were 212 to 396 µV at the bridge; the estimate beforehand was 0.7 mV.
 
 The calibration step has never been run with a gauge connected; what is said about it below is untried. The text of
 the guide from here on is unchanged since 28 November 2026.
@@ -193,7 +193,7 @@ calibration step are enough.
 - **Before the first shot:** self-test and calibration step, so that both are saved with the shot.
 - **Trigger threshold:** the default of 100 µV fits. For orientation: for a barrel in .308 with 30 mm outside
   diameter at the chamber I expect roughly 500 to 600 µV at 3500 bar (my own estimate from the formulas in
-  `stand/README.md`). On the first range day (.223 Rem., peaks of 211 to 389 µV) six electrical spikes and two
+  `stand/README.md`). On the first range day (.223 Rem., peaks of 212 to 396 µV) six electrical spikes and two
   cases of handling the rifle also triggered at 100 µV, and six shots went unrecorded because the device was no
   longer armed after that. So check before every shot that it is still armed. Firmware 2026-12-04 changes the
   trigger for this reason (see [README.md](README.md), German); it has not yet been tested on the device.
