@@ -12,11 +12,10 @@ Patronenlager auf den Lauf geklebt, misst die Aufweitung des Laufs beim Schuss; 
 Druck-Zeit-Kurve. Es geht nicht nur um den Spitzendruck, sondern um die ganze Kurve mit Zeitachse und Rohdaten, zum
 Abgleich mit einer Innenballistik-Rechnung.
 
-In diesem Repository liegt das ganze Projekt: die Platinen (KiCad, aus Python-Skripten erzeugt), die Firmware für
-den ESP32-S3 und BullTrace Stand, das Programm für den Laptop am Schießstand. Es gibt zwei Varianten: BullTrace
-Lite, eine vereinfachte Platine mit zwei Kanälen, die gebaut ist und am Schießstand gemessen hat, und den großen
-Entwurf, der gezeichnet und geprüft, aber nicht gebaut ist; siehe [Stand](#stand). Die ausführlichen Unterlagen sind
-vorerst deutsch, ebenso die Oberfläche des Standprogramms.
+In diesem Repository liegt das ganze Projekt: die Platine (KiCad, aus Python-Skripten erzeugt), die Firmware für
+den ESP32-S3 und BullTrace Stand, das Programm für den Laptop am Schießstand. Die Platine heißt BullTrace Lite; sie
+hat zwei Kanäle, ist gebaut und hat am Schießstand gemessen, siehe [Stand](#stand). Die ausführlichen Unterlagen
+sind vorerst deutsch, ebenso die Oberfläche des Standprogramms.
 
 ![BullTrace Stand, das Programm für den Schießstand: die Kurve von Schuss 19 mit ihren Kennzahlen, daneben die Taste zum Scharfschalten, die Ladung für den nächsten Schuss und die Schussliste mit Pulvermenge, Geschwindigkeit und Spitze](docs/images/range-program.png)
 
@@ -34,7 +33,7 @@ nachträglich aus der gesicherten Sitzung entstanden.*
   mit den Rohwerten als CSV-Datei.
 - **Rechnet die Dehnung in Druck um**, aus den Maßen des Laufs an der Messstelle. Diese Umrechnung ist nicht
   kalibriert, siehe [Grenzen](#grenzen).
-- **Ist offen und nachbaubar.** Schaltpläne, Platinen und Fertigungsdaten werden aus Python-Skripten erzeugt;
+- **Ist offen und nachbaubar.** Schaltplan, Platine und Fertigungsdaten werden aus Python-Skripten erzeugt;
   Firmware und Standprogramm liegen in diesem Repository.
 
 ## Erster Messtag
@@ -56,13 +55,22 @@ Gewehr an diesem einen Tag und sind keine Ladeempfehlung.
 
 | Teil | Ordner | Stand |
 |---|---|---|
-| **BullTrace Lite**, die vereinfachte Testplatine (ADS131M04 + ESP32-S3, zwei Kanäle, Versuchseingang für eine Piezofolie) | `lite/`, `firmware/lite/`, `stand/` | Platine r2 gebaut (zwei bestückte Platinen von JLCPCB, geliefert am 27.11.2026) und in Betrieb genommen, Firmware und Programm für den Schießstand vorhanden. Erster Messtag am 4.12.2026, siehe [Erster Messtag](#erster-messtag). Die Firmware im Repo hat den Stand 2026-12-04 (Auslösung nach dem Messtag geändert): übersetzt, aber noch nicht am Gerät geprüft; gemessen wurde mit 2026-11-28.3. |
-| **BullTrace**, der große Entwurf (Brückenverstärker INA849, Filter, ADS8866 mit 16 Bit, Teensy 4.1, ESP32-S3) | `pressure_trace/`, `gen/design.py` | Schaltplan und Platine sind fertig und gegen die Datenblätter geprüft. **Nicht gebaut, nicht gemessen, keine Firmware.** |
+| **Platine:** BullTrace Lite r2 (ADS131M04 + ESP32-S3, zwei Kanäle, Versuchseingang für eine Piezofolie) | `lite/` | Gebaut (zwei bestückte Platinen von JLCPCB, geliefert am 27.11.2026) und in Betrieb genommen. Am ersten Messtag am 4.12.2026 benutzt, siehe [Erster Messtag](#erster-messtag); dort trug nur Kanal 1 einen Messstreifen, Kanal 2 und der Piezo-Eingang waren nicht angeschlossen. |
+| **Firmware** | `firmware/lite/` | Am Messtag wurde mit dem Stand 2026-11-28.3 gemessen. Im Repo liegt der Stand 2026-12-04 (Auslösung nach dem Messtag geändert): übersetzt, aber noch nicht am Gerät geprüft. |
+| **Standprogramm:** BullTrace Stand | `stand/` | Am ersten Messtag benutzt. |
 
 Die Unterlagen in `lite/` und `stand/` haben den Stand vom 28.11.2026, also vor dem ersten Messtag. Was dort als
 „noch nicht geprüft" steht, ist seither nicht nachgeführt. Nachgetragen sind in `lite/README.md` die Durchsicht
 durch einen Kollegen, das Rauschen am Messtag und die geänderte Auslösung der Firmware 2026-12-04, in
 `stand/README.md` und `lite/MESSSTREIFEN.md` je ein kurzer Hinweis zum Stand nach dem Messtag.
+
+### Der frühere große Entwurf
+
+Ihren Namen hat BullTrace Lite neben einem früheren, größeren Entwurf bekommen: Brückenverstärker INA849, Filter,
+ADS8866 mit 16 Bit, Teensy 4.1 und ESP32-S3. Schaltplan und Platine waren fertig und gegen die Datenblätter geprüft,
+gebaut und gemessen wurde er nie, eine Firmware gibt es nicht. Er wird derzeit nicht weiterentwickelt und liegt nicht
+mehr auf `main`, sondern auf dem Zweig [`full-design`](https://github.com/quatscher/bulltrace/tree/full-design); das
+Tag `full-design-2026-12-15` bezeichnet den letzten Stand von `main` mit beiden Entwürfen.
 
 ## Wo was steht
 
@@ -71,15 +79,15 @@ durch einen Kollegen, das Rauschen am Messtag und die geänderte Auslösung der 
 | `lite/` | BullTrace Lite: Schaltplan und Platine (KiCad 10), [Beschreibung, Prüfungen, Inbetriebnahme](lite/README.md), [Bestellung bei JLCPCB und Einkaufsliste](lite/BESTELLUNG.md), [Messstreifen ankleben und anschließen](lite/MESSSTREIFEN.md) ([English](lite/MESSSTREIFEN.en.md)) |
 | `firmware/lite/` | Firmware für BullTrace Lite (PlatformIO, Arduino-ESP32) und `tools/bt.py` zum Bedienen über USB |
 | `stand/` | BullTrace Stand, das [Programm für den Schießstand](stand/README.md): eine lokale Seite für Chrome oder Edge, spricht über USB mit der Platine, zeigt jede Kurve sofort und schreibt jeden Schuss als CSV-Datei |
-| `pressure_trace/` | der große Entwurf: Schaltplan und Platine (KiCad 10), [Beschreibung](pressure_trace/README.md) |
-| `gen/` | Python-Skripte, aus denen Schaltpläne, Platinen und Fertigungsdaten beider Varianten erzeugt werden |
-| `sim/` | [Simulation der Analogkette](sim/README.md) des großen Entwurfs mit ngspice |
-| `bom/` | Stückliste des großen Entwurfs |
+| `gen/` | Python-Skripte, aus denen Schaltplan, Platine und Fertigungsdaten erzeugt werden |
+| `docs/images/` | die Bilder dieser Seite |
 
 ## Schaltplan und Platine werden erzeugt
 
 Die KiCad-Dateien sind Ausgaben. Geändert wird die Beschreibung in `gen/`, danach wird neu erzeugt; von Hand
-geänderte `.kicad_sch`- und `.kicad_pcb`-Dateien werden beim nächsten Lauf überschrieben.
+geänderte `.kicad_sch`- und `.kicad_pcb`-Dateien werden beim nächsten Lauf überschrieben. Die Schaltung steht in
+`gen/design_lite.py` und `gen/design_lite_adc.py`, die Platine (Maße, Platzierung, Netzklassen, Bestückungsdruck) in
+`gen/pcb_lite.py`.
 
 Gebraucht werden KiCad 10 (bringt ein eigenes Python und `kicad-cli` mit), Python 3 und für das Routing Java und
 Freerouting 1.9.0. Freerouting liegt nicht im Repository: `freerouting-1.9.0.jar` von
@@ -89,8 +97,6 @@ Wurzelordner legen (SHA-256 `9084a4888937a7f31f857ecc12aa7a37407f51160e4d2892dff
 Die Pfade unten gelten für Windows mit Git Bash; `kicad-cli` liegt dort unter
 `C:\Program Files\KiCad\10.0\bin\kicad-cli.exe`.
 
-### BullTrace Lite
-
 ```bash
 python gen/build_lite.py                      # Schaltplan nach lite/, Prüfungen, PDF nach build/lite/
 KP="/c/Program Files/KiCad/10.0/bin/python.exe"
@@ -99,30 +105,17 @@ KP="/c/Program Files/KiCad/10.0/bin/python.exe"
 "$KP" gen/pcb_lite.py route 30                # Freerouting, routet bei offenen Verbindungen nach
 "$KP" gen/pcb_lite.py clean                   # Leiterbahnstummel entfernen
 "$KP" gen/pcb_lite.py finish                  # Kupferflächen, Bezeichner, Massefläche unten, füllen
+kicad-cli pcb drc lite/bulltrace_lite.kicad_pcb --severity-all --schematic-parity --output build/lite/drc.rpt
 python gen/jlc_lite.py                        # Gerber-Archiv, Stückliste und Bestückungsdatei nach build/lite/
 ```
+
+`gen/build_lite.py` prüft nach dem Schreiben vier Dinge: jeder Pin eines Symbols hat eine Lötfläche, die von KiCad
+ausgegebene Netzliste stimmt mit der Beschreibung überein, kein Netz hat nur einen Anschluss, und der ERC meldet
+nichts. Ziel für die Platine: DRC ohne Befund, nichts unverbunden, Schaltplan und Platine stimmen überein.
 
 Ändert sich nur ein Bauteilwert, überträgt `gen/pcb_lite.py values` ihn in die fertige Platine, ohne neu zu
 routen; `gen/pcb_lite.py labels` erneuert nur den Bestückungsdruck. Die gebauten Platinen sind r2:
 Änderungen an der Platine gehören in eine neue Revision.
-
-### Großer Entwurf
-
-```bash
-python gen/build.py         # Schaltplan nach pressure_trace/, Prüfungen, Ausgaben nach build/ und bom/
-KP="/c/Program Files/KiCad/10.0/bin/python.exe"
-"$KP" gen/pcb.py            # Platine 120 x 80 mm mit 4 Lagen, Footprints, Netze, Masseflächen auf Innenlage 1
-"$KP" gen/post.py stitch    # Massepins an die Massefläche (vor dem Routing)
-"$KP" gen/route.py 30       # Freerouting (öffnet ein Fenster, braucht etwa 5 Minuten, schließt sich selbst)
-"$KP" gen/post.py finish    # einige Leiterbahnen von Hand, Kupferflächen an den Wandlern, Masse unten, füllen
-kicad-cli pcb drc pressure_trace/pressure_trace.kicad_pcb --severity-all --schematic-parity --output build/drc.rpt
-python gen/jlc.py           # nach sauberem DRC und dem Export von Gerber- und Bohrdaten: Stückliste und Bestückungsdatei
-```
-
-`gen/build.py` und `gen/build_lite.py` prüfen nach dem Schreiben vier Dinge: jeder Pin eines Symbols hat eine
-Lötfläche, die von KiCad ausgegebene Netzliste stimmt mit der Beschreibung überein, kein Netz hat nur einen
-Anschluss, und der ERC meldet nichts. Ziel für die Platine: DRC ohne Befund, nichts unverbunden, Schaltplan und
-Platine stimmen überein.
 
 ### Was beim Routing zu beachten ist
 
@@ -130,12 +123,14 @@ Platine stimmen überein.
   feinem Raster. Deshalb kommt `stitch` vor dem Routing, und breite Netze dürfen nicht an solchen Pins enden.
 - Freerouting arbeitet nicht bei jedem Lauf gleich. `gen/route.py` routet bis zu dreimal nach, wenn Verbindungen
   offen bleiben, und sichert nach jedem Durchlauf. Bleibt ein Netz offen, sitzen seine Bauteile meist zu weit von
-  einem Pin mit feinem Raster: in `gen/placement.py` näher heranrücken.
+  einem Pin mit feinem Raster: in `placement()` in `gen/pcb_lite.py` näher heranrücken.
+- Aus demselben Grund ergeben zwei Läufe nie dieselbe Platine. Die Datei im Repository ist die Platine, die gebaut
+  wurde (r2); ein neuer Lauf ab `place` ergibt eine andere Verdrahtung und kann eine Verbindung offen lassen, also
+  mit dem DRC prüfen.
 - Eine Sperrfläche für Kupfer in der Platine lässt Freerouting beim Einlesen hängen. Sperrflächen kommen deshalb
   erst nach dem Routing dazu.
-- Die ineinander verschränkten Datenleitungen der USB-C-Buchse werden vor dem Routing von Hand gelegt.
-- `gen/post.py` setzt einige Leiterbahnen mit festen Koordinaten (am TPS61088 und am SET-Pin des LT3094). Ändert
-  sich die Platzierung dort, gleich nach `stitch` mit einem DRC prüfen.
+- Die ineinander verschränkten Datenleitungen der USB-C-Buchse werden vor dem Routing von Hand gelegt
+  (`usb_hand_tracks()` in `gen/pcb_lite.py`, mit Lagen relativ zu den Lötflächen der Buchse).
 
 ## Firmware und Programm für den Schießstand
 
@@ -194,10 +189,10 @@ BullTrace läuft ohne Bullistics. Eine Anbindung für Nutzer von Bullistics gibt
 Copyright (c) 2026 chris (https://github.com/quatscher). Bauplan, Firmware und Messprogramm von BullTrace sind offen:
 die Software unter der MIT-Lizenz, die Hardware (Schaltplan, Platine, Stückliste) unter CERN-OHL-P v2.
 
-- Firmware, Standprogramm und Skripte (`firmware/`, `stand/`, `gen/`, `sim/`): MIT-Lizenz, siehe [LICENSE](LICENSE).
-- Schaltpläne, Platinen und Stücklisten (`pressure_trace/`, `lite/`, `bom/`): CERN Open Hardware Licence
-  Version 2 – Permissive (CERN-OHL-P v2), siehe [LICENSE-HARDWARE](LICENSE-HARDWARE). Ohne Gewährleistung, auch
-  nicht für Marktgängigkeit oder Eignung für einen bestimmten Zweck.
+- Firmware, Standprogramm und Skripte (`firmware/`, `stand/`, `gen/`): MIT-Lizenz, siehe [LICENSE](LICENSE).
+- Schaltplan, Platine und Stückliste (`lite/`): CERN Open Hardware Licence Version 2 – Permissive (CERN-OHL-P v2),
+  siehe [LICENSE-HARDWARE](LICENSE-HARDWARE). Ohne Gewährleistung, auch nicht für Marktgängigkeit oder Eignung für
+  einen bestimmten Zweck.
 - `stand/vendor/` enthält Fremdbestandteile unter ihren eigenen Lizenzen: Chart.js (MIT) und die Schriften
   Bricolage Grotesque, DM Sans und JetBrains Mono (OFL-1.1). Die Lizenztexte liegen dabei. Die Papierstruktur
   `paper-grain.svg` im selben Ordner ist kein Fremdbestandteil und steht unter der MIT-Lizenz.

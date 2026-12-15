@@ -12,11 +12,10 @@ chamber, measures how the barrel expands when a shot is fired; from that comes a
 not only peak pressure but the whole curve with its time axis and the raw data, for comparison with an
 interior-ballistics calculation.
 
-This repository holds the whole project: the boards (KiCad, generated from Python scripts), the firmware for the
-ESP32-S3 and BullTrace Stand, the program that runs on a laptop at the range. There are two variants: BullTrace
-Lite, a simplified two-channel board that is built and has been used at the range, and the full design, which is
-drawn and checked but not built; see [Status](#status). Detailed build docs are in German for now; the range
-program's interface is German.
+This repository holds the whole project: the board (KiCad, generated from Python scripts), the firmware for the
+ESP32-S3 and BullTrace Stand, the program that runs on a laptop at the range. The board is called BullTrace Lite; it
+has two channels, is built and has been used at the range, see [Status](#status). Detailed build docs are in German
+for now; the range program's interface is German.
 
 ![BullTrace Stand, the range program: the trace of shot 19 with its key figures, next to it the arm button, the load for the next shot and the shot list with charge, velocity and peak](docs/images/range-program.png)
 
@@ -32,7 +31,7 @@ screenshot was made afterwards from the saved session; the interface is German.*
   peak, rise time, width at half height and noise, and writes every shot to a CSV file with the raw values.
 - **Converts strain to pressure** from the barrel dimensions at the gauge. This conversion is not calibrated, see
   [Limits](#limits).
-- **Is open and reproducible.** Schematics, boards and manufacturing data are generated from Python scripts;
+- **Is open and reproducible.** Schematic, board and manufacturing data are generated from Python scripts;
   firmware and range program are in this repository.
 
 ## First range day
@@ -54,13 +53,22 @@ recommendation.
 
 | Part | Folder | Status |
 |---|---|---|
-| **BullTrace Lite**, the simplified test board (ADS131M04 + ESP32-S3, two channels, experimental input for a piezo film) | `lite/`, `firmware/lite/`, `stand/` | Board r2 built (two assembled boards from JLCPCB, delivered on 27 November 2026) and brought up; firmware and range program exist. First range day on 4 December 2026, see [First range day](#first-range-day). The firmware in the repository is version 2026-12-04 (trigger changed after the range day): it compiles but has not yet been tested on the device; the measurements were made with 2026-11-28.3. |
-| **BullTrace**, the full design (INA849 bridge amplifier, filter, 16-bit ADS8866, Teensy 4.1, ESP32-S3) | `pressure_trace/`, `gen/design.py` | Schematic and board are finished and checked against the datasheets. **Not built, not measured, no firmware.** |
+| **Board:** BullTrace Lite r2 (ADS131M04 + ESP32-S3, two channels, experimental input for a piezo film) | `lite/` | Built (two assembled boards from JLCPCB, delivered on 27 November 2026) and brought up. Used on the first range day on 4 December 2026, see [First range day](#first-range-day); only channel 1 carried a gauge there, channel 2 and the piezo input were not connected. |
+| **Firmware** | `firmware/lite/` | The range day was measured with version 2026-11-28.3. The version in the repository is 2026-12-04 (trigger changed after the range day): it compiles but has not yet been tested on the device. |
+| **Range program:** BullTrace Stand | `stand/` | Used on the first range day. |
 
 The documents in `lite/` and `stand/` reflect the state of 28 November 2026, that is, before the first range day.
 What they call "not yet tested" has not been updated since. Added afterwards in `lite/README.md`: the review by a
 colleague, the noise on the range day and the changed trigger of firmware 2026-12-04; in `stand/README.md` and
 `lite/MESSSTREIFEN.md` a short note each on the state after the range day.
+
+### The earlier full design
+
+BullTrace Lite got its name next to an earlier, larger design: INA849 bridge amplifier, filter, 16-bit ADS8866,
+Teensy 4.1 and ESP32-S3. Its schematic and board were finished and checked against the datasheets, but it was never
+built or measured and has no firmware. It is not being developed further at present and is no longer on `main`. It
+is kept on the branch [`full-design`](https://github.com/quatscher/bulltrace/tree/full-design); the tag
+`full-design-2026-12-15` marks the last state of `main` that held both.
 
 ## Where things are
 
@@ -69,15 +77,15 @@ colleague, the noise on the range day and the changed trigger of firmware 2026-1
 | `lite/` | BullTrace Lite: schematic and board (KiCad 10), [description, checks, bring-up](lite/README.md) (German), [ordering at JLCPCB and shopping list](lite/BESTELLUNG.md) (German), [gluing on and connecting the strain gauges](lite/MESSSTREIFEN.en.md) |
 | `firmware/lite/` | Firmware for BullTrace Lite (PlatformIO, Arduino-ESP32) and `tools/bt.py` for talking to the board over USB |
 | `stand/` | BullTrace Stand, the [range program](stand/README.md) (German): a local page for Chrome or Edge that talks to the board over USB, shows each trace at once and writes every shot to a CSV file |
-| `pressure_trace/` | the full design: schematic and board (KiCad 10), [description](pressure_trace/README.md) (German) |
-| `gen/` | Python scripts that generate schematics, boards and manufacturing data of both variants |
-| `sim/` | [simulation of the analogue chain](sim/README.md) of the full design with ngspice (German) |
-| `bom/` | bill of materials of the full design |
+| `gen/` | Python scripts that generate schematic, board and manufacturing data |
+| `docs/images/` | the pictures of this page |
 
 ## Schematic and board are generated
 
 The KiCad files are outputs. Changes go into the description in `gen/`, then everything is generated again;
-`.kicad_sch` and `.kicad_pcb` files edited by hand are overwritten on the next run.
+`.kicad_sch` and `.kicad_pcb` files edited by hand are overwritten on the next run. The circuit is described in
+`gen/design_lite.py` and `gen/design_lite_adc.py`, the board (size, placement, net classes, silkscreen) in
+`gen/pcb_lite.py`.
 
 You need KiCad 10 (it brings its own Python and `kicad-cli`), Python 3 and, for routing, Java and Freerouting 1.9.0.
 Freerouting is not in the repository: download `freerouting-1.9.0.jar` from
@@ -87,8 +95,6 @@ Freerouting is not in the repository: download `freerouting-1.9.0.jar` from
 The paths below are for Windows with Git Bash; `kicad-cli` is at
 `C:\Program Files\KiCad\10.0\bin\kicad-cli.exe` there.
 
-### BullTrace Lite
-
 ```bash
 python gen/build_lite.py                      # schematic to lite/, checks, PDF to build/lite/
 KP="/c/Program Files/KiCad/10.0/bin/python.exe"
@@ -97,29 +103,17 @@ KP="/c/Program Files/KiCad/10.0/bin/python.exe"
 "$KP" gen/pcb_lite.py route 30                # Freerouting, routes again if connections are left open
 "$KP" gen/pcb_lite.py clean                   # remove track stubs
 "$KP" gen/pcb_lite.py finish                  # copper pours, reference texts, bottom ground plane, fill
+kicad-cli pcb drc lite/bulltrace_lite.kicad_pcb --severity-all --schematic-parity --output build/lite/drc.rpt
 python gen/jlc_lite.py                        # Gerber archive, bill of materials and placement file to build/lite/
 ```
+
+After writing, `gen/build_lite.py` checks four things: every pin of a symbol has a pad, the netlist exported by
+KiCad matches the description, no net has only one connection, and the ERC reports nothing. Target for the board:
+DRC without findings, nothing unconnected, schematic and board in agreement.
 
 If only a part value changes, `gen/pcb_lite.py values` carries it over into the finished board without routing
 again; `gen/pcb_lite.py labels` only redoes the silkscreen. The built boards are r2: changes to the board belong in
 a new revision.
-
-### Full design
-
-```bash
-python gen/build.py         # schematic to pressure_trace/, checks, outputs to build/ and bom/
-KP="/c/Program Files/KiCad/10.0/bin/python.exe"
-"$KP" gen/pcb.py            # board 120 x 80 mm with 4 layers, footprints, nets, ground planes on inner layer 1
-"$KP" gen/post.py stitch    # ground pins to the ground plane (before routing)
-"$KP" gen/route.py 30       # Freerouting (opens a window, takes about 5 minutes, closes itself)
-"$KP" gen/post.py finish    # a few tracks by hand, copper pours at the converters, bottom ground, fill
-kicad-cli pcb drc pressure_trace/pressure_trace.kicad_pcb --severity-all --schematic-parity --output build/drc.rpt
-python gen/jlc.py           # after a clean DRC and the export of Gerber and drill data: bill of materials and placement file
-```
-
-After writing, `gen/build.py` and `gen/build_lite.py` check four things: every pin of a symbol has a pad, the
-netlist exported by KiCad matches the description, no net has only one connection, and the ERC reports nothing.
-Target for the board: DRC without findings, nothing unconnected, schematic and board in agreement.
 
 ### What to watch when routing
 
@@ -127,12 +121,14 @@ Target for the board: DRC without findings, nothing unconnected, schematic and b
   parts. That is why `stitch` comes before routing, and wide nets must not end at such pins.
 - Freerouting does not work the same way on every run. `gen/route.py` routes up to three more times if connections
   are left open, and saves after each pass. If a net stays open, its parts usually sit too far from a fine-pitch
-  pin: move them closer in `gen/placement.py`.
+  pin: move them closer in `placement()` in `gen/pcb_lite.py`.
+- For the same reason no two runs give the same board. The file in the repository is the board that was built
+  (r2); a fresh run from `place` gives a different routing and can leave a connection open, so check it with the
+  DRC.
 - A copper keep-out area in the board makes Freerouting hang while loading. Keep-out areas are therefore added
   only after routing.
-- The interleaved data lines of the USB-C socket are laid by hand before routing.
-- `gen/post.py` sets a few tracks with fixed coordinates (at the TPS61088 and at the SET pin of the LT3094). If the
-  placement there changes, check with a DRC right after `stitch`.
+- The interleaved data lines of the USB-C socket are laid by hand before routing (`usb_hand_tracks()` in
+  `gen/pcb_lite.py`, with positions relative to the pads of the socket).
 
 ## Firmware and range program
 
@@ -190,10 +186,10 @@ Copyright (c) 2026 chris (https://github.com/quatscher). The design, firmware an
 are open: the software under the MIT License, the hardware (schematic, board, bill of materials) under
 CERN-OHL-P v2.
 
-- Firmware, range program and scripts (`firmware/`, `stand/`, `gen/`, `sim/`): MIT License, see [LICENSE](LICENSE).
-- Schematics, boards and bills of materials (`pressure_trace/`, `lite/`, `bom/`): CERN Open Hardware Licence
-  Version 2 – Permissive (CERN-OHL-P v2), see [LICENSE-HARDWARE](LICENSE-HARDWARE). Without warranty, including
-  any warranty of merchantability or fitness for a particular purpose.
+- Firmware, range program and scripts (`firmware/`, `stand/`, `gen/`): MIT License, see [LICENSE](LICENSE).
+- Schematic, board and bill of materials (`lite/`): CERN Open Hardware Licence Version 2 – Permissive
+  (CERN-OHL-P v2), see [LICENSE-HARDWARE](LICENSE-HARDWARE). Without warranty, including any warranty of
+  merchantability or fitness for a particular purpose.
 - `stand/vendor/` contains third-party components under their own licences: Chart.js (MIT) and the typefaces
   Bricolage Grotesque, DM Sans and JetBrains Mono (OFL-1.1). The licence texts are included. The paper texture
   `paper-grain.svg` in the same folder is not a third-party component and is under the MIT License.
