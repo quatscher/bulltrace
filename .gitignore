@@ -20,8 +20,8 @@ logs/
 *.dsn
 ratsnest.txt
 
-# PlatformIO-Zwischendateien
-.pio/
-
 # Freerouting (GPL) liegt nicht im Repository: Bezug siehe README.md
 freerouting.jar
+
+# PlatformIO-Zwischendateien
+.pio/
