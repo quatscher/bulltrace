@@ -183,11 +183,12 @@ erfasst sind die Massenträgheit des Laufs und die Reibung von Hülse und Gescho
 Spiel der Hülse im Lager. Faktoren (k, Maße, Längszug) fängt die spätere Skalierung über die Geschwindigkeit auf,
 den Anteil der Hülse nicht.
 
-**Stand 14.12.2026:** Nach dem ersten Messtag (.223 Rem.) wurden die Zahlen in bar an gedruckten Ladedaten mit
-Druckangabe geprüft: Die Linie dieser Daten liegt im Mittel 8 % über den Messwerten; der wahre Druck kann ein wenig
-unter der Anzeige oder bis zu einem Viertel darüber liegen. Dasselbe steht im Hinweistext des Programms unter
-„Waffe und Auswertung". Die frühere Angabe von 5 bis 10 % Unsicherheit an beiden Stellen ist damit ersetzt. Siehe
-„Grenzen" in der [README](../README.de.md#grenzen).
+**Stand 15.12.2026:** Nach dem ersten Messtag (.223 Rem.) wurden die Zahlen in bar an gedruckten Ladedaten mit
+Druckangabe geprüft: Die Linie dieser Daten liegt im Mittel 4 % über den Messwerten; der wahre Druck kann knapp ein
+Zehntel unter der Anzeige oder bis zu einem Fünftel darüber liegen. Dasselbe steht im Hinweistext des Programms
+unter „Waffe und Auswertung". Bis zum 15.12.2026 standen hier 8 % und „bis zu einem Viertel darüber": Die Zahlen
+galten für die Spitze der geglätteten Kurve, die zu niedrig liegt (siehe „Wie die Spitze gelesen wird"). Die noch
+frühere Angabe von 5 bis 10 % Unsicherheit ist ersetzt. Siehe „Grenzen" in der [README](../README.de.md#grenzen).
 
 ## Waffen aus bullistics
 
