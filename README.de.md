@@ -45,11 +45,15 @@ Am 4.12.2026 hat BullTrace Lite 25 Schüsse aus einer .223 Rem. aufgezeichnet. D
 |---|---|
 | ![Ein Schießtisch mit einem Gewehr auf dem Zweibein, von dessen Lauf ein weißes Kabel über den Tisch läuft, einem kleinen Radar auf einem Stativ, einem Laptop im Hintergrund und links einem Tablet mit dem Bild einer Scheibe](docs/images/range-setup.jpg) | ![3D-Bild der Platine BullTrace Lite r2 schräg von oben: rechts das ESP32-S3-Modul, daneben der Wandler, drei Taster und am vorderen Rand die Lötflächen der Stecker für Kanal 1, Kanal 2 und den Piezo-Eingang](docs/images/board-lite-r2-render.jpg) |
 | *Der Stand am ersten Messtag. Das weiße Kabel kommt vom Messstreifen am Lauf; hinten der Laptop mit dem Standprogramm, neben dem Gewehr das Radar für die Geschwindigkeit, links ein Tablet mit dem Bild einer Trefferkamera.* | *BullTrace Lite r2, ein 3D-Bild aus KiCad, kein Foto. USB-C-Buchse, JST-Stecker und Schiebeschalter haben kein 3D-Modell und erscheinen als blanke Lötflächen.* |
-| ![Zwei Diagramme Druck in bar über der Zeit in Millisekunden, oben die langen, unten die kurzen Patronen: die mittleren Kurven steigen steil auf Spitzen zwischen etwa 2600 und 4000 bar, mit jeder Pulverstufe höher, und fallen binnen einer Millisekunde wieder ab](docs/images/mean-curves.png) | ![Diagramm Spitzendruck in bar über der Geschwindigkeit in m/s: die sieben Serien als Punkte mit Streubalken, dahinter grau eine Linie mit Band für gedruckte Ladedaten; die Linie läuft etwas über den meisten Punkten](docs/images/printed-data-check.png) |
-| *Die mittlere Kurve jeder der sieben Serien des ersten Messtags, in bar umgerechnet: oben die langen, unten die kurzen Patronen. Die Zahlen sind die Pulvermengen in grain.* | *Dieselben Serien neben gedruckten Ladedaten mit Druckangabe. Die Linie dieser Daten liegt im Mittel 8 % über den Messwerten, siehe [Grenzen](#grenzen).* |
+| ![Diagramm Druck in bar über der Zeit in Millisekunden für die vier Serien mit langen Patronen: kleine Punkte für jede Abtastung der zwölf Schüsse, durch blasse Linien verbunden, und kräftig darüber die mittlere Kurve jeder Serie; die Kurven steigen steil auf Spitzen zwischen etwa 2900 und 4000 bar, mit jeder Pulverstufe höher, und fallen binnen einer Millisekunde wieder ab, die Punkte streuen um die Linien](docs/images/long-cartridge-traces.png) | ![Diagramm Spitzendruck in bar über der Geschwindigkeit in m/s: die sieben Serien als Punkte mit Streubalken, dahinter grau eine Linie mit Band für gedruckte Ladedaten; die Linie läuft etwas über den meisten Punkten](docs/images/printed-data-check.png) |
+| *Die vier Serien mit langen Patronen vom ersten Messtag, in bar umgerechnet. Punkte: jede Abtastung der zwölf Schüsse, ungeglättet, im Abstand von 32 µs. Kräftig: das Mittel der drei Schüsse einer Serie, jeder vorher über 160 µs geglättet. Die Zahlen sind die Pulvermengen in grain.* | *Alle sieben Serien des Tages, lange und kurze Patronen, neben gedruckten Ladedaten mit Druckangabe. Die Linie dieser Daten liegt im Mittel 8 % über den Messwerten, siehe [Grenzen](#grenzen).* |
 
-Beide Diagramme zeigen die Daten dieses Artikels und sind englisch beschriftet. Die Ladungen gehören zu diesem einen
-Gewehr an diesem einen Tag und sind keine Ladeempfehlung.
+Beide Diagramme zeigen die Messungen dieses Artikels und sind englisch beschriftet. Der Artikel zeichnet die
+geglätteten Kurven aller sieben Serien; das linke Diagramm hier zeigt nur die langen Patronen und dazu die einzelnen
+Abtastwerte hinter den Linien. Die Punkte streuen um die Linien, weil die Messkette rauscht (rund 12 µV je Abtastung,
+hier etwa 130 bar; mehr als erwartet, Ursache offen, siehe [lite/README.md](lite/README.md)) und weil sich die Schüsse
+einer Serie unterscheiden. Die Ladungen gehören zu diesem einen Gewehr an diesem einen Tag und sind keine
+Ladeempfehlung.
 
 ## Stand
 
