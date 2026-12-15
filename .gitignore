@@ -25,3 +25,13 @@ freerouting.jar
 
 # PlatformIO-Zwischendateien
 .pio/
+
+# Reste des großen Entwurfs (Zweig full-design) in Arbeitskopien, die ihn früher auf main hatten: lokale
+# KiCad-Zustände, Simulationsausgaben und die Simulationsmodelle der Hersteller (nicht weiterverteilen)
+pressure_trace/
+sim/
+bom/
+*.raw
+*.db
+signal_chain*.log
+signal_chain*.txt
