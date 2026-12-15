@@ -1,4 +1,4 @@
-r"""Leiterplatte der Testplatine BullTrace Lite (Ordner lite/). Mit dem Python von KiCad ausführen:
+r"""Leiterplatte von BullTrace Lite (Ordner lite/). Mit dem Python von KiCad ausführen:
 
     KP="/c/Program Files/KiCad/10.0/bin/python.exe"
     "$KP" gen/pcb_lite.py place     # Platine, Footprints, Netze, Massefläche Innenlage 1
@@ -7,7 +7,11 @@ r"""Leiterplatte der Testplatine BullTrace Lite (Ordner lite/). Mit dem Python v
     "$KP" gen/pcb_lite.py clean     # Leiterbahnstummel entfernen (eigener Prozess)
     "$KP" gen/pcb_lite.py finish    # Kupferflächen, Bezeichner, Massefläche unten, füllen
 
-Nutzt die Funktionen der Hauptplatine (pcb.py, post.py, route.py) mit eigenen Einstellungen.
+Weitere Schritte: values (geänderte Bauteilwerte in die fertige Platine übernehmen), labels (nur den
+Bestückungsdruck erneuern), holes (Bohrungen auf 0,3 mm), sizes (Abmessungen der Footprints ausgeben).
+
+Alles, was diese Platine ausmacht, steht hier: Maße, Platzierung, Netzklassen, Kupferflächen, Beschriftung.
+Die Hilfsmodule pcb.py, post.py, route.py, zones.py und project_rules.py bekommen von hier ihre Einstellungen.
 """
 import os
 import sys
@@ -16,11 +20,8 @@ import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import kigen  # noqa: E402
-
-kigen.PROJECT = "bulltrace_lite"
-kigen.ROOT_UUID = kigen.uid("root", "bulltrace_lite")
 import design_lite  # noqa: E402
+import kigen  # noqa: E402
 import pcb  # noqa: E402
 import post  # noqa: E402
 import project_rules  # noqa: E402
@@ -35,16 +36,15 @@ W, H = 90.0, 50.0
 MM = pcbnew.FromMM
 OX, OY = zones.ORIGIN
 
-# Einstellungen der gemeinsamen Module auf diese Platine umstellen
-zones.BOARD_W, zones.BOARD_H, zones.ANALOG = W, H, []
-post.PCB = route.PCB = PCB
-route.OUT = OUT
-post.GND = ("GND",)
-post.WIDE = ()
-post.TO_EP = []
+# Umriss der Masseflächen (Innenlage 1 und Unterseite). Er ist mit 120 x 80 mm größer als die Platine; gefüllt
+# wird nur innerhalb des Platinenumrisses. So sind die gebauten Platinen (r2) entstanden, deshalb bleibt es dabei.
+GND_OUTLINE = [(0, 0), (120.0, 0), (120.0, 80.0), (0, 80.0)]
+
+# Einstellungen der Hilfsmodule
+zones.BOARD_W, zones.BOARD_H = W, H
+route.PCB, route.OUT = PCB, OUT
 post.POURS = [("+VBUS", ["J1", "C1", "U2"]), ("+VBAT", ["U2", "C2"])]
 project_rules.PRO = os.path.join(PROJECT_DIR, "bulltrace_lite.kicad_pro")
-project_rules.HIGH = []
 project_rules.MEDIUM = ["+VBUS", "+VBAT", "BAT_RAW"]
 # +3V3 nur 0,3 mm: geht an viele kleine Pads; der ESP32 zieht kurzzeitig ca. 0,35 A (ca. 25 mV Abfall)
 project_rules.POWER = ["+3V3", "+3V0_A", "EXC1", "EXC2", "GND"]
@@ -226,12 +226,10 @@ def silk_labels(board):
 
 def place():
     placement()
-    pcb.PROJECT_DIR = PROJECT_DIR
-    pcb.design = design_lite
-    board, d, nets, missing = pcb.build(P, outline=(W, H), holes=[(4, 4), (4, H - 4), (57, H - 4)])
+    board, d, nets, missing = pcb.build(design_lite, P, outline=(W, H), holes=[(4, 4), (4, H - 4), (57, H - 4)])
     if missing:
         print("NICHT PLATZIERT:", " ".join(missing))
-    zones._zone(board, nets["GND"], pcbnew.In1_Cu, zones.BOARD, 0, "GND_In1")
+    zones._zone(board, nets["GND"], pcbnew.In1_Cu, GND_OUTLINE, 0, "GND_In1")
     board.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
     for f in board.GetFootprints():
         t = f.Reference()
@@ -315,6 +313,8 @@ def main():
     step = sys.argv[1]
     if step == "place":
         place()
+    elif step == "sizes":
+        pcb.sizes(design_lite)
     elif step == "stitch":
         board = pcbnew.LoadBoard(PCB)
         post.stitch(board)
@@ -368,7 +368,7 @@ def main():
         antenna_keepout(board)     # erst nach dem Routing: Freerouting haengt sonst beim Einlesen
         post.add_pours(board)
         post.place_refs(board, silk_labels(board))
-        zones._zone(board, board.FindNet("GND"), pcbnew.B_Cu, zones.BOARD, 0, "GND_B")
+        zones._zone(board, board.FindNet("GND"), pcbnew.B_Cu, GND_OUTLINE, 0, "GND_B")
         for name, nodes in kigen.read_kicad_netlist(os.path.join(OUT, "netlist.net")).items():
             if name.startswith("unconnected-"):
                 ni = pcbnew.NETINFO_ITEM(board, name)

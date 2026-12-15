@@ -1,9 +1,9 @@
 """Schaltplan-Generator für BullTrace.
 
 Erzeugt KiCad-10-Schaltplandateien (.kicad_sch) aus einer Beschreibung in
-Python (siehe design.py). Jeder Pin bekommt einen kurzen Draht mit Netz-Label;
+Python (siehe design_lite.py). Jeder Pin bekommt einen kurzen Draht mit Netz-Label;
 die Verbindungen entstehen ausschließlich über Netznamen. Dadurch liegt alles
-auf dem Raster und die Netzliste ist exakt die, die in design.py steht.
+auf dem Raster und die Netzliste ist exakt die, die in der Beschreibung steht.
 """
 import math
 import os
@@ -12,14 +12,16 @@ import uuid
 
 SYMDIR = r"C:\Program Files\KiCad\10.0\share\kicad\symbols"
 FPDIR = r"C:\Program Files\KiCad\10.0\share\kicad\footprints"
-ROOT_UUID = "1532d1e3-2227-4e05-98ce-701ef23bfc11"
-PROJECT = "pressure_trace"
+PROJECT = "bulltrace_lite"      # Name des KiCad-Projekts (Dateinamen, Pfade der Symbolinstanzen)
 NS = uuid.UUID("6f1d3c52-7a1e-4a53-9a0c-b0117ace0001")
 G = 2.54
 
 
 def uid(*parts):
     return str(uuid.uuid5(NS, "/".join(str(p) for p in parts)))
+
+
+ROOT_UUID = uid("root", PROJECT)
 
 
 # ───────────────────────── S-Expressions ─────────────────────────

@@ -1,6 +1,6 @@
-r"""Autorouting mit Freerouting, danach Masseflächen auf der Unterseite und Füllen.
+"""Autorouting mit Freerouting; routet nach, solange Verbindungen offen bleiben.
 
-    "C:\Program Files\KiCad\10.0\bin\python.exe" gen/route.py [Durchläufe]
+Aufruf über das Platinenskript:  gen/pcb_lite.py route [Durchläufe]
 """
 import os
 import subprocess
@@ -8,13 +8,12 @@ import sys
 
 import pcbnew
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import zones  # noqa: E402
+import project_rules
+import zones
 
-ROOT = os.path.dirname(HERE)
-PCB = os.path.join(ROOT, "pressure_trace", "pressure_trace.kicad_pcb")
-OUT = os.path.join(ROOT, "build")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PCB = None      # Platinendatei, setzt das Platinenskript
+OUT = None      # Ordner für die Zwischendateien (DSN, SES), setzt das Platinenskript
 JAR = os.path.join(ROOT, "freerouting.jar")
 
 
@@ -28,7 +27,6 @@ def main():
     passes = sys.argv[1] if len(sys.argv) > 1 else "40"
     os.makedirs(OUT, exist_ok=True)
     dsn, ses = os.path.join(OUT, "board.dsn"), os.path.join(OUT, "board.ses")
-    import project_rules
     project_rules.main(route=True)
     board = pcbnew.LoadBoard(PCB)
     # Der Router arbeitet nicht deterministisch und lässt gelegentlich eine Verbindung aus.
@@ -60,6 +58,3 @@ def main():
     project_rules.main()
     print("Leiterbahnen:", len([t for t in board.GetTracks()]))
 
-
-if __name__ == "__main__":
-    main()

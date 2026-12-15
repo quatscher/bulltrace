@@ -1,4 +1,4 @@
-# Erzeugte Ausgaben (lassen sich mit gen/build.py und den PCB-Skripten neu erzeugen)
+# Erzeugte Ausgaben (lassen sich mit gen/build_lite.py und gen/pcb_lite.py neu erzeugen)
 build/
 __pycache__/
 
@@ -7,16 +7,10 @@ __pycache__/
 *.lck
 ~*
 fp-info-cache
-pressure_trace/pressure_trace-backups/
-pressure_trace/.history/
+lite/bulltrace_lite-backups/
+lite/.history/
 *-bak
 *.bak
-
-# Simulationsausgaben
-*.raw
-*.db
-signal_chain*.log
-signal_chain*.txt
 
 # Archive
 *.zip
@@ -25,11 +19,6 @@ logs/
 *.ses
 *.dsn
 ratsnest.txt
-
-# Hersteller-Simulationsmodelle (TI, nicht weiterverteilen): siehe sim/README.md
-sim/models/
-sim/*.txt
-sim/*.raw
 
 # PlatformIO-Zwischendateien
 .pio/

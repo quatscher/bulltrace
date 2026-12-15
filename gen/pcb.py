@@ -1,23 +1,14 @@
-"""Erzeugt die Leiterplatte aus gen/design.py + gen/placement.py.
+"""Baut die Leiterplatte aus einer Entwurfsbeschreibung (design_lite.py) und einer Platzierung.
 
-Aufruf (mit dem Python von KiCad!):
-    "C:\\Program Files\\KiCad\\10.0\\bin\\python.exe" gen/pcb.py [sizes]
-
-Schritte: leere 4-Lagen-Platine, Umriss, Footprints laden, Netze zuweisen,
-platzieren, Masse-/Versorgungsflächen anlegen. Geroutet wird in route.py.
+Schritte: leere 4-Lagen-Platine, Umriss, Footprints laden, Netze zuweisen, platzieren, Befestigungslöcher.
+Aufgerufen von pcb_lite.py (mit dem Python von KiCad); Flächen, Routing und Nacharbeit folgen dort.
 """
 import os
-import sys
 
 import pcbnew
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import design  # noqa: E402
-import kigen  # noqa: E402
+import kigen
 
-PROJECT_DIR = os.path.join(os.path.dirname(HERE), "pressure_trace")
-PCB = os.path.join(PROJECT_DIR, "pressure_trace.kicad_pcb")
 MM = pcbnew.FromMM
 
 
@@ -27,8 +18,7 @@ def vec(x, y):
 
 def load_fp(fp):
     lib, name = fp.split(":")
-    path = os.path.join(PROJECT_DIR, ".pretty") if lib == "pressure_trace" else os.path.join(kigen.FPDIR, lib + ".pretty")
-    f = pcbnew.FootprintLoad(path, name)
+    f = pcbnew.FootprintLoad(os.path.join(kigen.FPDIR, lib + ".pretty"), name)
     if f is None:
         raise RuntimeError("Footprint nicht ladbar: " + fp)
     f.SetFPID(pcbnew.LIB_ID(lib, name))
@@ -49,7 +39,9 @@ def courtyard_size(f):
     return pcbnew.ToMM(bb.GetWidth()), pcbnew.ToMM(bb.GetHeight()), pcbnew.ToMM(bb.GetCenter().x), pcbnew.ToMM(bb.GetCenter().y)
 
 
-def build(placement, outline=(120.0, 80.0), origin=(100.0, 60.0), holes=None):
+def build(design, placement, outline, origin=(100.0, 60.0), holes=None):
+    """design: Modul mit build() (liefert kigen.Design); placement: Referenz -> (x, y, Drehung, Seite);
+    outline: Breite und Höhe der Platine in mm."""
     d = design.build()
     d.compute_globals()
     board = pcbnew.CreateEmptyBoard()
@@ -118,7 +110,8 @@ def build(placement, outline=(120.0, 80.0), origin=(100.0, 60.0), holes=None):
     return board, d, nets, missing
 
 
-def sizes():
+def sizes(design):
+    """Hilfe beim Platzieren: Abmessungen der Bauteilflächen (Courtyard) aller verwendeten Footprints."""
     d = design.build()
     seen = {}
     for ref, (sheet, part) in sorted(d.refs.items()):
@@ -129,23 +122,3 @@ def sizes():
     for fp, (w, h, cx, cy) in sorted(seen.items()):
         print("%-78s %6.2f x %6.2f  Mitte (%5.2f, %5.2f)" % (fp, w, h, cx, cy))
 
-
-if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "sizes":
-        sizes()
-    else:
-        import placement
-        board, d, nets, missing = build(placement.PLACEMENT)
-        if missing:
-            print("NICHT PLATZIERT:", " ".join(missing))
-        import zones
-        zones.add(board, nets, tags=("In1",))
-        board.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
-        for f in board.GetFootprints():
-            t = f.Reference()
-            t.SetTextSize(pcbnew.VECTOR2I(MM(0.8), MM(0.8)))
-            t.SetTextThickness(MM(0.1))
-        pcbnew.SaveBoard(PCB, board)
-        import project_rules
-        project_rules.main()   # SaveBoard schreibt die Projektdatei neu, Regeln danach setzen
-        print("gespeichert:", PCB)

@@ -8,11 +8,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import kigen  # noqa: E402
-
-kigen.PROJECT = "bulltrace_lite"
-kigen.ROOT_UUID = kigen.uid("root", "bulltrace_lite")
 import design_lite  # noqa: E402
+import kigen  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 PROJECT_DIR = os.path.join(ROOT, "lite")

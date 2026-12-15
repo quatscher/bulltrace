@@ -39,7 +39,7 @@ KP="/c/Program Files/KiCad/10.0/bin/python.exe"
 - Der Eingang verträgt bei Verstärkung ≥ 8 höchstens AVDD − 1,8 V = 1,2 V. Deshalb bekommt jede Brücke über 200 Ω
   nur etwa 1,85 V; ihre Mittenspannung liegt bei 0,92 V.
 - Erwartetes Signal einer Gewehrpatrone (≈ 740 µε): 0,7 mV → Signal-Rausch-Abstand etwa 200:1 bei 31 kSPS,
-  etwa 125:1 bei 62 kSPS. Das ist rund zehnmal schlechter als beim großen Entwurf, für einen ersten Abgleich aber brauchbar.
+  etwa 125:1 bei 62 kSPS. Das ist rund zehnmal schlechter als beim großen Entwurf (nicht gebaut, Zweig `full-design`), für einen ersten Abgleich aber brauchbar.
 - Der Wandler hat nur eine interne Referenz. Kanal 2 misst deshalb die Brückenspannung 1 mit; die Firmware teilt
   Signal durch Speisung. Die Brückenspannung 2 wird seit r2 nicht mehr gemessen (Kanal 3 gehört der Piezofolie);
   die Firmware rechnet für Kanal 2 mit der Brückenspannung 1. Damit beide gleich sind, trägt die Speisung 2 dieselbe

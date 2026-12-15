@@ -1,70 +1,27 @@
-"""Nacharbeit nach dem Autorouting:
+"""Arbeitsschritte an der Leiterplatte vor und nach dem Autorouting; aufgerufen von pcb_lite.py.
 
-1. Kupferflächen für die stromführenden Netze der Wandler und Regler (breite, kurze Verbindungen)
-2. Durchkontaktierung jedes SMD-Massepads zur Massefläche (Innenlage 1)
-3. Masseflächen auf der Unterseite, alle Flächen füllen
+- stitch: jedes SMD-Massepad bekommt eine Durchkontaktierung zur Massefläche (vor dem Routing)
+- add_pours: Kupferflächen für stromführende Netze
+- remove_dangling: Leiterbahnstummel entfernen
+- place_refs: Bauteilbezeichner im Bestückungsdruck setzen
 
-    "C:\\Program Files\\KiCad\\10.0\\bin\\python.exe" gen/post.py
+Netze und Flächen setzt das Platinenskript.
 """
 import math
-import os
-import sys
 
 import pcbnew
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import zones  # noqa: E402
+import zones
 
-ROOT = os.path.dirname(HERE)
-PCB = os.path.join(ROOT, "pressure_trace", "pressure_trace.kicad_pcb")
 MM, TOMM = pcbnew.FromMM, pcbnew.ToMM
 OX, OY = zones.ORIGIN
 
-# (Netz, Bauteile deren Pads dieses Netzes die Fläche aufspannen)
-POURS = [
-    ("BST_SW", ["L1", "U2", "R7", "C6"]),
-    ("+VSYS", ["L1", "C3", "C4", "U2"]),
-    ("+5V_DIG", ["U2", "C8", "C9", "C10", "C12"]),
-    ("+5V_DIG", ["U4", "C17"]),
-    ("PN_INP", ["L2", "D3", "U4"]),
-    ("+12V_RAW", ["D3", "C24", "C25"]),
-    ("PN_OUTN", ["L3", "D4", "U4"]),
-    ("-12V_RAW", ["D4", "C26", "C27"]),
-    ("LDO_P_IN", ["FB1", "C28", "U5"]),
-    ("+12V_CLEAN", ["U5", "C32"]),
-    ("LDO_N_IN", ["FB2", "C29", "U6"]),
-    ("-12V_CLEAN", ["U6", "C33"]),
-    ("CHG_VCC", ["R3", "C1", "U1"]),
-    ("+VBAT", ["U1", "C2"]),
-    ("+3V3", ["U3", "C14", "C15"]),
-]
+GND = ("GND",)      # Massenetze, deren SMD-Pads durchkontaktiert werden
+WIDE = ()           # Netze mit breiten Bahnen: an ihren Pads bleibt mehr Abstand
+POURS = []          # (Netz, Bauteile, deren Pads dieses Netzes die Fläche aufspannen)
 
 VIA_D, VIA_DRILL, CLR, STUB_W = 0.6, 0.3, 0.2, 0.3
 STUB_CLR = 0.16   # Abstand der Stichleitung zu fremdem Kupfer (Regel: 0,15 mm)
-# Massepins, die direkt unter dem Gehäuse an die Kühlfläche (Exposed Pad) desselben ICs gehen
-TO_EP = [("U5", "8", "11"), ("U4", "9", "25"), ("U4", "11", "25"), ("U4", "2", "25"), ("U4", "3", "25"), ("U4", "19", "25")]
-GND = ("AGND", "DGND")
-WIDE = ("+VSYS", "+VBAT", "BAT_RAW")
-
-
-def point_in_poly(x, y, poly):
-    inside = False
-    n = len(poly)
-    for i in range(n):
-        x1, y1 = poly[i]
-        x2, y2 = poly[(i + 1) % n]
-        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
-            inside = not inside
-    return inside
-
-
-def dist_poly_edge(x, y, poly):
-    best = 1e9
-    n = len(poly)
-    for i in range(n):
-        best = min(best, dist_seg(x, y, poly[i][0], poly[i][1], poly[(i + 1) % n][0], poly[(i + 1) % n][1]))
-    return best
 
 
 def dist_seg(px, py, x1, y1, x2, y2):
@@ -175,28 +132,14 @@ def _track(board, a, b, width, net):
 
 
 def stitch(board):
-    skip = set()
-    for ref, pin, ep in TO_EP:
-        f = board.FindFootprintByReference(ref)
-        a = [p for p in f.Pads() if p.GetNumber() == pin][0]
-        dx = f.GetPosition().x - a.GetPosition().x
-        dy = f.GetPosition().y - a.GetPosition().y
-        if abs(dx) > abs(dy):
-            end = pcbnew.VECTOR2I(a.GetPosition().x + (MM(0.9) if dx > 0 else -MM(0.9)), a.GetPosition().y)
-        else:
-            end = pcbnew.VECTOR2I(a.GetPosition().x, a.GetPosition().y + (MM(0.9) if dy > 0 else -MM(0.9)))
-        _track(board, a.GetPosition(), end, 0.2, a.GetNet())   # gerade nach innen bis auf die Kühlfläche
-        if ref != "U5":
-            skip.add((ref, pin))
     ob = Obstacles(board)
-    analog = [(OX + x, OY + y) for x, y in zones.ANALOG]
     w, h = zones.BOARD_W, zones.BOARD_H
     added, failed = 0, []
     dirs = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(0, 360, 15)]
     for f in board.GetFootprints():
         for p in f.Pads():
             net = p.GetNetname()
-            if net not in GND or p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD or (f.GetReference(), p.GetNumber()) in skip:
+            if net not in GND or p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD:
                 continue
             px, py = TOMM(p.GetPosition().x), TOMM(p.GetPosition().y)
             bb = p.GetBoundingBox()
@@ -210,9 +153,6 @@ def stitch(board):
                 for dx, dy in dirs:
                     x, y = px + dx * dist, py + dy * dist
                     if not (OX + 0.8 < x < OX + w - 0.8 and OY + 0.8 < y < OY + h - 0.8):
-                        continue
-                    in_analog = point_in_poly(x, y, analog)
-                    if in_analog != (net == "AGND") or dist_poly_edge(x, y, analog) < 0.8:
                         continue
                     if dist_rect(x, y, own) < VIA_D / 2 + 0.1:
                         continue
@@ -238,47 +178,6 @@ def stitch(board):
             if not done:
                 failed.append("%s.%s" % (f.GetReference(), p.GetNumber()))
     print("Masse-Durchkontaktierungen:", added, "| ohne Platz:", " ".join(failed) or "-")
-
-
-def _pad(board, ref, num):
-    return [p for p in board.FindFootprintByReference(ref).Pads() if p.GetNumber() == num][0]
-
-
-def hand_tracks(board):
-    """Verbindungen, die der Autorouter nicht verlässlich legt. Sie werden VOR dem Routing gesetzt,
-    damit der Router sie respektiert und den Platz nicht anderweitig belegt."""
-    # TPS61088: Pins 1 (VCC) und 10 (SS) an den Stirnseiten, Akku-Eingang Spule -> Eingangskondensator
-    for ra, pa, rb, pb, width in (("C5", "1", "U2", "1", 0.2), ("U2", "10", "C7", "1", 0.2),
-                                  ("U2", "13", "U2", "12", 0.2), ("L1", "1", "C3", "1", 1.0)):
-        a, b = _pad(board, ra, pa), _pad(board, rb, pb)
-        _track(board, a.GetPosition(), b.GetPosition(), width, a.GetNet())
-    # VIN-Pin 9 (nur IC-Versorgung, kleiner Strom) an seinen Abblockkondensator C4, und C4 an C3
-    vsys = board.FindNet("+VSYS")
-    c4, c3, p9 = _pad(board, "C4", "1").GetPosition(), _pad(board, "C3", "1").GetPosition(), _pad(board, "U2", "9").GetPosition()
-    def P(x, y):
-        return pcbnew.VECTOR2I(MM(x), MM(y))
-    xa = TOMM(p9.x) - 0.15
-    for a, b, w in ((c4, P(xa, TOMM(c4.y) - 0.8), 0.25), (P(xa, TOMM(c4.y) - 0.8), P(xa, TOMM(p9.y) + 0.65), 0.25),
-                    (P(xa, TOMM(p9.y) + 0.65), p9, 0.25),
-                    (c3, P(TOMM(c3.x), TOMM(c3.y) + 1.6), 0.4), (P(TOMM(c3.x), TOMM(c3.y) + 1.6), P(TOMM(c4.x), TOMM(c3.y) + 1.6), 0.4),
-                    (P(TOMM(c4.x), TOMM(c3.y) + 1.6), c4, 0.4)):
-        _track(board, a, b, w, vsys)
-    # Bootstrap-Kondensator C6 an Pin 8
-    c6, p8 = _pad(board, "C6", "1").GetPosition(), _pad(board, "U2", "8").GetPosition()
-    knee = P(TOMM(p8.x) - 0.75, TOMM(p8.y))
-    _track(board, c6, knee, 0.2, _pad(board, "C6", "1").GetNet())
-    _track(board, knee, p8, 0.2, _pad(board, "C6", "1").GetNet())
-    # MODE/NC-Pins 12, 13 des TPS61088 an die benachbarte Masse-Durchkontaktierung
-    p12 = _pad(board, "U2", "12")
-    pos = p12.GetPosition()
-    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == "DGND"]
-    near = min(vias, key=lambda v: (v.GetPosition().x - pos.x) ** 2 + (v.GetPosition().y - pos.y) ** 2)
-    _track(board, pos, near.GetPosition(), 0.2, p12.GetNet())
-    # SET-Pin des LT3094 zum SET-Kondensator: schmale Bahn zwischen Masse-Durchkontaktierung und Pin 7
-    setnet = board.FindNet("LDO_N_SET")
-    pts = [(159.45, 94.675), (159.7, 94.76), (160.9, 94.76), (161.975, 94.775)]
-    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
-        _track(board, pcbnew.VECTOR2I(MM(x1), MM(y1)), pcbnew.VECTOR2I(MM(x2), MM(y2)), 0.15, setnet)
 
 
 def remove_dangling(board):
@@ -343,44 +242,3 @@ def place_refs(board, reserved=()):
             hidden += 1
     print("Bezeichner platziert:", len(placed) - len(reserved), "| ausgeblendet:", hidden)
 
-
-def main():
-    step = sys.argv[1] if len(sys.argv) > 1 else "finish"
-    if step == "finish":
-        # Stummel in einem eigenen Prozess entfernen: nach dem Loeschen von Bahnen liefert pcbnew
-        # im selben Prozess ungueltige Objekte.
-        import subprocess
-        subprocess.run([sys.executable, os.path.abspath(__file__), "clean"], check=True)
-    board = pcbnew.LoadBoard(PCB)
-    if step == "clean":
-        remove_dangling(board)
-        pcbnew.SaveBoard(PCB, board)
-        return
-    if step == "stitch":
-        stitch(board)
-        hand_tracks(board)
-    else:
-        add_pours(board)
-        place_refs(board)
-        nets = {n: board.FindNet(n) for n in GND}
-        zones.add(board, nets, tags=("B",))
-        # Unbeschaltete Pins bekommen dieselben Platzhalter-Netze wie im Schaltplan (für den Schaltplan-Abgleich)
-        import kigen
-        for name, nodes in kigen.read_kicad_netlist(os.path.join(ROOT, "build", "netlist.net")).items():
-            if not name.startswith("unconnected-"):
-                continue
-            ni = pcbnew.NETINFO_ITEM(board, name)
-            board.Add(ni)
-            for node in nodes:
-                ref, pin = node.split(".", 1)
-                for p in board.FindFootprintByReference(ref).Pads():
-                    if p.GetNumber() == pin and p.GetNetname() == "":
-                        p.SetNet(ni)
-    zones.fill(board)
-    pcbnew.SaveBoard(PCB, board)
-    import project_rules
-    project_rules.main()
-
-
-if __name__ == "__main__":
-    main()

@@ -1,17 +1,15 @@
-"""Schreibt JLCPCB-taugliche Design-Regeln und Netzklassen in pressure_trace.kicad_pro."""
+"""Schreibt JLCPCB-taugliche Design-Regeln und Netzklassen in die KiCad-Projektdatei der Platine.
+
+Welche Netze in welche Klasse gehören, setzt das Platinenskript (pcb_lite.py).
+"""
 import copy
 import json
-import os
 
-PRO = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pressure_trace", "pressure_trace.kicad_pro")
-
-HIGH = ["+VBAT", "BAT_RAW", "+VSYS"]                                  # bis ca. 3 A
-MEDIUM = ["+5V_DIG", "+3V3", "+VBUS", "TEENSY_VIN"]        # bis ca. 1 A
-SEVERITIES = {}     # zusaetzliche Regel-Einstufungen einer Platine (pcb_lite.py)
-POWER = ["CHG_VCC", "+3V3_ADC", "BST_SW",   # CHG_VCC: Hauptstrom laeuft ueber die Kupferflaeche R3-C1-U1
-         "PN_INP", "PN_OUTN",
-         "+12V_RAW", "-12V_RAW", "LDO_P_IN", "LDO_N_IN", "+12V_CLEAN", "-12V_CLEAN", "TEENSY_VIN",
-         "AGND", "DGND", "GND_STAR", "+5V_A", "+3V3_A", "+5V_BRIDGE", "+4V096_REF"]
+PRO = None          # Projektdatei (.kicad_pro)
+HIGH = []           # Netze der Klasse HighCurrent: 1,0 mm (bis ca. 3 A)
+MEDIUM = []         # Netze der Klasse Medium: 0,5 mm (bis ca. 1 A)
+POWER = []          # Netze der Klasse Power: 0,3 mm
+SEVERITIES = {}     # zusaetzliche Regel-Einstufungen der Platine
 
 
 def main(route=False):
@@ -43,6 +41,3 @@ def main(route=False):
         json.dump(d, fh, indent=2)
     print("Regeln geschrieben")
 
-
-if __name__ == "__main__":
-    main()
