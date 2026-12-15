@@ -102,14 +102,77 @@ check('nachgebildeter Schuss: Breite 0,5–1,5 ms', a.k1.width_ms > 0.5 && a.k1.
 check('nachgebildeter Schuss: Dehnung passt zur Spitze', near(a.strain_ue, 4 * a.k1.peak / (2.1 * a.exc_V), 1e-9), a.strain_ue);
 check('nachgebildeter Schuss: Druck passt zur Dehnung', near(a.pressure_bar, BT.pressureFromStrain(a.strain_ue, 205000, 30, 12), 1e-9), a.pressure_bar);
 check('nachgebildeter Schuss: Kanal 2 und Piezo erkannt', a.k2.connected && a.pz.connected && a.k2.tPeak_ms > a.k1.tPeak_ms, a.k2.tPeak_ms + ' / ' + a.k1.tPeak_ms);
-check('nachgebildeter Schuss: Folie schlägt nach oben aus', a.pz.sign === 1 && a.pz.extreme === a.pz.peak && a.hasPressure, a.pz.sign);
+check('nachgebildeter Schuss: Folie schlägt nach oben aus', a.pz.sign === 1 && a.pz.extreme === a.pz.max && a.hasPressure, a.pz.sign);
+check('nachgebildeter Schuss: die Spitze ist der Scheitel der Ausgleichskurve, nicht der höchste Einzelwert', a.k1.peak < a.k1.max && a.k1.peak > a.k1.smooth[a.k1.iPeak] &&
+  a.k1.tPeak_ms >= -0.1 && a.k1.tPeak_ms <= 0.8 && !a.k1.outside, [a.k1.smooth[a.k1.iPeak], a.k1.peak, a.k1.max, a.k1.tPeak_ms]);
+const arc = a.fitCurve();
+check('nachgebildeter Schuss: Ausgleichskurve zum Zeichnen', arc.t_ms.length === 49 && near(arc.t_ms[24], a.k1.tPeak_ms, 1e-12) && near(arc.t_ms[48] - arc.t_ms[0], 0.384, 1e-9) &&
+  near(Math.max(...arc.uV), a.k1.peak, 0.5) &&Math.abs(arc.tTop_ms - a.k1.tPeak_ms) <= 0.1 && arc.i === a.k1.iPeak, [arc.t_ms.length, Math.max(...arc.uV), a.k1.peak]);
+
+// ---- Lesung der Spitze ----
+// Ein Polynom 4. Grades trifft die Ausgleichskurve genau: Scheitel 300 µV, 37 µs nach der Abtastung i0
+[15625, 31250, 62500].forEach(rate => {
+  const dt = 1e6 / rate, i0 = 40, v = new Float64Array(81);
+  for (let i = 0; i < v.length; i++) { const u = ((i - i0) * dt - 37) / 200; v[i] = 300 - 40 * u * u - 25 * u * u * u + 12 * u * u * u * u; }
+  const f = BT.fitPeak(v, rate, i0);
+  check('Spitze: Polynom wird getroffen, ' + rate + ' je s', !!f && near(f.value, 300, 1e-9) && f.offset_us === 37 && near(f.span_us, 192, 1e-9), f && [f.value, f.offset_us, f.span_us]);
+  const n = Math.floor(200e-6 * rate);
+  check('Spitze: keine Lesung, wenn die Werte nicht in der Aufnahme liegen, ' + rate + ' je s', BT.fitPeak(v, rate, n - 1) === null && BT.fitPeak(v, rate, v.length - n) === null &&
+    BT.fitPeak(v, rate, n) !== null && BT.fitPeak(v, rate, v.length - n - 1) !== null);
+});
+// Eine gerechnete Aufnahme (nur Grundrechenarten und ganze Zufallszahlen, damit jede Sprache bitgleiche Werte
+// bekommt). Die Sollwerte stammen aus einer zweiten, unabhaengigen Umsetzung derselben Vorschrift in Python.
+function reference(rate, seed) {
+  const pre = Math.floor(0.020 * rate), post = Math.floor(0.060 * rate), dt = 1e6 / rate, n = pre + post;
+  const cap = { header: { rate_sps: rate, samples: n, pre: pre }, t_us: new Float64Array(n), k1_uV: new Float64Array(n), k2_uV: new Float64Array(n).fill(-2590),
+                exc_V: new Float64Array(n), pz_mV: new Float64Array(n).fill(-0.38) };
+  for (let i = 0; i < n; i++) {
+    const t_us = (i - pre) * dt, x = (t_us / 1000 - -0.15) / 0.326;
+    let p = 0;
+    if (x > 0) { const d = 1 + x * x; p = 8 * (x * x * x) / (d * d * d); }
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    const noise = (seed / 4294967296 - 0.5) * 40;
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    cap.t_us[i] = t_us;
+    cap.k1_uV[i] = -2710 - 310 * p + noise;
+    cap.exc_V[i] = 1.8512 + (seed / 4294967296 - 0.5) * 0.0004;
+  }
+  return cap;
+}
+[{ rate: 15625, n: 1249, baseline: -2709.9695881735533, exc: 1.8511968369774339, i0: 315, smooth: 308.2975811606695, peak: 319.59504096995227, offset: 3,
+   rise: 0.23233381279831342, width: 0.49997466377796995, bar: 2234.9923152418414, single: 314.0801045555254 },
+ { rate: 31250, n: 2500, baseline: -2710.1885797735304, exc: 1.8511994260597406, i0: 631, smooth: 296.3405042489708, peak: 303.10286085120663, offset: -3,
+   rise: 0.20324365391049576, width: 0.49520667713749816, bar: 2135.361998700383, single: 312.3357497039815 },
+ { rate: 62500, n: 5000, baseline: -2710.3850704152137, exc: 1.8511993648708323, i0: 1261, smooth: 297.7917597782412, peak: 310.04865511042533, offset: -2,
+   rise: 0.19847584723514589, width: 0.5268170786757379, bar: 2177.3209114524666, single: 320.07754179421863 }
+].forEach(want => {
+  const r = BT.analyse(reference(want.rate, 20261204), { k: 2.1, E: 205000, nu: 0.29, bore_mm: 7.82, outer_mm: 30, inner_mm: 12, case_wall_mm: 0.5 });
+  const rel = (got, soll) => Math.abs(got / soll - 1) < 1e-9;
+  check('Vergleichsaufnahme ' + want.rate + ' je s: Ruhepegel (Median) und Brückenspannung vor −1 ms', r.n === want.n && rel(r.k1.baseline, want.baseline) && rel(r.exc_V, want.exc),
+    [r.n, r.k1.baseline, r.exc_V]);
+  check('Vergleichsaufnahme ' + want.rate + ' je s: Stelle und Höhe der Spitze', r.ok && r.k1.iPeak === want.i0 && rel(r.k1.smooth[r.k1.iPeak], want.smooth) && rel(r.k1.peak, want.peak) &&
+    r.k1.fit.offset_us === want.offset && rel(r.k1.max, want.single), [r.k1.iPeak, r.k1.smooth[r.k1.iPeak], r.k1.peak, r.k1.fit.offset_us, r.k1.max, r.reasons.join('|')]);
+  check('Vergleichsaufnahme ' + want.rate + ' je s: Anstieg und Breite der geglätteten Kurve', rel(r.k1.rise_ms, want.rise) && rel(r.k1.width_ms, want.width), [r.k1.rise_ms, r.k1.width_ms]);
+  check('Vergleichsaufnahme ' + want.rate + ' je s: Druck', rel(r.pressure_bar, want.bar), r.pressure_bar);
+});
+// Die Spitze wird nur im Fenster nach der Auslösung gelesen; liegt die Kurve woanders, sagt das Programm es
+const moved = reference(31250, 20261204);
+moved.k1_uV = Float64Array.from(moved.k1_uV, (v, i) => moved.k1_uV[Math.max(0, i - 100)]);       // 3,2 ms später
+const late = BT.analyse(moved, {});
+check('Spitze außerhalb des Fensters wird gemeldet', !late.ok && late.k1.outside && /^Die höchste Stelle von Kanal 1 liegt nicht zwischen −0,1 und 0,8 ms/.test(late.reasons.join('|')) &&
+  !BT.analyse(reference(31250, 20261204), {}).k1.outside, late.reasons.join('|'));
+const cut = reference(31250, 20261204);
+['t_us', 'k1_uV', 'k2_uV', 'exc_V', 'pz_mV'].forEach(k => { cut[k] = cut[k].slice(0, 634); });      // endet 3 Abtastungen nach der Stelle der Spitze
+const short = BT.analyse(cut, { outer_mm: 30, inner_mm: 12 });
+check('keine ersatzweise Lesung, wenn die Aufnahme an der Spitze endet', !short.ok && !short.k1.clear && isNaN(short.k1.peak) && isNaN(short.pressure_bar) &&
+  short.k1.rise_ms === null && short.fitCurve().t_ms.length === 0, [short.k1.peak, short.pressure_bar]);
 // ---- Waffe mit Geschossdurchmesser und Hülse: Längszug und Anteil der Hülse ----
 const gun = { k: 2.1, E: 205000, nu: 0.29, bore_mm: 7.82, outer_mm: 30, inner_mm: 12, case_wall_mm: 0.5 };
 const g = BT.analyse(c, gun);
 const wall = BT.pressureFromStrain(g.strain_ue, 205000, 30, 12, 0.29, BT.axialShare(gun));
 check('mit Hülse: Spitze = Wanddruck + Anteil der Hülse', near(g.caseShare_bar, 350 * 0.5 / 5.75 * 10, 1e-9) && near(g.pressure_bar, wall + g.caseShare_bar, 1e-6) && wall > a.pressure_bar,
   [g.pressure_bar, wall, g.caseShare_bar]);
-const iPk = g.k1.signal.indexOf(g.k1.peak);
+const iPk = g.k1.iPeak;
 check('mit Hülse: Zuschlag nur, solange die Hülse anliegt', near(g.toPressure(g.k1.peak, iPk) - g.toPressure(g.k1.peak), g.caseShare_bar, 1e-9) &&
   near(g.toPressure(g.k1.signal[5], 5), wall * g.k1.signal[5] / g.k1.peak, 1e-6) && g.toPressure(0, iPk - 2) > 0.9 * g.caseShare_bar, g.toPressure(g.k1.signal[5], 5));
 check('ohne Wandstärke kein Zuschlag', a.caseShare_bar === 0 && BT.analyse(real, gun).caseShare_bar === 0);

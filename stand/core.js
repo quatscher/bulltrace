@@ -19,6 +19,12 @@
   var DEFAULTS = { k: 2.1, E: 205000, nu: 0.29, case_yield: 350 };
   // Brueckenspannung mit angeschlossenem Messstreifen (etwa 1,85 V); ohne Streifen sind es etwa 2,24 V
   var EXC_MIN_V = 1.6, EXC_MAX_V = 2.1;
+  // Lesung der Spitze, in Mikrosekunden (siehe "Wie die Spitze gelesen wird" in README.md):
+  var BASE_END_US = -1000;                      // Ruhepegel, Rauschen, Brueckenspannung: alles vor 1 ms vor der Ausloesung
+  var SMOOTH_US = 160;                          // gleitendes Mittel: Stelle der Spitze, Anstieg und Breite
+  var PEAK_FROM_US = -100, PEAK_TO_US = 800;    // dort wird die Spitze von Kanal 1 gesucht
+  var FIT_US = 200, FIT_DEGREE = 4;             // Polynom durch die Werte bis 200 µs neben der Stelle der Spitze
+  var FIT_SEARCH_US = 100;                      // sein hoechster Punkt wird bis 100 µs neben ihr gesucht
   // Abtastraten des Geraets: Befehl "rate <arg>", Ueberabtastung, erwartetes Rauschen der Brueckenkanaele
   // und des Piezokanals (Verstaerkung 1) laut Datenblatt
   var RATES = [
@@ -168,10 +174,83 @@
     for (var i = from; i < to; i++) s += (a[i] - m) * (a[i] - m);
     return to > from ? Math.sqrt(s / (to - from)) : 0;
   }
-  // Zeitpunkt, an dem y (ansteigend zwischen i und i+1) den Wert level kreuzt
-  function crossing(t, y, i, level) {
-    var d = y[i + 1] - y[i];
-    return d === 0 ? t[i] : t[i] + (level - y[i]) / d * (t[i + 1] - t[i]);
+  function median(a, from, to) {
+    var s = Float64Array.from(Array.prototype.slice.call(a, from, to)).sort(), m = s.length >> 1;
+    return !s.length ? 0 : s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  // Zeitpunkt, an dem y zuletzt vor der Stelle i steigend den Wert level kreuzt, linear zwischen zwei Abtastungen;
+  // null, wenn y davor nie unter level liegt
+  function crossUp(t, y, level, i) {
+    var j = i;
+    while (j > 0 && y[j] >= level) j--;
+    if (y[j] >= level || j + 1 >= y.length) return null;
+    return t[j] + (level - y[j]) / (y[j + 1] - y[j]) * (t[j + 1] - t[j]);
+  }
+  // Zeitpunkt, an dem y zuerst nach der Stelle i fallend den Wert level kreuzt; null, wenn y danach nie darunter liegt
+  function crossDown(t, y, level, i) {
+    var j = i, last = y.length - 1;
+    while (j < last && y[j + 1] >= level) j++;
+    if (j >= last) return null;
+    return t[j] + (y[j] - level) / (y[j] - y[j + 1]) * (t[j + 1] - t[j]);
+  }
+  // Gleitendes Mittel ueber SMOOTH_US, um jede Stelle zentriert und an den Enden der Aufnahme gekappt. Die Breite
+  // ist SMOOTH_US mal Abtastrate, gerundet; gemittelt wird ueber die halbe Breite (abgerundet) nach beiden Seiten:
+  // 3, 5 und 11 Abtastungen bei 15,6, 31,25 und 62,5 kSPS
+  function smooth(y, rate) {
+    var h = Math.max(1, Math.round(SMOOTH_US * 1e-6 * rate)) >> 1, n = y.length, out = new Float64Array(n);
+    for (var i = 0; i < n; i++) out[i] = mean(y, Math.max(0, i - h), Math.min(n - 1, i + h) + 1);
+    return out;
+  }
+  // Hoehe der Spitze an der Stelle i0: Polynom 4. Grades durch die ungeglaetteten Werte von i0 − n bis i0 + n
+  // (n = Abtastungen in 200 µs, abgerundet: 3, 6 und 12), kleinste Quadrate ueber x = Abstand / 200 µs; die Spitze
+  // ist sein groesster Wert im 1-µs-Raster bis 100 µs neben i0. Liefert {value, offset_us, coef, span_us} (Hoehe,
+  // ihre Lage gegen i0, das Polynom ueber x, halbe Breite der benutzten Werte) oder null, wenn die Werte dafuer
+  // nicht in der Aufnahme liegen: dann gibt es keine Lesung, auch keine ersatzweise.
+  function fitPeak(v, rate, i0) {
+    var q = FIT_US * 1e-6 * rate, n = Math.floor(q), m = FIT_DEGREE + 1, r, c, k;
+    if (!(n >= 1) || 2 * n + 1 < m || i0 - n < 0 || i0 + n >= v.length) return null;
+    var s = [], b = [], a = [], coef = [];
+    for (k = 0; k <= 2 * FIT_DEGREE; k++) s.push(0);
+    for (k = 0; k < m; k++) b.push(0);
+    for (var j = -n; j <= n; j++) {
+      var x = j / q, p = 1;
+      for (k = 0; k <= 2 * FIT_DEGREE; k++) {
+        s[k] += p;
+        if (k < m) b[k] += p * v[i0 + j];
+        p *= x;
+      }
+    }
+    // Normalgleichungen (5 × 5), Gauss mit Spaltenpivot
+    for (r = 0; r < m; r++) {
+      a.push([]);
+      for (c = 0; c < m; c++) a[r].push(s[r + c]);
+      a[r].push(b[r]);
+    }
+    for (c = 0; c < m; c++) {
+      var piv = c;
+      for (r = c + 1; r < m; r++) if (Math.abs(a[r][c]) > Math.abs(a[piv][c])) piv = r;
+      var row = a[c]; a[c] = a[piv]; a[piv] = row;
+      for (r = c + 1; r < m; r++) {
+        var f = a[r][c] / a[c][c];
+        for (k = c; k <= m; k++) a[r][k] -= f * a[c][k];
+      }
+    }
+    for (r = m - 1; r >= 0; r--) {
+      var rest = 0;
+      for (c = r + 1; c < m; c++) rest += a[r][c] * coef[c];
+      coef[r] = (a[r][m] - rest) / a[r][r];       // coef[k] gehoert zu x hoch k
+    }
+    var best = -Infinity, at = 0;
+    for (k = -FIT_SEARCH_US; k <= FIT_SEARCH_US; k++) {
+      var y = polyAt(coef, k / FIT_US);
+      if (y > best) { best = y; at = k; }
+    }
+    return isFinite(best) ? { value: best, offset_us: at, coef: coef, span_us: n / q * FIT_US } : null;
+  }
+  function polyAt(coef, x) {
+    var y = 0;
+    for (var c = coef.length - 1; c >= 0; c--) y = y * x + coef[c];
+    return y;
   }
 
   // Dehnung in µε aus dem Brueckensignal einer Viertelbruecke: ε = 4 · ΔU / (k · U_Speisung)
@@ -207,51 +286,70 @@
     return (s.case_yield > 0 ? s.case_yield : DEFAULTS.case_yield) * t / r * 10;
   }
 
-  // Kennwerte eines Kanals: Ruhepegel aus dem Vorlauf, Spitze, Anstiegszeit 10-90 %, Breite bei halber Hoehe.
+  // Kennwerte eines Kanals aus dem Vorlauf (die Abtastungen vor baseEnd): Ruhepegel (Median) und Rauschen
+  // (Streuung), dazu das Signal ab Ruhepegel mit seinem hoechsten und tiefsten Einzelwert.
   // sign = -1 fuer die Brueckenkanaele (Dehnung ergibt negative Spannung), +1 fuer den Piezokanal.
-  function channelStats(t_ms, raw, sign, baseEnd) {
-    var n = raw.length;
-    var base = mean(raw, 0, baseEnd);
-    var noise = rms(raw, 0, baseEnd, base);
-    var sig = new Float64Array(n);
-    var iPeak = 0, iMin = 0;
+  function channelStats(raw, sign, baseEnd) {
+    var n = raw.length, base = median(raw, 0, baseEnd);
+    var sig = new Float64Array(n), iMax = 0, iMin = 0;
     for (var i = 0; i < n; i++) {
       sig[i] = sign * (raw[i] - base);
-      if (sig[i] > sig[iPeak]) iPeak = i;
+      if (sig[i] > sig[iMax]) iMax = i;
       if (sig[i] < sig[iMin]) iMin = i;
     }
-    var out = { baseline: base, noise: noise, signal: sig, peak: sig[iPeak], tPeak_ms: t_ms[iPeak], iPeak: iPeak,
-                min: sig[iMin], rise_ms: null, width_ms: null, clear: sig[iPeak] > 5 * noise && sig[iPeak] > 0 };
-    if (!out.clear) return out;
-    var p = out.peak, i10 = -1, i90 = -1, j;
-    for (j = iPeak; j > 0; j--) {
-      if (i90 < 0 && sig[j - 1] < 0.9 * p) i90 = j - 1;
-      if (sig[j - 1] < 0.1 * p) { i10 = j - 1; break; }
-    }
-    if (i10 >= 0 && i90 >= 0) out.rise_ms = crossing(t_ms, sig, i90, 0.9 * p) - crossing(t_ms, sig, i10, 0.1 * p);
-    var a = -1, b = -1;
-    for (j = iPeak; j > 0; j--) if (sig[j - 1] < 0.5 * p) { a = j - 1; break; }
-    for (j = iPeak; j < n - 1; j++) if (sig[j + 1] < 0.5 * p) { b = j; break; }
-    if (a >= 0 && b >= 0) out.width_ms = crossing(t_ms, sig, b, 0.5 * p) - crossing(t_ms, sig, a, 0.5 * p);
-    return out;
+    return { baseline: base, noise: rms(raw, 0, baseEnd, mean(raw, 0, baseEnd)), signal: sig, max: sig[iMax], min: sig[iMin] };
+  }
+  // Lesung eines Brueckenkanals, ergaenzt st. Die Stelle der Spitze (iPeak) ist der hoechste Punkt des ueber
+  // 160 µs geglaetteten Signals zwischen den Abtastungen from und to. Die Hoehe (peak) liest fitPeak dort aus den
+  // ungeglaetteten Werten: das Mittel flacht die Kuppe ab (bei .223 Rem. um rund 3 %), der hoechste Einzelwert
+  // liegt durch das Rauschen zu hoch. Anstieg 10-90 % und Breite bei halber Hoehe gelten fuer die geglaettete
+  // Kurve und ihre eigene Hoehe. Ohne Lesung ist peak NaN und clear false.
+  function readPeak(st, t_ms, rate, from, to) {
+    var g = smooth(st.signal, rate), i0 = from;
+    for (var i = from + 1; i <= to; i++) if (g[i] > g[i0]) i0 = i;
+    var fit = from >= 0 && to >= from ? fitPeak(st.signal, rate, i0) : null;
+    st.smooth = g;
+    st.iPeak = Math.max(0, i0);
+    st.tPeak_ms = t_ms[st.iPeak];
+    st.fit = fit;
+    st.peak = fit ? fit.value : NaN;
+    st.rise_ms = st.width_ms = null;
+    st.clear = st.peak > 5 * st.noise && st.peak > 0 && g[i0] > 0;
+    if (!st.clear) return st;
+    var top = g[i0];
+    var up10 = crossUp(t_ms, g, 0.1 * top, i0), up90 = crossUp(t_ms, g, 0.9 * top, i0);
+    var up50 = crossUp(t_ms, g, 0.5 * top, i0), down50 = crossDown(t_ms, g, 0.5 * top, i0);
+    if (up10 !== null && up90 !== null) st.rise_ms = up90 - up10;
+    if (up50 !== null && down50 !== null) st.width_ms = down50 - up50;
+    return st;
   }
 
   // Auswertung einer Aufnahme. settings: die Waffe mit k, E, nu, axial, bore_mm, outer_mm, inner_mm, case_wall_mm,
   // case_yield (alles optional; ohne Laufmasse gibt es keinen Druck)
   function analyse(c, settings) {
     var s = settings || {};
+    var hd = c.header || {};
     var n = c.t_us.length;
     var t_ms = new Float64Array(n);
-    var baseEnd = 0;
+    var baseEnd = 0, from = -1, to = -1;
     for (var i = 0; i < n; i++) {
       t_ms[i] = c.t_us[i] / 1000;
-      if (c.t_us[i] <= -2000) baseEnd = i + 1;   // Ruhepegel: alles bis 2 ms vor der Ausloesung
+      if (c.t_us[i] < BASE_END_US) baseEnd = i + 1;
+      if (c.t_us[i] >= PEAK_FROM_US && c.t_us[i] <= PEAK_TO_US) { if (from < 0) from = i; to = i; }
     }
     if (baseEnd < 16) baseEnd = Math.max(1, Math.floor(n / 10));
-    var k1 = channelStats(t_ms, c.k1_uV, -1, baseEnd);
-    var k2 = channelStats(t_ms, c.k2_uV, -1, baseEnd);
-    var pz = channelStats(t_ms, c.pz_mV, 1, baseEnd);
+    var rate = hd.rate_sps > 0 ? hd.rate_sps : n > 1 ? 1e6 / (c.t_us[1] - c.t_us[0]) : RATES[1].sps;
+    // Kanal 1 wird im Fenster nach der Ausloesung gelesen (sie kommt von diesem Kanal). Kanal 2 sitzt weiter vorn
+    // am Lauf und erreicht seine Spitze spaeter: dort zaehlt die ganze Aufnahme.
+    var k1 = readPeak(channelStats(c.k1_uV, -1, baseEnd), t_ms, rate, from, to);
+    var k2 = readPeak(channelStats(c.k2_uV, -1, baseEnd), t_ms, rate, 0, n - 1);
+    var pz = channelStats(c.pz_mV, 1, baseEnd);
     var exc = mean(c.exc_V, 0, baseEnd);
+    // die hoechste Stelle der ganzen Aufnahme liegt nicht dort, wo die Spitze gesucht wird (etwa nach einer
+    // Ausloesung ueber die Piezofolie): dann ist die Lesung von Kanal 1 nicht die Spitze des Schusses
+    var iTop = 0;
+    for (i = 1; i < n; i++) if (k1.smooth[i] > k1.smooth[iTop]) iTop = i;
+    k1.outside = n > 0 && (iTop < from || iTop > to) && k1.smooth[iTop] > 5 * k1.noise;
     var k = s.k > 0 ? s.k : DEFAULTS.k, E = s.E > 0 ? s.E : DEFAULTS.E, nu = s.nu > 0 ? s.nu : DEFAULTS.nu;
     var axial = axialShare(s), share = caseShare(s);
     // Die Huelse liegt an, solange Kanal 1 klar ueber dem Rauschen steht: der zusammenhaengende Bereich um die
@@ -273,12 +371,11 @@
     k1.connected = !atRail(k1.baseline);
     k2.connected = !atRail(k2.baseline);
     // der Piezokanal zeigt je nach Polung der Folie nach oben oder unten: die groessere Auslenkung zaehlt
-    pz.sign = Math.abs(pz.min) > pz.peak ? -1 : 1;
-    pz.extreme = pz.sign < 0 ? pz.min : pz.peak;
+    pz.sign = Math.abs(pz.min) > pz.max ? -1 : 1;
+    pz.extreme = pz.sign < 0 ? pz.min : pz.max;
     pz.connected = Math.abs(pz.extreme) > 10 * pz.noise && Math.abs(pz.extreme) > 0.5;
 
     var reasons = [];
-    var hd = c.header || {};
     if (hd.samples && hd.samples !== n) reasons.push(t('an.incomplete', { n: n, total: hd.samples }));
     // verloren < 0 meldete nur die Firmware vor 2026-11-28.2, wenn die ausloesende Abtastung spaet abgeholt wurde:
     // ihr Zeitstempel lag dann eine Abtastung daneben, es fehlte nichts
@@ -293,9 +390,24 @@
     if (!k1.connected) reasons.push(t('an.rail'));
     else if (k1.saturated) reasons.push(t('an.saturated'));
     if (k1.connected && (exc < EXC_MIN_V || exc > EXC_MAX_V)) reasons.push(t('an.exc', { v: fmt(exc, 3) }));
+    if (k1.connected && k1.outside) reasons.push(t('an.peakOutside', { from: fmt(PEAK_FROM_US / 1000, 1), to: fmt(PEAK_TO_US / 1000, 1) }));
     // die eine Warnung, die die Firmware an eine Aufnahme haengt, in der eingestellten Sprache; anderes im Wortlaut
     if (c.warning && !reasons.length) {
       reasons.push(t('an.deviceSays', { text: c.warning.indexOf('WARNUNG: Aufnahme nicht einwandfrei') === 0 ? t('an.warnNotClean') : c.warning }));
+    }
+
+    // Das Polynom, aus dem die Spitze von Kanal 1 gelesen ist, als Kurvenstueck zum Zeichnen: {t_ms, uV}, alle 8 µs
+    // ueber die Werte, durch die es gelegt wurde; iPeak gehoert zu allen seinen Punkten (Anteil der Huelse)
+    function fitCurve() {
+      var out = { t_ms: [], uV: [], i: k1.iPeak, tTop_ms: NaN };
+      if (!k1.clear) return out;
+      var span = Math.floor(k1.fit.span_us / 8) * 8;
+      for (var us = -span; us <= span; us += 8) {
+        out.t_ms.push(k1.tPeak_ms + us / 1000);
+        out.uV.push(polyAt(k1.fit.coef, us / FIT_US));
+      }
+      out.tTop_ms = k1.tPeak_ms + k1.fit.offset_us / 1000;
+      return out;
     }
 
     return {
@@ -303,6 +415,7 @@
       k1: k1, k2: k2, pz: pz,
       strain_ue: k1.clear ? toStrain(k1.peak) : NaN,
       pressure_bar: k1.clear ? toPressure(k1.peak, k1.iPeak) : NaN,     // Gasdruck an der Spitze
+      fitCurve: fitCurve,
       caseShare_bar: seat.to >= seat.from ? share : 0,                  // davon traegt die Huelse
       hasPressure: isFinite(wallPressure(1)),     // Laufmasse eingetragen: Anzeige in bar moeglich
       ok: reasons.length === 0, reasons: reasons, notes: notes,
@@ -483,7 +596,7 @@
     CAPTURE_START: CAPTURE_START, CAPTURE_END: CAPTURE_END, FULL_SCALE_UV: FULL_SCALE_UV, THR_UV: THR_UV, DEFAULTS: DEFAULTS,
     RATES: RATES, rateFor: rateFor, selftestRows: selftestRows, calRow: calRow, axialShare: axialShare, caseShare: caseShare,
     parseKeyValues: parseKeyValues, LineSplitter: LineSplitter, DeviceParser: DeviceParser,
-    parseCaptureText: parseCaptureText, analyse: analyse, strainFromSignal: strainFromSignal,
+    parseCaptureText: parseCaptureText, analyse: analyse, fitPeak: fitPeak, strainFromSignal: strainFromSignal,
     pressureFromStrain: pressureFromStrain, captureFileText: captureFileText, sessionTableCsv: sessionTableCsv,
     fileName: fileName, fmt: fmt, DemoDevice: DemoDevice
   };

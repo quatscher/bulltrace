@@ -573,7 +573,7 @@
 
     const u = unitOf(a), series = seriesOf(a), pz = series.find(s => s.right);
     // die Folie durch einen runden Faktor geteilt, damit ihr Ausschlag neben dem von Kanal 1 Platz hat
-    const k1Amp = a.k1.connected ? Math.abs(u.conv(Math.max(a.k1.peak, -a.k1.min))) : 0;
+    const k1Amp = a.k1.connected ? Math.abs(u.conv(Math.max(a.k1.max, -a.k1.min))) : 0;
     pzFactor = roundUp(k1Amp > 1e-6 ? Math.abs(a.pz.extreme) / k1Amp : 1);
     const sets = [];
     if (state.view.overlay) {
@@ -584,6 +584,14 @@
       });
     }
     series.forEach(s => sets.push(Object.assign({ data: points(a.t_ms, s.values, s.right ? v => s.conv(v) / pzFactor : s.conv), yAxisID: 'y' }, s.line)));
+    // woraus die Spitze gelesen ist: die Ausgleichskurve durch die Werte um die Spitze und ihr hoechster Punkt
+    const fit = a.fitCurve();
+    if (fit.t_ms.length) {
+      const ink = color('--chart-fit');
+      sets.push({ data: fit.t_ms.map((x, j) => ({ x, y: u.conv(fit.uV[j], fit.i) })), borderColor: ink, borderWidth: 1.2, yAxisID: 'y' });
+      sets.push({ data: [{ x: fit.tTop_ms, y: u.peak }], showLine: false, pointRadius: 3.5, pointBorderWidth: 1.4,
+                  pointBorderColor: ink, pointBackgroundColor: color('--bl-paper-hi'), yAxisID: 'y' });
+    }
     chart.data.datasets = sets;
 
     if (state.view.range !== 'custom') {

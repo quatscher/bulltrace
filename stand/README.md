@@ -97,10 +97,44 @@ Der Taster „START" auf der Platine schaltet ebenfalls scharf; die Aufnahme lan
 ## Was angezeigt wird
 
 - Brückensignal von Kanal 1 mit abgezogenem Ruhepegel, Dehnung nach oben. Umschaltbar auf µε und, wenn die
-  Laufmaße eingetragen sind, auf bar.
+  Laufmaße eingetragen sind, auf bar. Gezeichnet ist jede Abtastung, ungeglättet.
 - Spitze, Anstiegszeit 10–90 %, Breite bei halber Höhe, Rauschen im Vorlauf.
+- An der Spitze dunkel die Ausgleichskurve, aus der die Spitze gelesen ist, mit einem Ring an ihrem höchsten Punkt.
 - Kanal 2 und Piezofolie, sobald dort etwas angeschlossen ist.
 - Frühere Schüsse der Sitzung blass im Hintergrund.
+
+## Wie die Spitze gelesen wird
+
+Seit dem 15.12.2026 liest das Programm die Kennwerte so:
+
+1. **Ruhepegel:** der Median aller Abtastungen bis 1 ms vor der Auslösung. Das Rauschen ist ihre Streuung, die
+   Brückenspannung ihr Mittel im selben Abschnitt.
+2. **Stelle der Spitze:** der höchste Punkt des über 160 µs geglätteten Signals (gleitendes Mittel über 3, 5 oder
+   11 Abtastungen bei 15,6, 31,25 oder 62,5 kSPS) zwischen 0,1 ms vor und 0,8 ms nach der Auslösung.
+3. **Höhe der Spitze:** Durch die ungeglätteten Abtastungen bis 192 µs vor und nach dieser Stelle (7, 13 oder 25
+   Werte) wird ein Polynom 4. Grades gelegt (kleinste Quadrate). Sein größter Wert im Umkreis von 100 µs ist die
+   Spitze. Reichen die Abtastungen dafür nicht, etwa weil die Aufnahme vorher endet, gibt es keine Spitze; das
+   Programm setzt keinen Ersatzwert ein.
+4. **Anstieg und Breite** gelten für die geglättete Kurve und deren eigene Höhe: die Zeit zwischen 10 % und 90 %
+   im Anstieg und die Zeit zwischen den beiden Stellen halber Höhe, jeweils geradlinig zwischen zwei Abtastungen.
+
+Warum nicht einfacher: Das Glätten flacht die Kuppe ab. Am ersten Messtag (.223 Rem., 24 Schüsse) lag der höchste
+Punkt der geglätteten Kurve im Mittel 3 % unter der Spitze nach dieser Lesung, bei den schmaleren Kurven mehr. Der
+höchste Einzelwert liegt dagegen zu hoch, weil unter den Abtastungen nahe der Spitze immer eine vom Rauschen nach
+oben getragen ist, an diesem Tag im Mittel um rund 70 bar oder 2 %. Bis zum 15.12.2026 zeigte das Programm diesen
+höchsten Einzelwert und nahm als Ruhepegel das Mittel bis 2 ms vor der Auslösung; Zahlen aus älteren Tabellen
+(`sitzung.csv`) sind deshalb etwas höher. Die Rohwerte in den Dateien sind davon nicht berührt, und eine geladene
+Sitzung wird beim Öffnen nach der neuen Lesung gerechnet.
+
+Geprüft ist die Lesung an gerechneten Kurven ohne Rauschen, die bei .223 Rem. zu erwarten sind (sie liest dort bei
+allen drei Abtastraten etwa 0,3 % zu tief, das Glätten allein 3 bis 4 %) und mit dem Rauschen des Messtags bei
+31,25 kSPS: Die Lesung eines einzelnen Schusses streut dann um rund 90 bar. Für die beiden anderen Abtastraten gibt
+es noch keine Messung mit Rauschen. `test/test_core.js` enthält eine gerechnete Aufnahme je Abtastrate, deren
+Sollwerte aus einer zweiten, unabhängigen Umsetzung derselben Vorschrift stammen.
+
+Kanal 1 wird im genannten Fenster gelesen, weil die Auslösung von diesem Kanal kommt. Liegt die höchste Stelle der
+Aufnahme außerhalb, sagt das Programm das in der Zeile über der Kurve. Kanal 2 erreicht seine Spitze später; dort
+gilt die ganze Aufnahme.
 
 ## Ladung
 
