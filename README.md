@@ -2,6 +2,12 @@
 
 # BullTrace
 
+> [!NOTE]
+> This branch keeps the full design of BullTrace (INA849, ADS8866, Teensy 4.1) as it was on 15 December 2026,
+> together with everything else that was in the repository then. That design was drawn and checked but never
+> built, and it is not being developed further at present. The device that is built and has been used at the range
+> is BullTrace Lite; its current state is on [`main`](https://github.com/quatscher/bulltrace).
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![License: CERN-OHL-P v2](https://img.shields.io/badge/license-CERN--OHL--P%20v2-blue)](LICENSE-HARDWARE)
 ![hardware: KiCad 10](https://img.shields.io/badge/hardware-KiCad%2010-informational)

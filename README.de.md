@@ -2,6 +2,12 @@
 
 # BullTrace
 
+> [!NOTE]
+> Dieser Zweig bewahrt den großen Entwurf von BullTrace (INA849, ADS8866, Teensy 4.1) auf dem Stand vom 15.12.2026,
+> zusammen mit allem, was damals im Repository lag. Der Entwurf ist gezeichnet und geprüft, aber nie gebaut worden
+> und wird derzeit nicht weiterentwickelt. Gebaut und am Schießstand benutzt ist BullTrace Lite; dessen aktueller
+> Stand liegt auf [`main`](https://github.com/quatscher/bulltrace).
+
 [![Lizenz: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Lizenz: CERN-OHL-P v2](https://img.shields.io/badge/license-CERN--OHL--P%20v2-blue)](LICENSE-HARDWARE)
 ![Hardware: KiCad 10](https://img.shields.io/badge/hardware-KiCad%2010-informational)
