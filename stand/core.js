@@ -1,10 +1,12 @@
 // BullTrace Stand – Kern: Ausgaben des Geraets lesen, Aufnahmen auswerten, Dateien erzeugen.
 // Ohne Oberflaeche; laeuft im Browser (window.BT) und fuer die Tests in Node (module.exports).
+// Texte fuer den Nutzer (Hinweise, Urteile) kommen in der eingestellten Sprache aus i18n.js.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.BT = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./i18n.js'));
+  else root.BT = factory(root.BTLang);
+})(typeof self !== 'undefined' ? self : this, function (L) {
   'use strict';
+  var t = L.t, tn = L.tn;
 
   var CAPTURE_START = '# bulltrace_lite';
   var CAPTURE_END = '# ende';
@@ -126,22 +128,25 @@
       if (text === 'scharf' || text === 'scharf (Taster)') { emit('armed', true, text === 'scharf' ? 'befehl' : 'taster'); return; }
       if (text === 'entschaerft') { emit('armed', false, 'befehl'); return; }
       if (text.indexOf('# BullTrace Lite bereit') === 0) { emit('ready'); return; }
-      if (text.indexOf('FEHLER') >= 0) { emit('notice', { level: 'error', text: text.replace(/^#\s*/, '') }); return; }
-      if (text.indexOf('# ADC-Kennung') === 0) { emit('notice', { level: 'info', text: text.slice(2) }); return; }
+      // Meldungen der Firmware sind deutsch und werden im Wortlaut gezeigt
+      if (text.indexOf('FEHLER') >= 0) { emit('notice', { level: 'error', text: t('dev.reports', { text: text.replace(/^#\s*/, '') }) }); return; }
+      if (text.indexOf('# ADC-Kennung') === 0) { emit('notice', { level: 'info', text: t('dev.reports', { text: text.slice(2) }) }); return; }
       // das Geraet lehnt einen Wert ab und nennt, was erlaubt ist; der alte Wert gilt dann weiter
       if (text.indexOf('thr <uV>:') === 0) {
-        emit('notice', { level: 'error', text: 'Die Auslöseschwelle muss zwischen ' + THR_UV[0] + ' und ' + THR_UV[1] + ' µV liegen. Der alte Wert gilt weiter.' });
+        emit('notice', { level: 'error', text: t('dev.thrRange', { min: THR_UV[0], max: THR_UV[1] }) });
         return;
       }
       if (text.indexOf('pzthr <mV>:') === 0) {
-        emit('notice', { level: 'error', text: 'Für die Piezo-Schwelle sind ' + text.slice(12).replace('Verstaerkung', 'Verstärkung').replace(/ bei/, ' mV bei') + ' erlaubt. Der alte Wert gilt weiter.' });
+        // "pzthr <mV>: 0 (aus) bis 1000 bei dieser Verstaerkung": die obere Grenze haengt von der Verstaerkung ab
+        var top = /bis (\S+)/.exec(text);
+        emit('notice', { level: 'error', text: t('dev.pzthrRange', { max: top ? top[1] : '?' }) });
         return;
       }
       if (/^(rate 15, 31 oder 62|pzgain 1, 2, 4|cal 1 oder cal 2)/.test(text)) {
-        emit('notice', { level: 'error', text: 'Das Gerät hat den Wert nicht angenommen. Erlaubt ist: ' + text + '.' });
+        emit('notice', { level: 'error', text: t('dev.rejected', { text: text.replace(' oder ', ' ' + t('dev.or') + ' ') }) });
         return;
       }
-      if (text.indexOf('nicht moeglich, solange scharf') === 0) { emit('notice', { level: 'warn', text: 'Das geht nicht, solange das Gerät scharf ist. Erst entschärfen.' }); return; }
+      if (text.indexOf('nicht moeglich, solange scharf') === 0) { emit('notice', { level: 'warn', text: t('dev.busyArmed') }); return; }
     };
   }
 
@@ -274,23 +279,24 @@
 
     var reasons = [];
     var hd = c.header || {};
-    if (hd.samples && hd.samples !== n) reasons.push('Aufnahme unvollständig: ' + n + ' von ' + hd.samples + ' Abtastungen');
+    if (hd.samples && hd.samples !== n) reasons.push(t('an.incomplete', { n: n, total: hd.samples }));
     // verloren < 0 meldete nur die Firmware vor 2026-11-28.2, wenn die ausloesende Abtastung spaet abgeholt wurde:
     // ihr Zeitstempel lag dann eine Abtastung daneben, es fehlte nichts
-    if (hd.verloren > 0) reasons.push(hd.verloren + (hd.verloren === 1 ? ' Abtastung' : ' Abtastungen') + ' verloren');
+    if (hd.verloren > 0) reasons.push(tn('an.lost', hd.verloren));
     // late2: mehr als zwei Abtastperioden nach der vorigen abgeholt; der Wandler puffert zwei Werte, das ist knapp
-    if (hd.late2) reasons.push(hd.late2 + (hd.late2 === 1 ? ' Abtastung' : ' Abtastungen') + ' sehr spät abgeholt, knapp am Verlust');
+    if (hd.late2) reasons.push(tn('an.late2', hd.late2));
     // late (mehr als 1,5 Perioden) ist fuer sich nur ein Hinweis: der Wandler tastet im eigenen Takt ab
     var notes = [];
-    if (hd.late && !hd.late2 && !(hd.verloren > 0)) {
-      notes.push(hd.late + (hd.late === 1 ? ' Abtastung wurde' : ' Abtastungen wurden') + ' etwas spät abgeholt; verloren ging nichts');
+    if (hd.late && !hd.late2 && !(hd.verloren > 0)) notes.push(tn('an.late', hd.late));
+    if (hd.rahmenfehler) reasons.push(t('an.frames', { n: hd.rahmenfehler }));
+    if (hd.register_fehler) reasons.push(t('an.registers'));
+    if (!k1.connected) reasons.push(t('an.rail'));
+    else if (k1.saturated) reasons.push(t('an.saturated'));
+    if (k1.connected && (exc < EXC_MIN_V || exc > EXC_MAX_V)) reasons.push(t('an.exc', { v: fmt(exc, 3) }));
+    // die eine Warnung, die die Firmware an eine Aufnahme haengt, in der eingestellten Sprache; anderes im Wortlaut
+    if (c.warning && !reasons.length) {
+      reasons.push(t('an.deviceSays', { text: c.warning.indexOf('WARNUNG: Aufnahme nicht einwandfrei') === 0 ? t('an.warnNotClean') : c.warning }));
     }
-    if (hd.rahmenfehler) reasons.push(hd.rahmenfehler + ' fehlerhafte Rahmen');
-    if (hd.register_fehler) reasons.push('Einstellungen des Wandlers nicht bestätigt');
-    if (!k1.connected) reasons.push('Kanal 1 steht am Anschlag: Messstreifen nicht angeschlossen oder Kabel unterbrochen');
-    else if (k1.saturated) reasons.push('Kanal 1 übersteuert');
-    if (k1.connected && (exc < EXC_MIN_V || exc > EXC_MAX_V)) reasons.push('Brückenspannung ' + fmt(exc, 3) + ' V (erwartet etwa 1,85 V)');
-    if (c.warning && !reasons.length) reasons.push('Das Gerät meldet: ' + c.warning);
 
     return {
       t_ms: t_ms, n: n, exc_V: exc,
@@ -309,36 +315,36 @@
   function selftestRows(r) {
     var rate = r.rate_soll || 31250, exp = rateFor(rate), u = r.uebertragung || {}, rows = [];
     function row(name, value, expected, verdict) { rows.push({ name: name, value: value, expected: expected, verdict: verdict }); }
-    row('Abtastrate', fmt(r.rate_ist, 1) + ' je s', fmt(rate, 1), Math.abs(r.rate_ist / rate - 1) < 0.003);
-    row('Verspätete Abtastungen', fmt(r.late, 0), '0', r.late === 0);
-    row('Übertragungsfehler', fmt((u.crc_fehler || 0) + (u.status_fehler || 0) + (u.register_fehler || 0), 0), '0',
+    row(t('st.rate'), t('st.perS', { v: fmt(r.rate_ist, 1) }), fmt(rate, 1), Math.abs(r.rate_ist / rate - 1) < 0.003);
+    row(t('st.late'), fmt(r.late, 0), '0', r.late === 0);
+    row(t('st.transfer'), fmt((u.crc_fehler || 0) + (u.status_fehler || 0) + (u.register_fehler || 0), 0), '0',
         u.crc_fehler === 0 && u.status_fehler === 0 && u.register_fehler === 0);
-    [['Kanal 1', r.kanal1], ['Kanal 2', r.kanal2]].forEach(function (ch) {
-      var name = ch[0], k = ch[1];
+    [[1, r.kanal1], [2, r.kanal2]].forEach(function (ch) {
+      var name = t('st.ch', { n: ch[0] }), k = ch[1];
       if (!k) return;
-      if (atRail(k.ruhe_uV)) { row(name, 'Eingang offen, Messwert am Anschlag', 'mit Streifen: Ruhepegel innerhalb ±20000 µV', 'kein Streifen angeschlossen'); return; }
-      row(name + ': Rauschen', fmt(k.rauschen_uV, 2) + ' µV', 'etwa ' + fmt(exp.noise_uV, 1) + ' µV', k.rauschen_uV <= 2 * exp.noise_uV);
-      row(name + ': Ruhepegel', fmt(k.ruhe_uV, 0) + ' µV', 'innerhalb ±20000 µV', Math.abs(k.ruhe_uV) < 20000);
+      if (atRail(k.ruhe_uV)) { row(name, t('st.open'), t('st.openExpected'), t('st.noGauge')); return; }
+      row(t('st.noise', { name: name }), fmt(k.rauschen_uV, 2) + ' µV', t('st.about', { v: fmt(exp.noise_uV, 1) }), k.rauschen_uV <= 2 * exp.noise_uV);
+      row(t('st.baseline', { name: name }), fmt(k.ruhe_uV, 0) + ' µV', t('st.within'), Math.abs(k.ruhe_uV) < 20000);
     });
     if (r.kanal1) {
-      row('Brückenspannung', fmt(r.kanal1.bruecke_V, 3) + ' V', 'etwa 1,85 V mit Streifen',
-          r.kanal1.bruecke_V > EXC_MAX_V ? 'ohne Streifen etwa 2,24 V' : r.kanal1.bruecke_V >= EXC_MIN_V);
+      row(t('st.exc'), fmt(r.kanal1.bruecke_V, 3) + ' V', t('st.excExpected'),
+          r.kanal1.bruecke_V > EXC_MAX_V ? t('st.excNoGauge') : r.kanal1.bruecke_V >= EXC_MIN_V);
     }
     if (r.piezo) {
       // der Erwartungswert gilt fuer Verstaerkung 1; bei hoeherer Verstaerkung nur grob pruefen
-      row('Piezo-Eingang: Rauschen', fmt(r.piezo.rauschen_uV, 1) + ' µV', 'etwa ' + exp.pzNoise_uV + ' µV',
+      row(t('st.noise', { name: t('st.pz') }), fmt(r.piezo.rauschen_uV, 1) + ' µV', t('st.about', { v: exp.pzNoise_uV }),
           r.piezo.rauschen_uV <= 2 * exp.pzNoise_uV * (r.piezo.verstaerkung === 1 ? 1 : 100));
-      row('Piezo-Eingang: Ruhepegel', fmt(r.piezo.ruhe_mV, 2) + ' mV', 'wenige mV', Math.abs(r.piezo.ruhe_mV) < 50);
+      row(t('st.baseline', { name: t('st.pz') }), fmt(r.piezo.ruhe_mV, 2) + ' mV', t('st.fewMv'), Math.abs(r.piezo.ruhe_mV) < 50);
     }
-    row('Versorgung', fmt(r.vbat_V, 2) + ' V', 'über 3,5 V', r.vbat_V > 3.5);
+    row(t('st.supply'), fmt(r.vbat_V, 2) + ' V', t('st.supplyExpected'), r.vbat_V > 3.5);
     return rows;
   }
   function calRow(r) {
     return {
-      name: 'Kalibriersprung Kanal ' + r.kanal,
-      value: fmt(r.sprung_uV, 1) + ' µV, Abweichung ' + fmt(r.abweichung_prozent, 2) + ' %',
-      expected: 'Abweichung unter 1 %',
-      verdict: r.bruecke_V > EXC_MAX_V ? 'kein Streifen angeschlossen' : Math.abs(r.abweichung_prozent) <= 1
+      name: t('cal.name', { n: r.kanal }),
+      value: t('cal.value', { v: fmt(r.sprung_uV, 1), d: fmt(r.abweichung_prozent, 2) }),
+      expected: t('cal.expected'),
+      verdict: r.bruecke_V > EXC_MAX_V ? t('st.noGauge') : Math.abs(r.abweichung_prozent) <= 1
     };
   }
 
@@ -366,10 +372,10 @@
 
   function fileName(nr) { return 'schuss_' + String(nr).padStart(3, '0') + '.csv'; }
 
-  // Zahl mit Komma als Dezimaltrennzeichen, ohne Tausendertrennung; "–" fuer fehlende Werte
+  // Zahl mit dem Dezimaltrennzeichen der Sprache (Komma oder Punkt), ohne Tausendertrennung; "–" fuer fehlende Werte
   function fmt(v, digits) {
     if (v === null || v === undefined || !isFinite(v)) return '–';
-    return v.toFixed(digits === undefined ? 0 : digits).replace('.', ',').replace(/^-/, '−');
+    return v.toFixed(digits === undefined ? 0 : digits).replace('.', L.decimal()).replace(/^-/, '−');
   }
 
   // ---- Nachgebildetes Geraet zum Ausprobieren ohne Platine ----

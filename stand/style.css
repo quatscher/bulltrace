@@ -194,7 +194,10 @@ label { font: 500 var(--bl-text-md) / 1.2 var(--bl-body); color: var(--bl-ink-2)
 .facts { display: flex; gap: 1.6rem; margin-left: 1.2rem; }
 .facts dt { font: 500 var(--bl-text-xs) / 1.2 var(--bl-body); color: var(--bl-ash); }
 .facts dd { font: 500 var(--bl-text-md) / 1.3 var(--bl-mono); color: var(--bl-ink); }
-.bar-actions { display: flex; gap: 0.5rem; }
+.bar-actions { display: flex; align-items: center; gap: 0.5rem; }
+/* Umschalter der Sprache: dieselbe Form wie der Zeitausschnitt unter der Kurve */
+.seg.lang { margin-left: 0.5rem; }
+.seg.lang button { padding: 0 0.7rem; }
 
 .notice {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;

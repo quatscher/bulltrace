@@ -6,7 +6,8 @@ For BullTrace Lite r2 and foil strain gauges with 350 Ω (for example BF350-3AA 
 
 This is a translation of [MESSSTREIFEN.md](MESSSTREIFEN.md). Like the original, the guide itself reflects the state
 of 28 November 2026; the note on the state after the first range day is of 15 December 2026. Texts of the range
-program and on the board are quoted in German, with a translation in brackets.
+program are quoted as in its English interface (switch with DE | EN at the top right). The printing on the board is
+German and is quoted with a translation in brackets.
 
 Where the information comes from: the pin assignment of the connectors is read from the board design
 (`gen/design_lite.py`, board file). The gluing follows the usual procedure for foil strain gauges with
@@ -76,7 +77,7 @@ from above, with the openings of the connectors facing you:
 - Check with the multimeter (continuity tester, device switched off): pin 3 has continuity to the test point
   "GND", pin 1 to the test point "EXC1" (for channel 2: "EXC2").
 - Swapping the three cores cannot destroy anything: the excitation runs through 200 Ω, the inputs are protected.
-  The self-test shows the fault as "Eingang offen" (input open).
+  The self-test shows the fault as "Input open".
 
 ## Where the gauge goes
 
@@ -159,7 +160,7 @@ First with the multimeter, cable not yet plugged in:
 | resistance between the two cores | 350 Ω, at most 1 to 2 Ω more | much more or infinite: solder joint or wire broken; clearly less: short circuit |
 | resistance from each core to the bare barrel | no continuity (display "OL", over 20 MΩ) | a wire or a solder joint touches the barrel, or the glue does not insulate |
 
-Then plug in and, in the range program under "Gerät prüfen und einstellen" (check and set up the device):
+Then plug in and, in the range program under "Check and set up the device":
 
 | Check | Expected |
 |---|---|
@@ -176,7 +177,7 @@ calibration step are enough.
 
 | Display | Likely cause |
 |---|---|
-| "Eingang offen, Messwert am Anschlag" (input open, reading at the limit), bridge voltage about 2.24 V | gauge not in the circuit: wrong pins, wire or solder joint broken, connector not fully plugged in |
+| "Input open, reading at the limit", bridge voltage about 2.24 V | gauge not in the circuit: wrong pins, wire or solder joint broken, connector not fully plugged in |
 | baseline far outside ±20000 µV | wrong gauge (120 Ω instead of 350 Ω), gauge overstretched or kinked while gluing, bad solder joint |
 | noise clearly above 7 µV | shield not connected, loose contact, cable close to the laptop's power supply. Unplug the laptop from its power supply as a test. |
 | calibration step deviates by more than 1 % | contact resistance in the connector or at a solder joint, gauge with a different resistance |
@@ -196,7 +197,7 @@ calibration step are enough.
   cases of handling the rifle also triggered at 100 µV, and six shots went unrecorded because the device was no
   longer armed after that. So check before every shot that it is still armed. Firmware 2026-12-04 changes the
   trigger for this reason (see [README.md](README.md), German); it has not yet been tested on the device.
-- **After the first shot:** if it says "Aufnahme sauber" (recording clean) and the curve looks like a pressure
+- **After the first shot:** if it says "Capture clean" and the curve looks like a pressure
   curve (steep rise, peak after a few tenths of a millisecond, slower fall), the gauge is seated. A deflection
   downwards or mere jitter points to a loosened bond or a loose wire.
 - **Channel 2** (if used) is glued in the same way, likewise with the measuring direction around the barrel.

@@ -38,6 +38,27 @@ Firefox kann nicht mit dem Gerät sprechen.
 Ohne Platine lässt sich alles mit „Ohne Gerät ausprobieren" üben. Die Kurven sind dann erfunden und in der
 Schussliste als Übung markiert.
 
+## Sprache
+
+Die Oberfläche gibt es in Deutsch und Englisch. Umgeschaltet wird oben rechts mit **DE | EN**, auch mitten in einer
+Sitzung; die Wahl merkt sich der Browser. Beim ersten Start gilt Deutsch, wenn der Browser Deutsch unter seinen
+Sprachen führt, sonst Englisch. Mit der Sprache wechselt das Dezimaltrennzeichen der Anzeige (Komma oder Punkt);
+eingeben lässt sich immer beides. Diese Beschreibung nennt die deutschen Texte.
+
+Was sich mit der Sprache nicht ändert:
+
+- **Einheiten:** m/s, mm, bar, °C und grain gelten in beiden Sprachen.
+- **Dateien:** Dateinamen, Spaltennamen und feste Werte (`guete`: `sauber` oder `pruefen`) sind immer dieselben,
+  damit eine Auswertung nicht von der Sprache abhängt. Nur die Spalte `hinweise` in `sitzung.csv` ist freier Text in
+  der eingestellten Sprache.
+- **Meldungen der Firmware:** Das Gerät sendet deutsch. Was das Programm davon deutet (scharf, Selbsttest,
+  Kalibriersprung, abgelehnte Werte, die Warnung an einer Aufnahme), zeigt es mit eigenen Texten in der gewählten
+  Sprache. Fehlermeldungen der Firmware und das Protokoll unter „Meldungen des Geräts" erscheinen im Wortlaut.
+- **Der Name einer schon angelegten Sitzung** („… Schießstand").
+
+Die Texte stehen in `i18n.js`, je Sprache eine Liste. Stand 15.12.2026: im Übungsbetrieb in Chrome geprüft
+(umschalten, zurückschalten, neu laden), nicht mit einer Platine.
+
 ## Ablauf am Stand
 
 1. Platine per USB anstecken, Schiebeschalter auf „EIN", **Gerät verbinden** (beim ersten Mal das Gerät in der
@@ -146,12 +167,13 @@ freigeschaltet; bisher nur gegen einen Nachbau geprüft, `test/mock_bullistics.p
 |---|---|
 | `index.html`, `style.css` | Oberfläche |
 | `app.js` | Verbindung (Web Serial), Schussliste, Diagramm, Speichern |
+| `i18n.js` | alle Texte des Programms in Deutsch und Englisch, Dezimaltrennzeichen, Wahl der Sprache beim Start |
 | `core.js` | Ausgaben des Geräts lesen, Aufnahme auswerten, Selbsttest und Kalibriersprung beurteilen, Dateien erzeugen, nachgebildetes Gerät; hier stehen auch die Abtastraten und Grenzwerte des Geräts |
 | `vendor/chart.umd.min.js` | Chart.js 4.6.1 (MIT-Lizenz, siehe `vendor/LICENSE-chartjs.md`) |
 | `vendor/fonts/`, `vendor/paper-grain.svg` | Schriften (Bricolage Grotesque, DM Sans, JetBrains Mono; OFL-1.1, Lizenztexte liegen bei) und Papierstruktur des Diagramms |
 | `remote.js` | Abruf der Waffen aus einem Bullistics-Konto (experimentell) |
 | `sw.js` | Offline-Kopie der Seite, wenn sie von einem Server kommt; die Dateiliste darin muss zu `index.html` und `style.css` passen (der Test prüft das) |
-| `test/test_core.js` | Tests für `core.js` und die Dateiliste in `sw.js`: `node stand/test/test_core.js` |
+| `test/test_core.js` | Tests für `core.js`, die beiden Sprachfassungen in `i18n.js` (gleiche Einträge, jeder benutzt, `index.html` passt zur deutschen) und die Dateiliste in `sw.js`: `node stand/test/test_core.js` |
 | `test/mock_bullistics.py` | nachgebildetes bullistics zum Ausprobieren: `python stand/test/mock_bullistics.py`, dann `http://localhost:8377/stand/index.html` |
 | `test/aufnahme_platine1_31k.csv` | echte Aufnahme der ersten Platine vom 27.11.2026 (ohne Messstreifen) |
 
@@ -160,4 +182,4 @@ eckig und haben eine Kante, damit am Stand sofort klar ist, was sich anklicken l
 bleibt dem Akzent und der später überlagerten Rechenkurve vorbehalten.
 
 Die Skripte sind bewusst gewöhnliche Dateien ohne Module und ohne Bauschritt: So lässt sich die Seite direkt von der
-Festplatte öffnen. `core.js` hat keine Abhängigkeit zur Oberfläche.
+Festplatte öffnen. `core.js` braucht außer `i18n.js` (für seine Texte) nichts, hat keine Abhängigkeit zur Oberfläche.

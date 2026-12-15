@@ -6,19 +6,21 @@
   'use strict';
   let token = null, tokenUntil = 0;
 
-  function problem(text, code) {
-    const e = new Error(text);
+  // Fehler mit einer Meldung in der eingestellten Sprache; text() fasst sie neu, wenn die Sprache wechselt
+  function problem(key, code, params) {
+    const e = new Error(BTLang.t(key, params));
     e.code = code;
+    e.text = () => BTLang.t(key, params);
     return e;
   }
   async function ask(path, options) {
     try { return await fetch(path, options); }
-    catch (e) { throw problem('bullistics ist nicht erreichbar. Ohne Internet gelten die zuletzt geholten Waffen.', 'offline'); }
+    catch (e) { throw problem('remote.offline', 'offline'); }
   }
   async function refresh() {
     const r = await ask('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' });
-    if (r.status === 401 || r.status === 403) throw problem('Du bist bei bullistics nicht angemeldet. Melde dich dort an und hole die Waffen noch einmal.', 'login');
-    if (!r.ok) throw problem('bullistics antwortet mit Fehler ' + r.status + '.', 'server');
+    if (r.status === 401 || r.status === 403) throw problem('remote.login', 'login');
+    if (!r.ok) throw problem('remote.server', 'server', { status: r.status });
     const j = await r.json();
     token = j.token;
     tokenUntil = Date.now() + (j.expiresIn - 30) * 1000;
@@ -28,7 +30,7 @@
     const call = () => ask(path, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
     let r = await call();
     if (r.status === 401) { await refresh(); r = await call(); }      // Schluessel abgelaufen
-    if (!r.ok) throw problem('bullistics antwortet mit Fehler ' + r.status + '.', 'server');
+    if (!r.ok) throw problem('remote.server', 'server', { status: r.status });
     return r.json();
   }
   // Meter -> mm, auf ein Tausendstel

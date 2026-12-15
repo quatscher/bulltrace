@@ -15,7 +15,7 @@ Abgleich mit einer Innenballistik-Rechnung.
 In diesem Repository liegt das ganze Projekt: die Platine (KiCad, aus Python-Skripten erzeugt), die Firmware für
 den ESP32-S3 und BullTrace Stand, das Programm für den Laptop am Schießstand. Die Platine heißt BullTrace Lite; sie
 hat zwei Kanäle, ist gebaut und hat am Schießstand gemessen, siehe [Stand](#stand). Die ausführlichen Unterlagen
-sind vorerst deutsch, ebenso die Oberfläche des Standprogramms.
+sind vorerst deutsch; die Oberfläche des Standprogramms lässt sich zwischen Deutsch und Englisch umschalten.
 
 ![BullTrace Stand, das Programm für den Schießstand: die Kurve von Schuss 19 mit ihren Kennzahlen, daneben die Taste zum Scharfschalten, die Ladung für den nächsten Schuss und die Schussliste mit Pulvermenge, Geschwindigkeit und Spitze](docs/images/range-program.png)
 
@@ -145,7 +145,8 @@ node stand/test/test_core.js                               # Tests des Standprog
 SPI-Hardware abholt und sich dabei auf das Verhalten dieser Treiberversion verlässt.
 
 Das Standprogramm braucht weder Installation noch Internet: `stand/starten.bat` öffnet es in Chrome oder Edge.
-Ohne Platine lässt es sich mit „Ohne Gerät ausprobieren" ansehen.
+Ohne Platine lässt es sich mit „Ohne Gerät ausprobieren" ansehen. Die Sprache der Oberfläche wird oben rechts mit
+DE | EN umgeschaltet; beim ersten Start ist sie Deutsch, wenn der Browser Deutsch unter seinen Sprachen führt.
 
 ## Grenzen
 

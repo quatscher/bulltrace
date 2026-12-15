@@ -4,14 +4,22 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const fmt = BT.fmt;
+  // Texte in der eingestellten Sprache (i18n.js). lazy: ein Text, der erst beim Anzeigen gefasst wird und deshalb
+  // einem Wechsel der Sprache folgt
+  const L = BTLang, t = L.t, tn = L.tn;
+  const lazy = (key, params) => () => t(key, params);
+  let storedLang = null;
+  try { storedLang = localStorage.getItem('bt.lang'); } catch (e) { /* dann nach den Sprachen des Browsers */ }
+  L.set(L.pick(storedLang, navigator.languages || [navigator.language]));
   // Farben und Schriften aus style.css; sie aendern sich zur Laufzeit nicht
   const tokens = {};
   const color = name => tokens[name] || (tokens[name] = getComputedStyle(document.documentElement).getPropertyValue(name).trim());
-  // Text eines Eingabefelds -> Zahl oder null, und zurueck (Komma als Dezimaltrennzeichen)
-  const num = text => { const t = String(text).trim(), v = Number(t.replace(',', '.')); return t === '' || !isFinite(v) ? null : v; };
-  const txt = v => v === null || v === undefined ? '' : String(v).replace('.', ',');
-  const hhmm = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
-  const EMPTY_HINT = $('empty').textContent;
+  // Text eines Eingabefelds -> Zahl oder null (Komma und Punkt gelten beide), und zurueck mit dem
+  // Dezimaltrennzeichen der Sprache
+  const num = text => { const raw = String(text).trim(), v = Number(raw.replace(',', '.')); return raw === '' || !isFinite(v) ? null : v; };
+  const txt = v => v === null || v === undefined ? '' : String(v).replace('.', L.decimal());
+  const hhmm = d => d.toLocaleTimeString(L.locale(), { hour: '2-digit', minute: '2-digit' });
+  const clock = d => d.toLocaleTimeString(L.locale());
   function cell(tr, text, cls) {
     const td = tr.insertCell();
     td.textContent = text;
@@ -34,11 +42,13 @@
   };
 
   // ---------------------------------------------------------------- Meldungen
-  let noticeTimer = null;
+  let noticeTimer = null, noticeMsg = null;
+  // text: fertiger Text oder eine Funktion, die ihn liefert (lazy)
   function notify(level, text, sticky) {
     const box = $('notice');
     box.className = 'notice' + (level === 'error' ? ' error' : level === 'good' ? ' good' : '');
-    $('noticeText').textContent = text;
+    noticeMsg = text;
+    $('noticeText').textContent = typeof text === 'function' ? text() : text;
     box.hidden = false;
     clearTimeout(noticeTimer);
     if (!sticky && level !== 'error') noticeTimer = setTimeout(() => { box.hidden = true; }, 7000);
@@ -107,10 +117,10 @@
       if (!this.db) return Promise.resolve(null);
       return new Promise(resolve => {
         try {
-          const t = this.db.transaction(this.names, mode);
-          const result = fn(...this.names.map(name => t.objectStore(name)));
-          t.oncomplete = () => resolve(result);
-          t.onerror = t.onabort = () => resolve(null);
+          const tx = this.db.transaction(this.names, mode);
+          const result = fn(...this.names.map(name => tx.objectStore(name)));
+          tx.oncomplete = () => resolve(result);
+          tx.onerror = tx.onabort = () => resolve(null);
         } catch (e) { resolve(null); }
       });
     },
@@ -192,7 +202,7 @@
   function weaponCopy(settings) {
     return Object.assign(blankWeapon(), settings && (weapons.find(w => w.id && w.id === settings.id) || settings));
   }
-  function weaponTitle(w) { return [w.name || 'Waffe ohne Namen', w.cartridge].filter(Boolean).join(', '); }
+  function weaponTitle(w) { return [w.name || t('rifle.unnamed'), w.cartridge].filter(Boolean).join(', '); }
 
   // Ladungen: wie die Waffen eine Liste in der Datenbank. Jeder Schuss traegt eine eigene Kopie (shot.load) und
   // seine Pulvermenge (shot.charge_gr), damit eine Ladeleiter mit einer Ladung auskommt. session.next haelt
@@ -225,7 +235,7 @@
     const shot = currentShot(), next = state.session.next;
     const id = load => (load && load.id) || null, val = v => v === undefined ? null : v;
     $('btnApplyLoad').hidden = !shot || (id(shot.load) === id(next.load) && val(shot.charge_gr) === val(next.charge_gr));
-    if (shot) $('btnApplyLoad').textContent = 'Diese Ladung auch für Schuss ' + shot.nr + ' eintragen';
+    if (shot) $('btnApplyLoad').textContent = t('form.apply', { nr: shot.nr });
   }
 
   // from: Waffe der vorigen Sitzung; die neue Sitzung uebernimmt sie
@@ -234,7 +244,7 @@
     const day = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     return {
       id: 's' + d.getTime(), version: 1, created: d.toISOString(),
-      name: day + ' Schießstand', folder: day + '_' + pad(d.getHours()) + pad(d.getMinutes()),
+      name: t('session.default', { day }), folder: day + '_' + pad(d.getHours()) + pad(d.getMinutes()),
       settings: weaponCopy(from),
       temp_C: null, next: { load: null, charge_gr: null }, shots: []
     };
@@ -259,7 +269,9 @@
     return hit;
   }
 
-  // Angaben zum Schuss: Feld im Programm -> Name in der Zeile "# stand {...}" der Datei
+  // Angaben zum Schuss: Feld im Programm -> Name in der Zeile "# stand {...}" der Datei. Was in den Dateien steht,
+  // haengt nicht von der Sprache ab: Namen und feste Werte ("sauber", "pruefen", "(Uebung)") bleiben, wie sie
+  // sind. Nur die Spalte "hinweise" ist freier Text in der eingestellten Sprache.
   const META_KEYS = { time: 'zeit', label: 'bezeichnung', v0: 'v0_mps', note: 'notiz', demo: 'uebung',
                       load: 'ladung', charge_gr: 'pulver_gr', device: 'geraet', checks: 'pruefung' };
   function shotMeta(shot) {
@@ -285,7 +297,7 @@
         huelse_bar: a && a.caseShare_bar ? +a.caseShare_bar.toFixed(0) : null,
         anstieg_ms: a && a.k1.rise_ms !== null ? +a.k1.rise_ms.toFixed(4) : null, breite_ms: a && a.k1.width_ms !== null ? +a.k1.width_ms.toFixed(4) : null,
         rate_sps: capture ? capture.header.rate_sps : null, bruecke_V: a ? +a.exc_V.toFixed(4) : null,
-        guete: a && a.ok ? 'sauber' : 'pruefen', hinweise: a ? a.reasons.concat(a.notes).join('; ') : 'nicht lesbar',
+        guete: a && a.ok ? 'sauber' : 'pruefen', hinweise: a ? a.reasons.concat(a.notes).join('; ') : t('an.unreadable'),
         notiz: [shot.note, shot.demo ? '(Uebung)' : ''].filter(Boolean).join(' '),
         waffe: state.session.settings.id ? weaponTitle(state.session.settings) : '', datei: BT.fileName(shot.nr)
       };
@@ -297,7 +309,7 @@
   // jetzt sichern, auch was noch auf die Verzoegerung wartet; liefert, wann alles geschrieben ist
   function flush() {
     clearTimeout(saveTimer);
-    saving = saving.then(saveNow).catch(e => log('Sichern fehlgeschlagen: ' + e.message));
+    saving = saving.then(saveNow).catch(e => log(t('save.failed', { msg: e.message })));
     return saving;
   }
   function touch(shot) {
@@ -334,14 +346,18 @@
       }
     }
     const inBrowser = await putting;
-    const el = $('saveState');
-    el.className = 'save-state';
-    if (folderError) {
-      el.className = 'save-state warn';
-      el.textContent = 'Schreiben in den Ordner ist fehlgeschlagen (' + folderError.message + '). Die Sitzung liegt weiter im Browser; sichere sie als Datei.';
-    } else if (inFolder) el.textContent = 'Jeder Schuss liegt als Datei im Ordner „' + state.dirLabel + '“.';
-    else if (inBrowser) el.textContent = s.shots.length ? 'Gesichert im Browser dieses Rechners. Für Dateien einen Ordner wählen oder die Sitzung als Datei sichern.' : 'Noch nichts aufgenommen.';
-    else { el.className = 'save-state warn'; el.textContent = 'Der Browser kann nichts sichern. Nach jedem Schuss „Sitzung als Datei sichern“.'; }
+    if (folderError) saveInfo = { warn: true, key: 'save.folderFailed', params: { msg: folderError.message } };
+    else if (inFolder) saveInfo = { key: 'save.inFolder', params: { dir: state.dirLabel } };
+    else if (inBrowser) saveInfo = { key: s.shots.length ? 'save.inBrowser' : 'save.nothing' };
+    else saveInfo = { warn: true, key: 'save.none' };
+    renderSave();
+  }
+  // was das letzte Sichern ergeben hat: {key, params, warn}
+  let saveInfo = null;
+  function renderSave() {
+    if (!saveInfo) return;
+    $('saveState').className = 'save-state' + (saveInfo.warn ? ' warn' : '');
+    $('saveState').textContent = t(saveInfo.key, saveInfo.params);
   }
 
   function download(name, text, type) {
@@ -455,7 +471,7 @@
         elements: { point: { radius: 0 }, line: { borderWidth: 1.7, tension: 0 } },
         scales: {
           // includeBounds: false haelt die Teilstriche gleichmaessig; paperGrid und tickDigits rechnen mit dem Abstand der ersten beiden
-          x: { type: 'linear', grid, border, title: { display: true, text: 'Zeit nach der Auslösung in ms', color: color('--chart-ash') },
+          x: { type: 'linear', grid, border, title: { display: true, text: t('chart.x'), color: color('--chart-ash') },
                ticks: { callback: (v, i, ticks) => fmt(v, Math.max(1, tickDigits(ticks, 1))), maxRotation: 0, includeBounds: false } },
           y: { type: 'linear', grid, border, ticks: { callback: (v, i, ticks) => fmt(v, tickDigits(ticks, 1)) } },
           // die rechte Achse ist die linke mit anderer Beschriftung (mal pzFactor): die Folie laeuft auf der linken
@@ -495,7 +511,7 @@
   }
   // der gewaehlte Zeitausschnitt: 'event', 'wide', 'all' oder 'custom' (mit Mausrad oder Ziehen eingestellt)
   function markRange() {
-    document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.range === state.view.range));
+    document.querySelectorAll('button[data-range]').forEach(b => b.classList.toggle('on', b.dataset.range === state.view.range));
   }
   function setRange(min, max) {
     if (!(max - min > 0.02)) return;                       // nicht enger als 20 µs
@@ -513,9 +529,9 @@
   function currentShot() { return state.session && state.session.shots[state.selected] || null; }
   function unitOf(a) {
     const u = state.view.unit;
-    if (u === 'ue') return { name: 'µε', title: 'Dehnung in µε', conv: a.toStrain, peak: a.strain_ue };
-    if (u === 'bar') return { name: 'bar', title: 'Druck in bar, aus den Laufmaßen gerechnet', conv: a.toPressure, peak: a.pressure_bar };
-    return { name: 'µV', title: 'Brückensignal in µV, Dehnung nach oben', conv: v => v, peak: a.k1.peak };
+    if (u === 'ue') return { name: 'µε', title: t('chart.ue'), conv: a.toStrain, peak: a.strain_ue };
+    if (u === 'bar') return { name: 'bar', title: t('chart.bar'), conv: a.toPressure, peak: a.pressure_bar };
+    return { name: 'µV', title: t('chart.uV'), conv: v => v, peak: a.k1.peak };
   }
   // Was vom gewaehlten Schuss gezeichnet wird, in Zeichenreihenfolge (die Messkurve zuletzt, also obenauf).
   // Diagramm und Ablesung am Mauszeiger nehmen beide diese Liste.
@@ -523,27 +539,27 @@
     const u = unitOf(a), out = [];
     // die Polung der Folie ist beliebig: der Ausschlag wird nach oben gezeichnet, damit die Form vergleichbar ist
     if (a.pz.connected && state.view.pz) {
-      out.push({ name: a.pz.sign < 0 ? 'Piezofolie umgekehrt' : 'Piezofolie', unit: 'mV', digits: 1, right: true, values: a.pz.signal,
+      out.push({ name: t(a.pz.sign < 0 ? 'series.pzRev' : 'series.pz'), unit: 'mV', digits: 1, right: true, values: a.pz.signal,
                  conv: v => v * a.pz.sign, line: { borderColor: color('--chart-piezo'), borderWidth: 1.3, borderDash: [6, 4] } });
     }
     if (a.k2.connected && state.view.k2 && state.view.unit !== 'bar') {
-      out.push({ name: 'Kanal 2', unit: u.name, digits: 0, values: a.k2.signal, conv: u.conv,
+      out.push({ name: t('series.k2'), unit: u.name, digits: 0, values: a.k2.signal, conv: u.conv,
                  line: { borderColor: color('--chart-second'), borderWidth: 1.3 } });
     }
-    out.push({ name: 'Kanal 1', unit: u.name, digits: 0, values: a.k1.signal, conv: u.conv,
+    out.push({ name: t('series.k1'), unit: u.name, digits: 0, values: a.k1.signal, conv: u.conv,
                line: { borderColor: color('--chart-measured'), borderWidth: 2, bleed: true } });
     return out;
   }
   // conv(wert, i): der Druck haengt auch von der Abtastung ab (Anteil der Huelse, solange sie anliegt)
-  function points(t, y, conv) {
-    const out = new Array(t.length);
-    for (let i = 0; i < t.length; i++) out[i] = { x: t[i], y: conv(y[i], i) };
+  function points(time, y, conv) {
+    const out = new Array(time.length);
+    for (let i = 0; i < time.length; i++) out[i] = { x: time[i], y: conv(y[i], i) };
     return out;
   }
   function renderChart() {
     const shot = currentShot();
     const a = shot && analysisOf(shot).a;
-    $('empty').textContent = shot ? 'Diese Aufnahme lässt sich nicht lesen.' : EMPTY_HINT;
+    $('empty').textContent = t(shot ? 'plot.unreadable' : 'plot.empty');
     $('empty').hidden = !!a;
     $('chart').style.visibility = a ? 'visible' : 'hidden';
     $('showK2').parentElement.hidden = !(a && a.k2.connected);
@@ -578,19 +594,19 @@
       else { x.min = -2; x.max = 8; }
     }
     chart.$caps = [{ text: u.title, color: color('--chart-measured') }];
-    if (pz) chart.$caps.push({ text: pz.name + ' in mV', color: color('--chart-piezo'), right: true });
+    if (pz) chart.$caps.push({ text: t('chart.inMv', { name: pz.name }), color: color('--chart-piezo'), right: true });
     chart.options.scales.yPz.display = !!pz;
     chart.update('none');
     showCursor();
   }
   function showCursor() {
     const el = $('cursor'), shot = currentShot(), a = shot && analysisOf(shot).a;
-    if (!a || state.cursorPx === null) { el.textContent = a ? 'Mausrad vergrößert, Ziehen verschiebt, Doppelklick setzt zurück.' : ''; return; }
-    const t = chart.scales.x.getValueForPixel(state.cursorPx);
+    if (!a || state.cursorPx === null) { el.textContent = a ? t('plot.hint') : ''; return; }
+    const at = chart.scales.x.getValueForPixel(state.cursorPx);
     let lo = 0, hi = a.n - 1;
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (a.t_ms[mid] < t) lo = mid; else hi = mid; }
-    const i = t - a.t_ms[lo] < a.t_ms[hi] - t ? lo : hi;
-    el.textContent = 'bei ' + fmt(a.t_ms[i], 3) + ' ms: ' +
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (a.t_ms[mid] < at) lo = mid; else hi = mid; }
+    const i = at - a.t_ms[lo] < a.t_ms[hi] - at ? lo : hi;
+    el.textContent = t('plot.at', { t: fmt(a.t_ms[i], 3) }) +
       seriesOf(a).reverse().map(s => s.name + ' ' + fmt(s.conv(s.values[i], i), s.digits) + ' ' + s.unit).join(', ');
   }
 
@@ -603,7 +619,7 @@
     const shot = currentShot();
     $('btnDelete').hidden = !shot;
     $('inV0').disabled = $('inNote').disabled = !shot;
-    $('lblNote').textContent = shot ? 'Notiz zu Schuss ' + shot.nr : 'Notiz';
+    $('lblNote').textContent = shot ? t('form.noteFor', { nr: shot.nr }) : t('form.note');
     renderLoad();
     $('inCharge').value = txt(state.session.next.charge_gr);
     renderApply();
@@ -614,8 +630,8 @@
   function renderReadout() {
     const shot = currentShot();
     const a = shot && analysisOf(shot).a;
-    $('shotTitle').textContent = shot ? 'Schuss ' + shot.nr + (shot.demo ? ' (Übung)' : '') : 'Noch kein Schuss';
-    $('shotSub').textContent = shot ? [shotTitle(shot), new Date(shot.time).toLocaleTimeString('de-DE'),
+    $('shotTitle').textContent = shot ? t('shot.title', { nr: shot.nr }) + (shot.demo ? t('shot.practice') : '') : t('plot.noShot');
+    $('shotSub').textContent = shot ? [shotTitle(shot), clock(new Date(shot.time)),
       shot.v0 === null || shot.v0 === undefined ? '' : fmt(shot.v0, 1) + ' m/s'].filter(Boolean).join(', ') : '';
 
     let html = '';
@@ -624,24 +640,24 @@
       if (state.view.unit !== 'uV') others.push(fmt(a.k1.peak, 0) + ' µV');
       if (state.view.unit !== 'ue') others.push(fmt(a.strain_ue, 0) + ' µε');
       if (state.view.unit !== 'bar' && isFinite(a.pressure_bar)) others.push(fmt(a.pressure_bar, 0) + ' bar');
-      if (state.view.unit === 'bar' && a.caseShare_bar) others.push('davon trägt die Hülse ' + fmt(a.caseShare_bar, 0) + ' bar');
-      html += metric('Spitze', fmt(u.peak, 0) + ' ' + u.name, others.join(', '));
-      html += metric('Anstieg 10–90 %', fmt(a.k1.rise_ms, 3) + ' ms');
-      html += metric('Breite bei halber Höhe', fmt(a.k1.width_ms, 2) + ' ms');
-      if (a.k2.connected && a.k2.clear) html += metric('Kanal 2 erreicht die Spitze', fmt(a.k2.tPeak_ms - a.k1.tPeak_ms, 2) + ' ms', 'nach Kanal 1');
-      if (a.pz.connected) html += metric('Piezofolie', fmt(a.pz.extreme, 0) + ' mV');
+      if (state.view.unit === 'bar' && a.caseShare_bar) others.push(t('metric.caseShare', { v: fmt(a.caseShare_bar, 0) }));
+      html += metric(t('metric.peak'), fmt(u.peak, 0) + ' ' + u.name, others.join(', '));
+      html += metric(t('metric.rise'), fmt(a.k1.rise_ms, 3) + ' ms');
+      html += metric(t('metric.width'), fmt(a.k1.width_ms, 2) + ' ms');
+      if (a.k2.connected && a.k2.clear) html += metric(t('metric.k2Peak'), fmt(a.k2.tPeak_ms - a.k1.tPeak_ms, 2) + ' ms', t('metric.afterK1'));
+      if (a.pz.connected) html += metric(t('metric.piezo'), fmt(a.pz.extreme, 0) + ' mV');
     } else if (a) {
-      html += metric('Spitze', '–', 'kein Signal über dem Rauschen');
+      html += metric(t('metric.peak'), '–', t('metric.noSignal'));
     }
-    if (a) html += metric('Rauschen', fmt(a.k1.noise, 1) + ' µV', a.k1.clear ? 'Abstand ' + fmt(a.k1.peak / a.k1.noise, 0) + ' : 1' : '');
+    if (a) html += metric(t('metric.noise'), fmt(a.k1.noise, 1) + ' µV', a.k1.clear ? t('metric.snr', { v: fmt(a.k1.peak / a.k1.noise, 0) }) : '');
     $('metrics').innerHTML = html;
 
     const v = $('verdict');
     v.hidden = !a;
     if (a) {
       v.className = 'verdict' + (a.ok ? '' : ' bad');
-      v.textContent = (a.ok ? 'Aufnahme sauber: nichts verloren, Prüfsummen in Ordnung.' : 'Aufnahme prüfen: ' + a.reasons.join('. ') + '.') +
-        (a.notes.length ? ' Hinweis: ' + a.notes.join('. ') + '.' : '');
+      v.textContent = (a.ok ? t('verdict.clean') : t('verdict.check', { reasons: a.reasons.join('. ') })) +
+        (a.notes.length ? t('verdict.note', { notes: a.notes.join('. ') }) : '');
     }
   }
   function renderSelected() {
@@ -649,21 +665,21 @@
     const a = shot && analysisOf(shot).a;
     if (a && state.view.unit === 'bar' && !a.hasPressure) {
       state.view.unit = 'ue'; $('unit').value = 'ue';
-      notify('info', 'Für die Anzeige in bar fehlen die Laufmaße. Trage sie unten unter „Waffe und Auswertung“ ein.');
+      notify('info', lazy('rifle.needDims'));
     }
     renderReadout();
     renderChart();
   }
 
   function fillRow(tr, shot) {
-    const a = analysisOf(shot).a, time = new Date(shot.time), demo = shot.demo ? ' (Übung)' : '';
+    const a = analysisOf(shot).a, time = new Date(shot.time), demo = shot.demo ? t('shot.practice') : '';
     tr.textContent = '';
     cell(tr, shot.nr);
-    cell(tr, isNaN(time) ? '' : hhmm.format(time));
+    cell(tr, isNaN(time) ? '' : hhmm(time));
     cell(tr, shotShort(shot) + demo).title = shotTitle(shot) + demo;
     cell(tr, shot.v0 === null || shot.v0 === undefined ? '' : fmt(shot.v0, 0), 'num');
     cell(tr, a && a.k1.clear ? fmt(a.k1.peak, 0) : '–', 'num');
-    cell(tr, a && a.ok ? 'sauber' : 'prüfen', a && a.ok ? 'mark-ok' : 'mark-bad');
+    cell(tr, t(a && a.ok ? 'list.clean' : 'list.check'), a && a.ok ? 'mark-ok' : 'mark-bad');
   }
   function renderList() {
     const body = $('listBody');
@@ -700,17 +716,17 @@
   }
   const canArm = ph => ph === 'ready' || ph === 'saved';
   const ARM_TEXT = {
-    offline: () => ['Erst Gerät verbinden', ''],
-    receiving: d => ['Aufnahme kommt', d.total ? d.progress + ' von ' + d.total + ' Abtastungen' : ''],
-    armed: () => ['Scharf', 'wartet auf den Schuss – Klick entschärft'],
-    saved: d => ['Schuss ' + d.saved + ' gesichert', 'v₀ eintragen, dann wieder scharf schalten'],
-    ready: () => ['Scharf schalten', 'Leertaste oder Klick']
+    offline: () => [t('arm.offline'), ''],
+    receiving: d => [t('arm.receiving'), d.total ? t('arm.progress', { done: d.progress, total: d.total }) : ''],
+    armed: () => [t('arm.armed'), t('arm.armedSub')],
+    saved: d => [t('arm.saved', { nr: d.saved }), t('arm.savedSub')],
+    ready: () => [t('arm.ready'), t('arm.readySub')]
   };
   function renderDevice() {
     const linked = !!state.link, demo = linked && state.link.kind === 'demo', st = state.dev.status;
     $('lamp').className = 'lamp' + (demo ? ' demo' : linked ? ' on' : '');
-    $('connText').textContent = demo ? 'Übungsbetrieb: erfundene Kurven, kein Gerät' : linked ? 'Gerät verbunden' : 'Kein Gerät verbunden';
-    $('btnConnect').textContent = linked ? 'Trennen' : 'Gerät verbinden';
+    $('connText').textContent = t(demo ? 'conn.demo' : linked ? 'conn.linked' : 'conn.none');
+    $('btnConnect').textContent = t(linked ? 'conn.disconnect' : 'conn.connect');
     $('btnConnect').classList.toggle('quiet', linked);      // der Akzent gehoert der einen Hauptaktion
     $('btnDemo').hidden = linked;
     $('facts').hidden = !(linked && st);
@@ -740,7 +756,7 @@
     const sel = $('selSessions');
     sel.innerHTML = '';
     all.sort((x, y) => (x.created < y.created ? 1 : -1)).forEach(s => {
-      sel.add(new Option(s.name + ' (' + s.shots.length + (s.shots.length === 1 ? ' Schuss)' : ' Schüsse)'), s.id, false, s.id === state.session.id));
+      sel.add(new Option(tn('session.count', s.shots.length, { name: s.name }), s.id, false, s.id === state.session.id));
     });
     sel.disabled = all.length < 2;
   }
@@ -751,24 +767,24 @@
     $('btnLoadDelete').hidden = !listed;
     sel.innerHTML = '';
     // keine Ladung, oder eine, die nicht (mehr) in der Liste steht: als eigene Zeile zeigen
-    if (!listed) sel.add(new Option(load ? loadTitle(load) || 'Neue Ladung' : 'Keine Ladung gewählt', '', false, true));
-    loads.slice().sort((x, y) => loadTitle(x).localeCompare(loadTitle(y), 'de'))
-      .forEach(l => sel.add(new Option(loadTitle(l) || 'Ladung ohne Angaben', l.id, false, listed && l.id === load.id)));
-    sel.add(new Option('Neue Ladung anlegen …', '+'));
+    if (!listed) sel.add(new Option(load ? loadTitle(load) || t('load.new') : t('load.none'), '', false, true));
+    loads.slice().sort((x, y) => loadTitle(x).localeCompare(loadTitle(y), L.current()))
+      .forEach(l => sel.add(new Option(loadTitle(l) || t('load.blank'), l.id, false, listed && l.id === load.id)));
+    sel.add(new Option(t('load.add'), '+'));
   }
   function renderWeapon() {
     const s = state.session.settings, sel = $('selWeapon');
     fillFields(WEAPON_FIELDS, WEAPON_TEXT, s);
     for (const id in WEAPON_FIELDS) $(id).readOnly = !!s.bullisticsId && REMOTE_KEYS.includes(WEAPON_FIELDS[id]);
     $('weaponSource').hidden = !s.bullisticsId;
-    $('inAxial').placeholder = fmt(BT.axialShare(Object.assign({}, s, { axial: null })), 2) + ' gerechnet';
+    $('inAxial').placeholder = t('rifle.axialPh', { v: fmt(BT.axialShare(Object.assign({}, s, { axial: null })), 2) });
     $('btnWeaponDelete').hidden = !s.id;
     sel.innerHTML = '';
-    if (!s.id) sel.add(new Option('Keine Waffe gewählt', ''));
-    weapons.slice().sort((x, y) => weaponTitle(x).localeCompare(weaponTitle(y), 'de'))
-      .forEach(w => sel.add(new Option(weaponTitle(w) + (w.outer_mm > w.inner_mm && w.inner_mm > 0 ? '' : ' (Laufmaße fehlen)'), w.id, false, w.id === s.id)));
-    sel.add(new Option('Neue Waffe anlegen …', '+'));
-    if (BTRemote.available) sel.add(new Option('Waffen aus bullistics holen …', '@'));
+    if (!s.id) sel.add(new Option(t('rifle.none'), ''));
+    weapons.slice().sort((x, y) => weaponTitle(x).localeCompare(weaponTitle(y), L.current()))
+      .forEach(w => sel.add(new Option(weaponTitle(w) + (w.outer_mm > w.inner_mm && w.inner_mm > 0 ? '' : t('rifle.noDims')), w.id, false, w.id === s.id)));
+    sel.add(new Option(t('rifle.add'), '+'));
+    if (BTRemote.available) sel.add(new Option(t('rifle.pullOption'), '@'));
   }
   function keepWeapon(w) {
     weapons = weapons.filter(x => x.id !== w.id).concat(Object.assign({}, w));
@@ -787,7 +803,7 @@
   async function pullWeapons(silent) {
     let remote;
     try { remote = await BTRemote.weapons(); }
-    catch (e) { if (!silent) notify(e.code === 'offline' ? 'info' : 'error', e.message); return; }
+    catch (e) { if (!silent) notify(e.code === 'offline' ? 'info' : 'error', e.text || e.message); return; }
     remote.forEach(r => {
       const id = 'b' + r.bullisticsId, known = weapons.find(w => w.id === id);
       const w = Object.assign(blankWeapon(), known, { id, bullisticsId: r.bullisticsId });
@@ -802,8 +818,8 @@
       weaponChanged(next);
     } else renderWeapon();
     if (silent) return;
-    if (!remote.length) notify('info', 'In bullistics ist keine eigene Waffe angelegt.');
-    else notify('good', remote.length + (remote.length === 1 ? ' Waffe' : ' Waffen') + ' aus bullistics geholt. Die Maße an den Messstellen trägst du unter „Waffe und Auswertung“ ein.');
+    if (!remote.length) notify('info', lazy('rifle.noneRemote'));
+    else notify('good', () => tn('rifle.pulled', remote.length));
   }
   function openSession(s) {
     state.session = s;
@@ -850,7 +866,7 @@
     armed(on, why) {
       state.dev.armed = on;
       if (on) state.dev.saved = 0;
-      if (on && why === 'taster') notify('info', 'Am Gerät scharf geschaltet (Taster).');
+      if (on && why === 'taster') notify('info', lazy('msg.armedButton'));
       renderDevice();
     },
     captureStart(header) { state.dev.receiving = true; state.dev.progress = 0; state.dev.total = header.samples || 0; renderDevice(); },
@@ -863,7 +879,7 @@
       beep(a && a.ok);
       select(state.session.shots.length - 1);
       renderDevice();
-      if (a && !a.ok) notify('error', 'Schuss ' + shot.nr + ' prüfen: ' + a.reasons.join('. ') + '.');
+      if (a && !a.ok) notify('error', () => t('msg.checkShot', { nr: shot.nr, reasons: (analysisOf(shot).a || a).reasons.join('. ') }));
       $('inV0').focus();
     },
     selftest(r) { showSelftest(r); },
@@ -871,7 +887,7 @@
     ready() {
       // Gleich nach dem Verbinden ist das die Startmeldung vom Einstecken, die das Geraet noch im Puffer hatte:
       // keine Nachricht wert. Spaeter heisst es, dass das Geraet mitten in der Sitzung neu gestartet ist.
-      if (Date.now() - state.linkedAt > 2000) notify('info', 'Das Gerät ist neu gestartet. Abtastrate und Schwelle stehen wieder auf den Grundwerten.');
+      if (Date.now() - state.linkedAt > 2000) notify('info', lazy('msg.restarted'));
       send('status', true);
     },
     notice(n) { notify(n.level, n.text); }
@@ -879,9 +895,9 @@
   const splitter = new BT.LineSplitter(l => parser.feed(l));
 
   function send(cmd, silent) {
-    if (!state.link) { if (!silent) notify('error', 'Kein Gerät verbunden.'); return false; }
+    if (!state.link) { if (!silent) notify('error', lazy('msg.noDevice')); return false; }
     log('> ' + cmd);
-    try { state.link.write(cmd); } catch (e) { linkLost('Senden fehlgeschlagen: ' + e.message); return false; }
+    try { state.link.write(cmd); } catch (e) { linkLost(lazy('msg.sendFailed', { msg: e.message })); return false; }
     return true;
   }
 
@@ -899,17 +915,17 @@
     setTimeout(() => { if (state.link === link && state.lastStatusAt < started) send('status', true); }, 2600);
     setTimeout(() => {
       if (state.link === link && state.lastStatusAt < started)
-        notify('error', 'Das Gerät antwortet nicht. Schiebeschalter auf „EIN“? Sonst USB-Kabel abziehen, neu stecken und wieder verbinden.');
+        notify('error', lazy('msg.noAnswer'));
     }, 6000);
   }
-  // reason: Meldung fuer einen unerwarteten Abbruch; ohne reason hat der Nutzer selbst getrennt
+  // reason: Meldung fuer einen unerwarteten Abbruch (lazy); ohne reason hat der Nutzer selbst getrennt
   function linkLost(reason) {
     if (!state.link) return;
     const wasArmed = state.dev.armed;
     state.link = null;
     state.dev = idleDev();
     renderDevice();
-    if (reason) notify('error', reason + (wasArmed ? ' Das Gerät war scharf: nach dem Verbinden neu scharf schalten.' : ''));
+    if (reason) notify('error', () => reason() + (wasArmed ? t('msg.wasArmed') : ''));
   }
 
   async function connectSerial(port) {
@@ -925,7 +941,7 @@
     const writer = port.writable.getWriter();
     const link = {
       kind: 'serial', closing: false, reader: null,
-      write(line) { writer.write(encoder.encode(line + '\n')).catch(e => linkLost('Verbindung zum Gerät verloren (' + e.message + ').')); },
+      write(line) { writer.write(encoder.encode(line + '\n')).catch(e => linkLost(lazy('msg.lostWrite', { msg: e.message }))); },
       async close() {
         link.closing = true;
         try { if (link.reader) await link.reader.cancel(); } catch (e) { /* schon zu */ }
@@ -945,31 +961,31 @@
             if (done) { ended = true; break; }
             splitter.push(decoder.decode(value, { stream: true }));
           }
-        } catch (e) { log('Lesefehler: ' + e.message); }
+        } catch (e) { log(t('msg.readError', { msg: e.message })); }
         finally { reader.releaseLock(); }
       }
-      if (!link.closing && state.link === link) linkLost('Verbindung zum Gerät verloren. USB-Kabel prüfen und wieder verbinden.');
+      if (!link.closing && state.link === link) linkLost(lazy('msg.lost'));
     })();
   }
 
   async function onConnectClick() {
     if (state.link) { const l = state.link; linkLost(); await l.close(); return; }
     if (!('serial' in navigator)) {
-      notify('error', 'Dieser Browser kann nicht mit dem Gerät sprechen. Öffne die Seite in Chrome oder Edge auf dem Laptop.');
+      notify('error', lazy('msg.noSerial'));
       return;
     }
     try {
       const port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303A }] });
       await connectSerial(port);
     } catch (e) {
-      if (e.name !== 'NotFoundError') notify('error', 'Verbinden fehlgeschlagen: ' + e.message + ' Läuft noch ein anderes Programm an dieser Schnittstelle?');
+      if (e.name !== 'NotFoundError') notify('error', lazy('msg.connectFailed', { msg: e.message }));
     }
   }
   function startDemo() {
     const demo = new BT.DemoDevice({ seed: Date.now() & 0xffff });
-    demo.onData = t => splitter.push(t);
+    demo.onData = chunk => splitter.push(chunk);
     linkUp({ kind: 'demo', write: l => demo.write(l), close: async () => demo.close() });
-    notify('info', 'Übungsbetrieb: Nach dem Scharfschalten kommt nach gut zwei Sekunden ein erfundener Schuss. Solche Schüsse sind in der Liste als Übung markiert.', true);
+    notify('info', lazy('msg.demo'), true);
   }
 
   function toggleArm() {
@@ -985,30 +1001,70 @@
     cell(tr, row.name);
     cell(tr, row.value, 'num');
     cell(tr, row.expected);
-    cell(tr, v === true ? 'in Ordnung' : v === false ? 'auffällig' : v, v === true ? 'mark-ok' : v === false ? 'mark-bad' : '');
+    cell(tr, v === true ? t('check.ok') : v === false ? t('check.bad') : v, v === true ? 'mark-ok' : v === false ? 'mark-bad' : '');
   }
+  // Was unter "Geraet pruefen" steht: die Antworten des Geraets (rows: {r, cal}) und der Satz darunter (hint, eine
+  // Funktion; null = die Erklaerung). Die Zeilen werden daraus neu gefasst, wenn die Sprache wechselt.
+  const checkView = { rows: [], hint: null };
+  function renderChecks() {
+    $('checkBody').innerHTML = '';
+    $('checkTable').hidden = !checkView.rows.length;
+    checkView.rows.forEach(x => (x.cal ? [BT.calRow(x.r)] : BT.selftestRows(x.r)).forEach(checkRow));
+    $('checkHint').textContent = checkView.hint ? checkView.hint() : t('check.hint');
+  }
+  // label: Schluessel des Namens der Pruefung
   function startCheck(cmd, label) {
     if (!send(cmd)) return;
-    $('checkHint').textContent = label + ' läuft …';
+    checkView.hint = () => t('check.running', { label: t(label) });
+    renderChecks();
     clearTimeout(state.pendingCheck);
-    state.pendingCheck = setTimeout(() => { $('checkHint').textContent = label + ': keine Antwort vom Gerät.'; }, 8000);
+    state.pendingCheck = setTimeout(() => { checkView.hint = () => t('check.noAnswer', { label: t(label) }); renderChecks(); }, 8000);
   }
   function showSelftest(r) {
     clearTimeout(state.pendingCheck);
-    $('checkBody').innerHTML = '';
-    $('checkTable').hidden = false;
-    BT.selftestRows(r).forEach(checkRow);
-    state.checks.selbsttest = Object.assign({ zeit: localIso(new Date()) }, r);
-    $('checkHint').textContent = 'Selbsttest von ' + new Date().toLocaleTimeString('de-DE') + '. Die Erwartungswerte für die Messstreifen-Kanäle stammen aus dem Datenblatt.';
+    const at = new Date();
+    state.checks.selbsttest = Object.assign({ zeit: localIso(at) }, r);
+    checkView.rows = [{ r }];
+    checkView.hint = () => t('check.selftestDone', { time: clock(at) });
+    renderChecks();
   }
   function showCal(r) {
     clearTimeout(state.pendingCheck);
-    $('checkTable').hidden = false;
-    const row = BT.calRow(r);
-    checkRow(row);
     state.checks['kalibriersprung' + r.kanal] = Object.assign({ zeit: localIso(new Date()) }, r);
-    $('checkHint').textContent = row.verdict === true ? 'Der Maßstab der Messkette stimmt.' : 'Der Sprung weicht vom Sollwert ab. Streifen, Stecker und Kabel prüfen.';
+    checkView.rows.push({ r, cal: true });
+    checkView.hint = lazy(BT.calRow(r).verdict === true ? 'check.calGood' : 'check.calBad');
+    renderChecks();
   }
+
+  // ---------------------------------------------------------------- Sprache
+  // feste Texte der Seite: data-i18n nennt den Schluessel des Inhalts, data-i18n-<attribut> den eines Attributs
+  function applyStatic() {
+    document.documentElement.lang = L.current();
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    ['placeholder', 'title', 'aria-label'].forEach(attr => {
+      document.querySelectorAll('[data-i18n-' + attr + ']').forEach(el => el.setAttribute(attr, t(el.getAttribute('data-i18n-' + attr))));
+    });
+    document.querySelectorAll('button[data-lang]').forEach(b => {
+      const on = b.dataset.lang === L.current();
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+  function setLang(lang) {
+    if (lang === L.current() || !L.LANGS.includes(lang)) return;
+    L.set(lang);
+    try { localStorage.setItem('bt.lang', lang); } catch (e) { /* gilt dann bis zum Schliessen */ }
+    applyStatic();
+    settingsRev++;                    // die Hinweise der Auswertung sind Text: neu fassen
+    chart.options.scales.x.title.text = t('chart.x');
+    $('inTemp').value = txt(state.session.temp_C);
+    renderDevice(); renderWeapon(); renderList(); fillForm(); renderSelected(); renderChecks(); renderSave(); listSessions();
+    if (typeof noticeMsg === 'function') $('noticeText').textContent = noticeMsg();
+    touch();                          // sitzung.csv traegt die Hinweise in der neuen Sprache
+  }
+  applyStatic();
+  renderChecks();
+  document.querySelectorAll('button[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 
   // ---------------------------------------------------------------- Bedienung
   $('btnConnect').addEventListener('click', onConnectClick);
@@ -1022,7 +1078,7 @@
     toggleArm();
   });
 
-  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => selectRange(b.dataset.range)));
+  document.querySelectorAll('button[data-range]').forEach(b => b.addEventListener('click', () => selectRange(b.dataset.range)));
   $('unit').addEventListener('change', e => { state.view.unit = e.target.value; renderSelected(); });
   $('showK2').addEventListener('change', e => { state.view.k2 = e.target.checked; renderChart(); });
   $('showPz').addEventListener('change', e => { state.view.pz = e.target.checked; renderChart(); });
@@ -1058,7 +1114,7 @@
   Object.keys(LOAD_FIELDS).forEach(id => $(id).addEventListener('change', loadFieldChanged));
   $('btnLoadDelete').addEventListener('click', () => {
     const load = state.session.next.load;
-    if (!confirm('„' + (loadTitle(load) || 'Ladung ohne Angaben') + '“ aus der Liste der Ladungen löschen? Schüsse, die damit aufgenommen sind, behalten ihre Angaben.')) return;
+    if (!confirm(t('load.confirmDelete', { title: loadTitle(load) || t('load.blank') }))) return;
     loads = loads.filter(l => l.id !== load.id);
     store.deleteItem('loads', load.id);
     setNext(null, state.session.next.charge_gr);
@@ -1092,7 +1148,7 @@
   $('btnWeaponPull').addEventListener('click', () => pullWeapons(false));
   $('btnWeaponDelete').addEventListener('click', () => {
     const s = state.session.settings;
-    if (!confirm('„' + weaponTitle(s) + '“ aus der Liste der Waffen löschen? Diese Sitzung rechnet dann ohne Laufmaße.')) return;
+    if (!confirm(t('rifle.confirmDelete', { title: weaponTitle(s) }))) return;
     weapons = weapons.filter(w => w.id !== s.id);
     store.deleteItem('weapons', s.id);
     weaponChanged(blankWeapon());
@@ -1100,7 +1156,7 @@
 
   $('btnDir').addEventListener('click', async () => {
     if (!window.showDirectoryPicker) {
-      notify('error', 'Dieser Browser kann nicht direkt in einen Ordner schreiben. Nimm „Sitzung als Datei sichern“.');
+      notify('error', lazy('msg.noDirPicker'));
       return;
     }
     try {
@@ -1108,7 +1164,7 @@
       state.dir = await parent.getDirectoryHandle(state.session.folder, { create: true });
       state.dirLabel = parent.name + '/' + state.session.folder;
       touchAll();
-    } catch (e) { if (e.name !== 'AbortError') notify('error', 'Ordner lässt sich nicht öffnen: ' + e.message); }
+    } catch (e) { if (e.name !== 'AbortError') notify('error', lazy('msg.dirFailed', { msg: e.message })); }
   });
   $('btnExport').addEventListener('click', () => {
     const s = state.session;
@@ -1117,11 +1173,11 @@
   $('btnNew').addEventListener('click', async () => {
     await flush();
     openSession(newSession(state.session.settings));
-    notify('info', 'Neue Sitzung begonnen. Die vorige bleibt unter „Frühere Sitzung öffnen“ erhalten.');
+    notify('info', lazy('msg.newSession'));
   });
   $('btnDelete').addEventListener('click', () => {
     const shot = currentShot();
-    if (!shot || !confirm('Schuss ' + shot.nr + ' aus der Sitzung löschen? Eine schon geschriebene Datei im Ordner bleibt liegen.')) return;
+    if (!shot || !confirm(t('msg.confirmDeleteShot', { nr: shot.nr }))) return;
     state.session.shots.splice(state.selected, 1);
     dirty.delete(shot);
     touch();
@@ -1146,26 +1202,25 @@
     }
     e.target.value = '';
     if (added) select(state.session.shots.length - 1);
-    if (bad.length) notify('error', 'Nicht lesbar: ' + bad.join(', ') + '. Erwartet wird eine Aufnahme (CSV) oder eine gesicherte Sitzung (JSON).');
-    else if (added) notify('good', added + (added === 1 ? ' Schuss geladen.' : ' Schüsse geladen.'));
+    if (bad.length) notify('error', lazy('msg.unreadable', { files: bad.join(', ') }));
+    else if (added) notify('good', () => tn('msg.loaded', added));
   });
 
-  $('btnSelftest').addEventListener('click', () => startCheck('selftest', 'Selbsttest'));
-  $('btnCal1').addEventListener('click', () => startCheck('cal 1', 'Kalibriersprung Kanal 1'));
-  $('btnCal2').addEventListener('click', () => startCheck('cal 2', 'Kalibriersprung Kanal 2'));
+  $('btnSelftest').addEventListener('click', () => startCheck('selftest', 'check.selftestName'));
+  $('btnCal1').addEventListener('click', () => startCheck('cal 1', 'check.cal1'));
+  $('btnCal2').addEventListener('click', () => startCheck('cal 2', 'check.cal2'));
   $('selRate').addEventListener('change', e => send('rate ' + e.target.value));
   $('inThr').addEventListener('change', e => {
     const v = num(e.target.value);
     if (v !== null && v >= BT.THR_UV[0] && v <= BT.THR_UV[1]) { send('thr ' + v); return; }
     // nichts senden und den geltenden Wert wieder zeigen; kleine Werte gehoeren meist ins Nachbarfeld
     e.target.value = state.dev.status ? fmt(state.dev.status.threshold_uV, 0) : '';
-    notify('error', 'Die Auslöseschwelle für die Messstreifen muss zwischen ' + BT.THR_UV[0] + ' und ' + BT.THR_UV[1] + ' µV liegen; es gilt weiter der alte Wert. ' +
-      'Die Schwelle für die Piezofolie (in mV, auch Bruchteile wie 0,03) steht im Feld daneben.');
+    notify('error', lazy('msg.thrRange', { min: BT.THR_UV[0], max: BT.THR_UV[1] }));
   });
   $('inPzThr').addEventListener('change', e => { const v = num(e.target.value); if (v !== null) send('pzthr ' + v); });
   $('cmdForm').addEventListener('submit', e => { e.preventDefault(); const v = $('inCmd').value.trim(); if (v && send(v)) $('inCmd').value = ''; });
 
-  if ('serial' in navigator) navigator.serial.addEventListener('disconnect', () => { if (state.link && state.link.kind === 'serial') linkLost('Das Gerät wurde abgezogen.'); });
+  if ('serial' in navigator) navigator.serial.addEventListener('disconnect', () => { if (state.link && state.link.kind === 'serial') linkLost(lazy('msg.unplugged')); });
   window.addEventListener('beforeunload', e => { if (state.dev.armed) { e.preventDefault(); e.returnValue = ''; } });
   // alle paar Sekunden den Zustand abfragen – nicht, solange scharf (kein Datenverkehr waehrend der Aufnahme)
   setInterval(() => { if (canArm(phase()) && Date.now() - state.lastStatusAt > 7000) state.link.write('status'); }, 8000);
@@ -1182,20 +1237,20 @@
     if (!s || (s.created || '').slice(0, 10) !== today && !s.shots.length) s = newSession(s && s.settings);
     openSession(s);
     renderDevice();
-    window.BTStand = { state, send };               // fuer Tests und Fehlersuche in der Browser-Konsole
+    window.BTStand = { state, send, setLang };      // fuer Tests und Fehlersuche in der Browser-Konsole
     if (BTRemote.available) {
       // von einem Server ausgeliefert (bullistics): die Seite fuer den Stand ohne Internet merken, Waffen holen
       $('btnWeaponPull').hidden = false;
-      if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => log('Offline-Kopie nicht möglich: ' + e.message));
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => log(t('msg.noOffline', { msg: e.message })));
       if (navigator.onLine) pullWeapons(true);
     }
-    if (!('serial' in navigator)) notify('error', 'Dieser Browser kann nicht mit dem Gerät sprechen. Öffne die Seite in Chrome oder Edge auf dem Laptop. Gespeicherte Aufnahmen lassen sich trotzdem laden und ansehen.', true);
+    if (!('serial' in navigator)) notify('error', lazy('msg.noSerialStart'), true);
     else {
       // ein schon einmal freigegebenes Geraet ohne Nachfrage wieder verbinden
       try {
         const ports = (await navigator.serial.getPorts()).filter(p => p.getInfo().usbVendorId === 0x303A);
         if (ports.length === 1) await connectSerial(ports[0]);
-      } catch (e) { log('Automatisches Verbinden nicht möglich: ' + e.message); }
+      } catch (e) { log(t('msg.noAuto', { msg: e.message })); }
     }
   })();
 })();

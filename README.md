@@ -15,12 +15,13 @@ interior-ballistics calculation.
 This repository holds the whole project: the board (KiCad, generated from Python scripts), the firmware for the
 ESP32-S3 and BullTrace Stand, the program that runs on a laptop at the range. The board is called BullTrace Lite; it
 has two channels, is built and has been used at the range, see [Status](#status). Detailed build docs are in German
-for now; the range program's interface is German.
+for now; the range program's interface can be switched between German and English.
 
 ![BullTrace Stand, the range program: the trace of shot 19 with its key figures, next to it the arm button, the load for the next shot and the shot list with charge, velocity and peak](docs/images/range-program.png)
 
 *The range program with shot 19 of the first range day, the earlier shots of that day faint behind it. The
-screenshot was made afterwards from the saved session; the interface is German.*
+screenshot was made afterwards from the saved session and shows the German interface; the program can be switched
+to English.*
 
 ## What it does
 
@@ -143,7 +144,8 @@ node stand/test/test_core.js                               # tests of the range 
 at the SPI hardware and relies on the behaviour of this driver version.
 
 The range program needs neither installation nor internet: `stand/starten.bat` opens it in Chrome or Edge.
-Without a board you can look at it with "Ohne Gerät ausprobieren" (try without a device).
+Without a board you can look at it with "Try without a device". The interface language is switched with DE | EN
+at the top right; on first start it is English unless the browser lists German among its languages.
 
 ## Limits
 

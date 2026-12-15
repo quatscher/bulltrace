@@ -17,25 +17,29 @@
     <span class="lamp" id="lamp" aria-hidden="true"></span>
     <span id="connText">Kein Gerät verbunden</span>
     <dl class="facts" id="facts" hidden>
-      <div><dt>Abtastrate</dt><dd id="fRate">–</dd></div>
-      <div><dt>Versorgung</dt><dd id="fVbat">–</dd></div>
-      <div><dt>Schwelle</dt><dd id="fThr">–</dd></div>
-      <div><dt>Platine</dt><dd id="fBoard">–</dd></div>
+      <div><dt data-i18n="head.rate">Abtastrate</dt><dd id="fRate">–</dd></div>
+      <div><dt data-i18n="head.supply">Versorgung</dt><dd id="fVbat">–</dd></div>
+      <div><dt data-i18n="head.thr">Schwelle</dt><dd id="fThr">–</dd></div>
+      <div><dt data-i18n="head.board">Platine</dt><dd id="fBoard">–</dd></div>
     </dl>
   </div>
   <div class="bar-actions">
     <button type="button" id="btnConnect">Gerät verbinden</button>
-    <button type="button" id="btnDemo" class="quiet">Ohne Gerät ausprobieren</button>
+    <button type="button" id="btnDemo" class="quiet" data-i18n="conn.try">Ohne Gerät ausprobieren</button>
+    <div class="seg lang" role="group" aria-label="Sprache" data-i18n-aria-label="lang.label">
+      <button type="button" data-lang="de" lang="de" title="Deutsch" class="on" aria-pressed="true">DE</button>
+      <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>
+    </div>
   </div>
 </header>
 
 <div class="notice" id="notice" role="status" hidden>
   <span id="noticeText"></span>
-  <button type="button" id="noticeClose" class="quiet" aria-label="Meldung schließen">Schließen</button>
+  <button type="button" id="noticeClose" class="quiet" aria-label="Meldung schließen" data-i18n-aria-label="notice.closeLabel" data-i18n="notice.close">Schließen</button>
 </div>
 
 <main>
-  <section class="sheet" aria-label="Kurve des gewählten Schusses">
+  <section class="sheet" aria-label="Kurve des gewählten Schusses" data-i18n-aria-label="plot.label">
     <div class="readout">
       <div class="readout-title">
         <h2 id="shotTitle">Noch kein Schuss</h2>
@@ -49,21 +53,21 @@
       <p class="empty" id="empty">Gerät verbinden, scharf schalten, schießen. Die Kurve erscheint hier und wird sofort gesichert.</p>
     </div>
     <div class="plot-tools">
-      <div class="seg" role="group" aria-label="Zeitausschnitt">
-        <button type="button" data-range="event" class="on">Schuss</button>
-        <button type="button" data-range="wide">−5 bis 15 ms</button>
-        <button type="button" data-range="all">Ganze Aufnahme</button>
+      <div class="seg" role="group" aria-label="Zeitausschnitt" data-i18n-aria-label="plot.range">
+        <button type="button" data-range="event" class="on" data-i18n="plot.rangeShot">Schuss</button>
+        <button type="button" data-range="wide" data-i18n="plot.rangeWide">−5 bis 15 ms</button>
+        <button type="button" data-range="all" data-i18n="plot.rangeAll">Ganze Aufnahme</button>
       </div>
-      <label>Anzeige in
+      <label><span data-i18n="plot.unit">Anzeige in</span>
         <select id="unit">
-          <option value="uV">µV an der Brücke</option>
-          <option value="ue">µε Dehnung</option>
-          <option value="bar">bar aus den Laufmaßen</option>
+          <option value="uV" data-i18n="plot.unitUv">µV an der Brücke</option>
+          <option value="ue" data-i18n="plot.unitUe">µε Dehnung</option>
+          <option value="bar" data-i18n="plot.unitBar">bar aus den Laufmaßen</option>
         </select>
       </label>
-      <label class="check" hidden><input type="checkbox" id="showK2" checked> <span class="swatch"></span>Kanal 2</label>
-      <label class="check pz" hidden><input type="checkbox" id="showPz" checked> <span class="swatch"></span>Piezofolie</label>
-      <label class="check"><input type="checkbox" id="showOverlay" checked> frühere Schüsse blass</label>
+      <label class="check" hidden><input type="checkbox" id="showK2" checked> <span class="swatch"></span><span data-i18n="plot.ch2">Kanal 2</span></label>
+      <label class="check pz" hidden><input type="checkbox" id="showPz" checked> <span class="swatch"></span><span data-i18n="plot.piezo">Piezofolie</span></label>
+      <label class="check"><input type="checkbox" id="showOverlay" checked> <span data-i18n="plot.overlay">frühere Schüsse blass</span></label>
       <span class="cursor" id="cursor"></span>
     </div>
   </section>
@@ -77,18 +81,18 @@
     <form class="shot-form" id="shotForm" autocomplete="off">
       <div class="row">
         <div class="grow">
-          <label for="selLoad">Ladung für den nächsten Schuss</label>
+          <label for="selLoad" data-i18n="form.load">Ladung für den nächsten Schuss</label>
           <select id="selLoad"></select>
         </div>
         <div>
-          <label for="inCharge">Pulver in gr</label>
+          <label for="inCharge" data-i18n="form.charge">Pulver in gr</label>
           <input id="inCharge" type="text" inputmode="decimal">
         </div>
       </div>
       <button type="button" id="btnApplyLoad" class="quiet" hidden></button>
       <div class="row">
         <div>
-          <label for="inV0">v₀ in m/s</label>
+          <label for="inV0" data-i18n="form.v0">v₀ in m/s</label>
           <input id="inV0" type="text" inputmode="decimal" placeholder="Chrono" disabled>
         </div>
         <div class="grow">
@@ -100,34 +104,34 @@
 
     <div class="list-wrap">
       <table class="list">
-        <thead><tr><th>Nr.</th><th>Zeit</th><th>Ladung</th><th class="num">v₀</th><th class="num">Spitze µV</th><th>Güte</th></tr></thead>
+        <thead><tr><th data-i18n="list.nr">Nr.</th><th data-i18n="list.time">Zeit</th><th data-i18n="list.load">Ladung</th><th class="num">v₀</th><th class="num" data-i18n="list.peak">Spitze µV</th><th data-i18n="list.quality">Güte</th></tr></thead>
         <tbody id="listBody"></tbody>
       </table>
-      <p class="list-empty" id="listEmpty">Die Schussliste ist leer.</p>
+      <p class="list-empty" id="listEmpty" data-i18n="list.empty">Die Schussliste ist leer.</p>
     </div>
 
     <div class="session">
-      <label for="inSession">Sitzung</label>
+      <label for="inSession" data-i18n="session.name">Sitzung</label>
       <input id="inSession" type="text">
       <div class="row">
         <div class="grow">
-          <label for="selWeapon">Waffe</label>
+          <label for="selWeapon" data-i18n="session.rifle">Waffe</label>
           <select id="selWeapon"></select>
         </div>
         <div>
-          <label for="inTemp" title="Temperatur des Pulvers, in der Regel die der Luft">Temperatur in °C</label>
+          <label for="inTemp" title="Temperatur des Pulvers, in der Regel die der Luft" data-i18n-title="session.tempTitle" data-i18n="session.temp">Temperatur in °C</label>
           <input id="inTemp" type="text" inputmode="decimal">
         </div>
       </div>
       <p class="save-state" id="saveState"></p>
       <div class="session-actions">
-        <button type="button" id="btnDir" class="strong wide">Ordner zum Speichern wählen</button>
-        <button type="button" id="btnExport" class="quiet">Sitzung als Datei sichern</button>
-        <button type="button" id="btnImport" class="quiet">Dateien laden</button>
-        <button type="button" id="btnNew" class="quiet">Neue Sitzung</button>
-        <button type="button" id="btnDelete" class="quiet danger" hidden>Gewählten Schuss löschen</button>
+        <button type="button" id="btnDir" class="strong wide" data-i18n="session.dir">Ordner zum Speichern wählen</button>
+        <button type="button" id="btnExport" class="quiet" data-i18n="session.export">Sitzung als Datei sichern</button>
+        <button type="button" id="btnImport" class="quiet" data-i18n="session.import">Dateien laden</button>
+        <button type="button" id="btnNew" class="quiet" data-i18n="session.new">Neue Sitzung</button>
+        <button type="button" id="btnDelete" class="quiet danger" hidden data-i18n="session.delete">Gewählten Schuss löschen</button>
       </div>
-      <label for="selSessions" class="small">Frühere Sitzung öffnen</label>
+      <label for="selSessions" class="small" data-i18n="session.earlier">Frühere Sitzung öffnen</label>
       <select id="selSessions"></select>
       <input type="file" id="fileIn" accept=".csv,.json,.txt" multiple hidden>
     </div>
@@ -136,24 +140,24 @@
 
 <section class="drawers">
   <details>
-    <summary>Gerät prüfen und einstellen</summary>
+    <summary data-i18n="check.summary">Gerät prüfen und einstellen</summary>
     <div class="drawer-body">
       <div class="controls">
-        <button type="button" id="btnSelftest" class="quiet" disabled>Selbsttest starten</button>
-        <button type="button" id="btnCal1" class="quiet" disabled>Kalibriersprung Kanal 1</button>
-        <button type="button" id="btnCal2" class="quiet" disabled>Kalibriersprung Kanal 2</button>
-        <label>Abtastrate
+        <button type="button" id="btnSelftest" class="quiet" disabled data-i18n="check.selftest">Selbsttest starten</button>
+        <button type="button" id="btnCal1" class="quiet" disabled data-i18n="check.cal1">Kalibriersprung Kanal 1</button>
+        <button type="button" id="btnCal2" class="quiet" disabled data-i18n="check.cal2">Kalibriersprung Kanal 2</button>
+        <label><span data-i18n="check.rate">Abtastrate</span>
           <select id="selRate" disabled>
-            <option value="15">15,6 kSPS</option>
-            <option value="31" selected>31,25 kSPS</option>
-            <option value="62">62,5 kSPS</option>
+            <option value="15" data-i18n="check.rate15">15,6 kSPS</option>
+            <option value="31" selected data-i18n="check.rate31">31,25 kSPS</option>
+            <option value="62" data-i18n="check.rate62">62,5 kSPS</option>
           </select>
         </label>
-        <label>Auslöseschwelle Messstreifen in µV (5 bis 30000) <input id="inThr" type="text" inputmode="decimal" size="6" disabled></label>
-        <label>Auslöseschwelle Piezofolie in mV (0 = aus) <input id="inPzThr" type="text" inputmode="decimal" size="6" disabled></label>
+        <label><span data-i18n="check.thr">Auslöseschwelle Messstreifen in µV (5 bis 30000)</span> <input id="inThr" type="text" inputmode="decimal" size="6" disabled></label>
+        <label><span data-i18n="check.pzThr">Auslöseschwelle Piezofolie in mV (0 = aus)</span> <input id="inPzThr" type="text" inputmode="decimal" size="6" disabled></label>
       </div>
       <table class="check" id="checkTable" hidden>
-        <thead><tr><th>Prüfung</th><th class="num">Gemessen</th><th>Erwartet</th><th>Urteil</th></tr></thead>
+        <thead><tr><th data-i18n="check.thTest">Prüfung</th><th class="num" data-i18n="check.thMeasured">Gemessen</th><th data-i18n="check.thExpected">Erwartet</th><th data-i18n="check.thVerdict">Urteil</th></tr></thead>
         <tbody id="checkBody"></tbody>
       </table>
       <p class="hint" id="checkHint">Der Selbsttest misst Rauschen, Brückenspannung und Übertragung. Der Kalibriersprung schaltet einen bekannten Widerstand zu und zeigt, ob der Maßstab der Messkette stimmt.</p>
@@ -161,72 +165,73 @@
   </details>
 
   <details id="dLoad">
-    <summary>Ladung: Pulver, Geschoss, Patronenlänge</summary>
+    <summary data-i18n="load.summary">Ladung: Pulver, Geschoss, Patronenlänge</summary>
     <div class="drawer-body">
       <div class="controls">
-        <label>Bezeichnung <input id="inLName" type="text" size="22" placeholder="z. B. Matchladung, Fabrikpatrone"></label>
-        <label>Pulver <input id="inLPowder" type="text" size="12" placeholder="z. B. N135"></label>
-        <label>Geschoss <input id="inLBullet" type="text" size="18" placeholder="z. B. Sierra MatchKing"></label>
-        <label>Geschossgewicht in gr <input id="inLBulletGr" type="text" inputmode="decimal" size="6"></label>
-        <label>Patronenlänge in mm <input id="inLCoal" type="text" inputmode="decimal" size="6"></label>
-        <label>Hülse <input id="inLCase" type="text" size="12" placeholder="z. B. Lapua"></label>
-        <button type="button" id="btnLoadDelete" class="quiet danger" hidden>Ladung aus der Liste löschen</button>
+        <label><span data-i18n="load.name">Bezeichnung</span> <input id="inLName" type="text" size="22" placeholder="z. B. Matchladung, Fabrikpatrone" data-i18n-placeholder="load.namePh"></label>
+        <label><span data-i18n="load.powder">Pulver</span> <input id="inLPowder" type="text" size="12" placeholder="z. B. N135" data-i18n-placeholder="load.powderPh"></label>
+        <label><span data-i18n="load.bullet">Geschoss</span> <input id="inLBullet" type="text" size="18" placeholder="z. B. Sierra MatchKing" data-i18n-placeholder="load.bulletPh"></label>
+        <label><span data-i18n="load.bulletGr">Geschossgewicht in gr</span> <input id="inLBulletGr" type="text" inputmode="decimal" size="6"></label>
+        <label><span data-i18n="load.coal">Patronenlänge in mm</span> <input id="inLCoal" type="text" inputmode="decimal" size="6"></label>
+        <label><span data-i18n="load.case">Hülse</span> <input id="inLCase" type="text" size="12" placeholder="z. B. Lapua" data-i18n-placeholder="load.casePh"></label>
+        <button type="button" id="btnLoadDelete" class="quiet danger" hidden data-i18n="load.delete">Ladung aus der Liste löschen</button>
       </div>
-      <p class="hint">Die Ladung gilt für den nächsten Schuss und alle folgenden, bis du eine andere wählst; schon aufgenommene Schüsse behalten ihre. Die Pulvermenge steht daneben im Feld „Pulver in gr“, damit eine Ladeleiter mit einer Ladung auskommt: vor jedem Schuss nur die Menge ändern. Korrigierst du hier einen Schreibfehler, gilt das für alle Schüsse dieser Sitzung mit dieser Ladung.</p>
+      <p class="hint" data-i18n="load.hint">Die Ladung gilt für den nächsten Schuss und alle folgenden, bis du eine andere wählst; schon aufgenommene Schüsse behalten ihre. Die Pulvermenge steht daneben im Feld „Pulver in gr“, damit eine Ladeleiter mit einer Ladung auskommt: vor jedem Schuss nur die Menge ändern. Korrigierst du hier einen Schreibfehler, gilt das für alle Schüsse dieser Sitzung mit dieser Ladung.</p>
     </div>
   </details>
 
   <details id="dWeapon">
-    <summary>Waffe und Auswertung: Laufmaße, Hülse, k-Faktor</summary>
+    <summary data-i18n="rifle.summary">Waffe und Auswertung: Laufmaße, Hülse, k-Faktor</summary>
     <div class="drawer-body">
-      <h3>Waffe</h3>
+      <h3 data-i18n="rifle.h">Waffe</h3>
       <div class="controls">
-        <label>Name <input id="inWName" type="text" size="24" placeholder="z. B. Tikka T3x Varmint"></label>
-        <label>Patrone <input id="inWCartridge" type="text" size="14" placeholder="z. B. .308 Win."></label>
-        <label>Geschossdurchmesser in mm <input id="inBore" type="text" inputmode="decimal" size="6"></label>
-        <label>Lauflänge in mm <input id="inBarrel" type="text" inputmode="decimal" size="6"></label>
-        <button type="button" id="btnWeaponPull" class="quiet" hidden>Waffen aus bullistics holen</button>
-        <button type="button" id="btnWeaponDelete" class="quiet danger" hidden>Waffe aus der Liste löschen</button>
+        <label><span data-i18n="rifle.name">Name</span> <input id="inWName" type="text" size="24" placeholder="z. B. Tikka T3x Varmint" data-i18n-placeholder="rifle.namePh"></label>
+        <label><span data-i18n="rifle.cartridge">Patrone</span> <input id="inWCartridge" type="text" size="14" placeholder="z. B. .308 Win." data-i18n-placeholder="rifle.cartridgePh"></label>
+        <label><span data-i18n="rifle.bore">Geschossdurchmesser in mm</span> <input id="inBore" type="text" inputmode="decimal" size="6"></label>
+        <label><span data-i18n="rifle.barrel">Lauflänge in mm</span> <input id="inBarrel" type="text" inputmode="decimal" size="6"></label>
+        <button type="button" id="btnWeaponPull" class="quiet" hidden data-i18n="rifle.pull">Waffen aus bullistics holen</button>
+        <button type="button" id="btnWeaponDelete" class="quiet danger" hidden data-i18n="rifle.delete">Waffe aus der Liste löschen</button>
       </div>
-      <p class="hint" id="weaponSource" hidden>Diese Waffe kommt aus bullistics. Name, Patrone, Geschossdurchmesser und Lauflänge werden dort gepflegt; die Maße an den Messstellen trägst du hier ein.</p>
-      <h3>Messstelle von Kanal 1, über dem Patronenlager</h3>
+      <p class="hint" id="weaponSource" hidden data-i18n="rifle.source">Diese Waffe kommt aus bullistics. Name, Patrone, Geschossdurchmesser und Lauflänge werden dort gepflegt; die Maße an den Messstellen trägst du hier ein.</p>
+      <h3 data-i18n="rifle.h1">Messstelle von Kanal 1, über dem Patronenlager</h3>
       <div class="controls">
-        <label>Außendurchmesser des Laufs in mm <input id="inOuter" type="text" inputmode="decimal" size="6"></label>
-        <label>Innendurchmesser des Patronenlagers in mm <input id="inInner" type="text" inputmode="decimal" size="6"></label>
-        <label>Wandstärke der Hülse dort in mm <input id="inCaseWall" type="text" inputmode="decimal" size="6"></label>
-        <label>Abstand vom Stoßboden in mm <input id="inPos" type="text" inputmode="decimal" size="6"></label>
+        <label><span data-i18n="rifle.outer">Außendurchmesser des Laufs in mm</span> <input id="inOuter" type="text" inputmode="decimal" size="6"></label>
+        <label><span data-i18n="rifle.inner">Innendurchmesser des Patronenlagers in mm</span> <input id="inInner" type="text" inputmode="decimal" size="6"></label>
+        <label><span data-i18n="rifle.caseWall">Wandstärke der Hülse dort in mm</span> <input id="inCaseWall" type="text" inputmode="decimal" size="6"></label>
+        <label><span data-i18n="rifle.pos">Abstand vom Stoßboden in mm</span> <input id="inPos" type="text" inputmode="decimal" size="6"></label>
       </div>
-      <h3>Messstelle von Kanal 2, falls belegt</h3>
+      <h3 data-i18n="rifle.h2">Messstelle von Kanal 2, falls belegt</h3>
       <div class="controls">
-        <label>Außendurchmesser des Laufs in mm <input id="inOuter2" type="text" inputmode="decimal" size="6"></label>
-        <label>Abstand vom Stoßboden in mm <input id="inPos2" type="text" inputmode="decimal" size="6"></label>
+        <label><span data-i18n="rifle.outer">Außendurchmesser des Laufs in mm</span> <input id="inOuter2" type="text" inputmode="decimal" size="6"></label>
+        <label><span data-i18n="rifle.pos">Abstand vom Stoßboden in mm</span> <input id="inPos2" type="text" inputmode="decimal" size="6"></label>
       </div>
-      <h3>Feinheiten: die Vorgaben passen für Laufstahl und Messinghülsen</h3>
+      <h3 data-i18n="rifle.h3">Feinheiten: die Vorgaben passen für Laufstahl und Messinghülsen</h3>
       <div class="controls">
-        <label>k-Faktor des Messstreifens <input id="inK" type="text" inputmode="decimal" size="5"></label>
-        <label>Elastizitätsmodul in N/mm² <input id="inE" type="text" inputmode="decimal" size="7"></label>
-        <label>Querkontraktionszahl <input id="inNu" type="text" inputmode="decimal" size="5"></label>
-        <label>Längszug-Anteil, 0 bis 1 <input id="inAxial" type="text" inputmode="decimal" size="12"></label>
-        <label>Streckgrenze der Hülse in N/mm² <input id="inCaseYield" type="text" inputmode="decimal" size="5"></label>
+        <label><span data-i18n="rifle.k">k-Faktor des Messstreifens</span> <input id="inK" type="text" inputmode="decimal" size="5"></label>
+        <label><span data-i18n="rifle.E">Elastizitätsmodul in N/mm²</span> <input id="inE" type="text" inputmode="decimal" size="7"></label>
+        <label><span data-i18n="rifle.nu">Querkontraktionszahl</span> <input id="inNu" type="text" inputmode="decimal" size="5"></label>
+        <label><span data-i18n="rifle.axial">Längszug-Anteil, 0 bis 1</span> <input id="inAxial" type="text" inputmode="decimal" size="12"></label>
+        <label><span data-i18n="rifle.caseYield">Streckgrenze der Hülse in N/mm²</span> <input id="inCaseYield" type="text" inputmode="decimal" size="5"></label>
       </div>
-      <p class="hint">Für den Druck in bar braucht es Außen- und Innendurchmesser an der Messstelle von Kanal 1. Der Gasdruck ist der Druck auf die Lagerwand und dazu das, was die Hülse selbst trägt (Streckgrenze · Wandstärke / Radius, bei üblichen Büchsenhülsen rund 300 bar); ohne Wandstärke fehlt dieser Teil. Der Lauf wird beim Schuss auch in die Länge gezogen und misst dadurch etwas weniger Dehnung; der Längszug-Anteil gleicht das aus und wird, wenn das Feld leer ist, aus Geschoss- und Lagerdurchmesser geschätzt. Die Umrechnung ist nicht kalibriert: Am ersten Messtag (.223 Rem.) lagen gedruckte Ladedaten mit Druckangabe im Mittel 8 % über den Messwerten; der wahre Druck kann ein wenig unter der Anzeige oder bis zu einem Viertel darüber liegen. Gespeichert werden immer die Rohwerte, die Umrechnung lässt sich später ändern.</p>
+      <p class="hint" data-i18n="rifle.hint">Für den Druck in bar braucht es Außen- und Innendurchmesser an der Messstelle von Kanal 1. Der Gasdruck ist der Druck auf die Lagerwand und dazu das, was die Hülse selbst trägt (Streckgrenze · Wandstärke / Radius, bei üblichen Büchsenhülsen rund 300 bar); ohne Wandstärke fehlt dieser Teil. Der Lauf wird beim Schuss auch in die Länge gezogen und misst dadurch etwas weniger Dehnung; der Längszug-Anteil gleicht das aus und wird, wenn das Feld leer ist, aus Geschoss- und Lagerdurchmesser geschätzt. Die Umrechnung ist nicht kalibriert: Am ersten Messtag (.223 Rem.) lagen gedruckte Ladedaten mit Druckangabe im Mittel 8 % über den Messwerten; der wahre Druck kann ein wenig unter der Anzeige oder bis zu einem Viertel darüber liegen. Gespeichert werden immer die Rohwerte, die Umrechnung lässt sich später ändern.</p>
     </div>
   </details>
 
   <details>
-    <summary>Meldungen des Geräts</summary>
+    <summary data-i18n="log.summary">Meldungen des Geräts</summary>
     <div class="drawer-body">
       <pre class="log" id="log" aria-live="off"></pre>
       <form class="cmd" id="cmdForm" autocomplete="off">
-        <label for="inCmd">Befehl an das Gerät</label>
-        <input id="inCmd" type="text" placeholder="z. B. status" disabled>
-        <button type="submit" id="btnCmd" class="quiet" disabled>Senden</button>
+        <label for="inCmd" data-i18n="log.cmd">Befehl an das Gerät</label>
+        <input id="inCmd" type="text" placeholder="z. B. status" data-i18n-placeholder="log.cmdPh" disabled>
+        <button type="submit" id="btnCmd" class="quiet" disabled data-i18n="log.send">Senden</button>
       </form>
     </div>
   </details>
 </section>
 
 <script src="vendor/chart.umd.min.js"></script>
+<script src="i18n.js"></script>
 <script src="core.js"></script>
 <script src="remote.js"></script>
 <script src="app.js"></script>

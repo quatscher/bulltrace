@@ -1,10 +1,11 @@
-// Tests fuer core.js:  node stand/test/test_core.js
+// Tests fuer core.js und i18n.js:  node stand/test/test_core.js
 // Die Datei aufnahme_platine1_31k.csv ist eine echte Aufnahme der ersten Platine vom 27.11.2026
 // (ohne Messstreifen, ausgeloest auf das Rauschen des Piezokanals).
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const BT = require('../core.js');
+const L = require('../i18n.js');
 
 let failed = 0;
 function check(name, cond, info) {
@@ -154,6 +155,64 @@ const needed = ['index.html'].concat(Array.from(html.matchAll(/(?:src|href)="([^
 const listed = Array.from(fs.readFileSync(path.join(dir, 'sw.js'), 'utf8').match(/const FILES = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g), m => m[1]);
 check('Offline-Liste vollständig und ohne Karteileichen', needed.every(f => listed.includes(f)) && listed.every(f => needed.includes(f) && fs.existsSync(path.join(dir, f))),
   'fehlt: ' + needed.filter(f => !listed.includes(f)) + ' / zu viel: ' + listed.filter(f => !needed.includes(f)));
+
+// ---- Sprache: beide Fassungen vollstaendig, jeder Schluessel benutzt, die Seite passt zur deutschen Fassung ----
+const de = L.TEXT.de, en = L.TEXT.en;
+const holes = k => (String(de[k]).match(/\{\w+\}/g) || []).sort().join() !== (String(en[k] || '').match(/\{\w+\}/g) || []).sort().join();
+check('Sprache: dieselben Schlüssel in Deutsch und Englisch', Object.keys(de).join() === Object.keys(en).join(),
+  'nur deutsch: ' + Object.keys(de).filter(k => !(k in en)) + ' / nur englisch: ' + Object.keys(en).filter(k => !(k in de)));
+check('Sprache: kein leerer Text, dieselben Platzhalter', Object.keys(de).every(k => de[k] && en[k] && !holes(k)),
+  Object.keys(de).filter(k => !de[k] || !en[k] || holes(k)).join(', '));
+check('Sprache: Einzahl und Mehrzahl immer als Paar', Object.keys(de).filter(k => /\.(one|other)$/.test(k))
+  .every(k => (k.replace(/\.(one|other)$/, '') + (/\.one$/.test(k) ? '.other' : '.one')) in de));
+const unescape = x => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const inHtml = Array.from(html.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g), m => m[1]);
+check('Sprache: jeder Schlüssel der Seite ist bekannt', inHtml.length > 80 && inHtml.every(k => k in de), inHtml.filter(k => !(k in de)).join(', '));
+const inline = Array.from(html.matchAll(/<[a-z0-9]+\b[^>]*\sdata-i18n="([^"]+)"[^>]*>([^<]*)</g), m => [m[1], unescape(m[2])]);
+check('Sprache: der Text in index.html ist der deutsche', inline.length > 70 && inline.every(([k, text]) => de[k] === text),
+  inline.filter(([k, text]) => de[k] !== text).map(([k]) => k).join(', '));
+const attrs = Array.from(html.matchAll(/<[a-z0-9]+\b[^>]*>/g), m => m[0]).flatMap(tag =>
+  Array.from(tag.matchAll(/data-i18n-([a-z-]+)="([^"]+)"/g), m => [m[2], (new RegExp('\\s' + m[1] + '="([^"]*)"').exec(tag) || [])[1]]));
+check('Sprache: Attribute in index.html sind die deutschen', attrs.length >= 8 && attrs.every(([k, text]) => text !== undefined && de[k] === unescape(text)),
+  attrs.filter(([k, text]) => text === undefined || de[k] !== unescape(text)).map(([k]) => k).join(', '));
+// im Programmcode: jedes Wort in Hochkommas, das wie ein Schluessel aussieht (Gruppe.name), muss einer sein
+const groups = new Set(Object.keys(de).map(k => k.split('.')[0]));
+const plural = k => (k + '.one') in de && (k + '.other') in de;
+const inCode = ['app.js', 'core.js', 'remote.js'].flatMap(f =>
+  Array.from(fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/'([a-z0-9]+\.[A-Za-z0-9.]+)'/g), m => m[1]).filter(k => groups.has(k.split('.')[0])));
+check('Sprache: jeder Schlüssel im Programm ist bekannt', inCode.length > 150 && inCode.every(k => k in de || plural(k)), inCode.filter(k => !(k in de) && !plural(k)).join(', '));
+const used = new Set(inHtml.concat(inCode));
+check('Sprache: kein Text ohne Verwendung', Object.keys(de).every(k => used.has(k) || used.has(k.replace(/\.(one|other)$/, ''))),
+  Object.keys(de).filter(k => !used.has(k) && !used.has(k.replace(/\.(one|other)$/, ''))).join(', '));
+check('Sprache: Wahl beim Start', L.pick('en', ['de-DE']) === 'en' && L.pick('de', ['en-US']) === 'de' && L.pick(null, ['en-US', 'de']) === 'de' &&
+  L.pick('fr', ['en-GB', 'fr']) === 'en' && L.pick(undefined, undefined) === 'en' && L.pick(null, ['de-AT']) === 'de');
+check('Sprache: Platzhalter, Mehrzahl, unbekannter Schlüssel', L.t('shot.title', { nr: 7 }) === 'Schuss 7' && L.tn('msg.loaded', 1) === '1 Schuss geladen.' &&
+  L.tn('msg.loaded', 3) === '3 Schüsse geladen.' && L.tn('session.count', 2, { name: 'x' }) === 'x (2 Schüsse)' && L.t('gibt.es.nicht') === 'gibt.es.nicht');
+
+// ---- englische Fassung: Texte und Dezimalpunkt; die Rechnung bleibt dieselbe ----
+check('Sprache: umschalten', L.set('en') === 'en' && L.current() === 'en' && L.set('xx') === 'en' && L.locale() === 'en-GB');
+check('englisch: Zahlenformat', BT.fmt(1234.56, 1) === '1234.6' && BT.fmt(-0.5, 2) === '−0.50' && BT.fmt(NaN, 1) === '–');
+const raEn = BT.analyse(real, {});
+check('englisch: Hinweise der Auswertung', /^Channel 1 is at the limit of its range/.test(raEn.reasons.join('|')) && raEn.reasons.length === ra.reasons.length &&
+  /^1 sample lost\|2 samples fetched very late/.test(head({ late: 3, late2: 2, verloren: 1 })) && /^1 sample was fetched a little late/.test(note({ late: 1, late2: 0 })),
+  raEn.reasons.join('|') + ' / ' + head({ late: 3, late2: 2, verloren: 1 }));
+const rowsEn = BT.selftestRows(open), byName = {};
+rowsEn.forEach(r => { byName[r.name] = r; });
+check('englisch: Selbsttest', rowsEn.length === BT.selftestRows(ev.selftest[0]).length - 1 && byName['Channel 1'].verdict === 'no gauge connected' &&
+  byName['Bridge voltage'].verdict === 'about 2.24 V without a gauge' && byName['Bridge voltage'].value === '2.245 V' && byName['Channel 2: noise'].verdict === false &&
+  byName['Sampling rate'].value === '31250.4 per s' && byName['Piezo input: baseline'].expected === 'a few mV', JSON.stringify(rowsEn.map(r => r.name)));
+check('englisch: Kalibriersprung', BT.calRow(ev.cal[0]).name === 'Calibration step channel 1' && BT.calRow(ev.cal[0]).value === '−1612.9 µV, deviation 0.38 %' &&
+  BT.calRow(ev.cal[0]).verdict === true, JSON.stringify(BT.calRow(ev.cal[0])));
+ev.notice.length = 0;
+dev.write('thr 0.3'); dev.write('pzthr 5000'); dev.write('rate 40'); dev.write('arm'); dev.write('cal 1'); dev.write('disarm');
+check('englisch: Antworten des Geräts', ev.notice.length === 4 && /between 5 and 30000 µV/.test(ev.notice[0].text) && /0 \(off\) to 1000 mV are allowed at this gain/.test(ev.notice[1].text) &&
+  /Allowed: rate 15, 31 or 62\.$/.test(ev.notice[2].text) && /while the device is armed/.test(ev.notice[3].text), ev.notice.map(n => n.text).join(' | '));
+const warned = BT.analyse(Object.assign({}, c, { warning: 'WARNUNG: Aufnahme nicht einwandfrei (Abtastungen verloren, sehr spaet abgeholt oder fehlerhaft) - nicht auswerten' }), {});
+check('englisch: Warnung des Geräts an einer Aufnahme', /^The device reports: WARNING: capture not clean/.test(warned.reasons[0]) && warned.reasons.length === 1, warned.reasons.join('|'));
+check('englisch: Dateien bleiben, wie sie sind', BT.fileName(7) === 'schuss_007.csv' && BT.sessionTableCsv([]).split(',')[0] === 'schuss' &&
+  BT.captureFileText(c.raw, meta) === fileText);
+L.set('de');
+check('zurück auf Deutsch', BT.fmt(1.5, 1) === '1,5' && /^Kanal 1 steht am Anschlag/.test(BT.analyse(real, {}).reasons[0]) && L.locale() === 'de-DE');
 
 console.log(failed ? failed + ' FEHLER' : 'ALLES OK');
 process.exit(failed ? 1 : 0);

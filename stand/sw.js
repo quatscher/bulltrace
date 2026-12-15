@@ -5,7 +5,7 @@
 const CACHE = 'bulltrace-stand-1';
 // alles, was index.html und style.css laden (test/test_core.js prueft die Liste)
 const FILES = [
-  'index.html', 'style.css', 'core.js', 'remote.js', 'app.js',
+  'index.html', 'style.css', 'i18n.js', 'core.js', 'remote.js', 'app.js',
   'vendor/chart.umd.min.js', 'vendor/paper-grain.svg',
   'vendor/fonts/bricolage-grotesque-latin-standard-normal.woff2',
   'vendor/fonts/dm-sans-latin-standard-normal.woff2',
