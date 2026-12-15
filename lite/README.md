@@ -2,10 +2,12 @@
 
 Zweck: mit möglichst wenig Elektronik echte Druckkurven am Lauf aufnehmen (Patronenlager und Mündung gleichzeitig)
 und dabei klären, ob dieser einfache Aufbau für den Abgleich mit der Ballistik-Simulation genügt.
-Stand 27.11.2026 (Platine r2 mit Versuchseingang für eine Piezofolie): zwei bestückte Platinen von JLCPCB sind da.
-Beide sind am USB in Betrieb genommen: Rechner, Wandler, Takt und die Aufnahmekette arbeiten (siehe
-„Erste Inbetriebnahme"). **Noch nicht geprüft: die Messstreifen-Kanäle mit angeschlossenem Streifen, der
-Kalibriersprung, Akkubetrieb und alles am Lauf.**
+Stand 15.12.2026 (Platine r2 mit Versuchseingang für eine Piezofolie): zwei bestückte Platinen von JLCPCB sind seit
+dem 27.11.2026 da. Beide sind am USB in Betrieb genommen: Rechner, Wandler, Takt und die Aufnahmekette arbeiten
+(siehe „Erste Inbetriebnahme"). Am ersten Messtag (4.12.2026) hat Platine 2 mit einem Messstreifen an Kanal 1 am
+Lauf 25 Schüsse .223 Rem. aufgezeichnet, versorgt nur über USB. **Noch nicht geprüft: der Kalibriersprung mit
+Streifen, Kanal 2 und der Piezo-Eingang mit Sensor, Akkubetrieb und Laden, die Taster, die Firmware 2026-12-04.**
+Die ganze Liste steht unter „Was geprüft ist und was nicht".
 
 Quelle der Wahrheit: `gen/design_lite.py`, `gen/design_lite_adc.py`. Erzeugen und prüfen:
 
@@ -182,6 +184,9 @@ Druckmessung: Bei etwa 100 bar sind rund 10 µε und etwa 9 µV an der Brücke z
 etwa 60:1. Bei einem Knicklauf-Federdruckgewehr kommt der Schlag des Kolbens als Störung hinzu, er liegt zeitlich
 beim Druckanstieg. Alle Zahlen sind Überschläge mit geschätzter Wandstärke.
 
+Nachtrag 15.12.2026: Die 3,4 µV sind der Datenblattwert. Am ersten Messtag rauschte Kanal 1 mit Streifen mit rund
+12 µV; bleibt es dabei, geht ein Signal von 9 µV im Rauschen unter.
+
 ## Erste Inbetriebnahme (27.11.2026)
 
 Beide bestückten Platinen, nur am USB eines PC, ohne Akku, ohne Messstreifen und ohne Folie.
@@ -235,8 +240,8 @@ Befunde:
   sicher eine verloren, zwischen zwei und drei Perioden dann, wenn schon die vorige verspätet abgeholt wurde.
   `late` zählt ab 1,5 Perioden und ist damit eine Vorwarnung; ob in einer Aufnahme etwas fehlt, zeigt `verloren`.
 
-**Nach der Code-Prüfung vom 27.11.2026 geändert, übersetzt, aber am Gerät noch nicht nachgemessen** (die beiden
-Platinen tragen den Stand davor, Commit `21e95c5`):
+**Nach der Code-Prüfung vom 27.11.2026 geändert** (an diesem Tag nur übersetzt; am 28.11.2026 auf beide Platinen
+aufgespielt und nachgemessen, siehe den Nachtrag unter dieser Liste):
 
 - Das Warten auf die nächste Abtastung hat eine Zeitgrenze von 50 ms. Vorher blieben `reg`, `init` und das
   Umschalten der Rate ohne Antwort, wenn der Wandler keine Abtastungen lieferte, also genau im Fehlerfall.
@@ -247,21 +252,28 @@ Platinen tragen den Stand davor, Commit `21e95c5`):
 - Beide Änderungen am Aufnahme-Task liegen im Messpfad. Beim nächsten Aufspielen prüfen: `selftest` und `perf`
   bei allen drei Raten (erwartet wie in der Tabelle: `rahmen_us` etwa 9,3, keine verspätete Abtastung).
 - `tools/bt.py` liest eine Aufnahme jetzt bis `# ende` statt bis zum Ablauf einer festen Zeit, speichert mit `-o`
-  nur die Zeilen der Aufnahme und entschärft das Gerät, wenn kein Schuss kam. Geprüft mit einer nachgebildeten
-  Schnittstelle, nicht am Gerät.
+  nur die Zeilen der Aufnahme und entschärft das Gerät, wenn kein Schuss kam. Geprüft am 27.11.2026 mit einer
+  nachgebildeten Schnittstelle, am 28.11.2026 an Platine 2.
 - **Betrieb am USB ohne Akku funktioniert** in diesem Aufbau. Ob die Brückenkanäle dabei so ruhig sind wie am
   Akku, ist nicht gemessen (ohne Streifen nicht prüfbar).
 
-Noch nicht geprüft: Brückenkanäle mit Streifen (Rauschen, Abgleich), Kalibriersprung, Akku und Laden, Taster und
-LEDs, der 8-MHz-Takt am Oszilloskop.
+Nachtrag: Am 28.11.2026 sind die Änderungen an beiden Platinen nachgemessen worden. Platine 1: `selftest` und `perf`
+bei allen drei Raten ohne Befund. Platine 2: `selftest`, `perf` und 40 Probeaufnahmen mit `bt.py`. Am selben Tag
+kam die Fassung 2026-11-28.3 dazu (das Gerät schweigt während der Aufnahme, eine Warnung gibt es erst ab zwei
+Abtastperioden; beschrieben in `stand/README.md`). Sie ist seither auf beiden Platinen und war die Firmware des
+ersten Messtags.
+
+Am 27.11.2026 noch nicht geprüft: Brückenkanäle mit Streifen (Rauschen, Abgleich), Kalibriersprung, Akku und Laden,
+Taster und LEDs, der 8-MHz-Takt am Oszilloskop. Was davon seither geprüft ist, steht unter „Was geprüft ist und was
+nicht".
 
 ## Programm für den Schießstand
 
 `stand/` enthält ein Programm zum Bedienen am Stand: scharf schalten, Kurve sofort sehen, Ladung und
 Geschwindigkeit eintragen, jede Aufnahme sichern. Es ist eine lokale Seite für Chrome oder Edge (Start mit
 `stand/starten.bat`), braucht kein Internet und spricht über USB direkt mit der Platine. Beschreibung und
-Dateiformat: `stand/README.md`. Stand 27.11.2026: mit einem nachgebildeten Gerät und einer echten Aufnahmedatei
-geprüft, die Verbindung zur Platine selbst noch nicht.
+Dateiformat: `stand/README.md`. Stand 15.12.2026: seit dem 28.11.2026 an Platine 1 über USB geprüft, am ersten
+Messtag (4.12.2026) mit Platine 2 benutzt.
 
 ## Bedienhinweise, die sich aus der Schaltung ergeben
 
@@ -269,7 +281,9 @@ Messstreifen ankleben und anschließen (Belegung von J3/J4, Vorgehen, Prüfwerte
 
 - **Akku empfohlen, am USB allein läuft das Gerät aber auch** (am Aufbau geprüft, siehe oben). Ohne Akku ist der
   Ladebaustein die einzige Quelle (höchstens 400 mA); unter etwa 40 mA Last schaltet er ab und wieder ein.
-  Die Lade-LEDs zeigen ohne Akku keinen sinnvollen Zustand.
+  Die Lade-LEDs zeigen ohne Akku keinen sinnvollen Zustand. Bisher lief das Gerät nur so, auch am ersten Messtag;
+  ein Akku war noch nie angeschlossen. Die Hinweise zum Akku in dieser Liste folgen aus der Schaltung und sind
+  nicht erprobt.
 - **Zum Programmieren einschalten**, zum Laden ausschalten (sonst beendet der Lader die Ladung nicht).
 - **Nie USB anstecken, wenn der Akku verpolt angeschlossen ist** – der Verpolschutz wirkt dann nicht vollständig.
   Polung des Akkusteckers vor dem ersten Anschließen gegen die Platine prüfen (JST-PH-Akkus sind nicht einheitlich belegt).
@@ -288,7 +302,8 @@ Ein Kollege aus der Elektronik hat Schaltplan und Platine r2 am 27.11.2026 durch
 - Sein Urteil: für einen Test reicht es, solange das Nutzsignal deutlich über dem Rauschen liegt.
 
 Was der erste Messtag dazu zeigt (4.12.2026, Platine 2, Firmware 2026-11-28.3, 31,25 kSPS, ein Streifen an Kanal 1,
-Kanal 2 und Piezo-Eingang nicht angeschlossen; 33 Aufnahmen, davon 25 Schüsse .223 Rem.):
+Kanal 2 und Piezo-Eingang nicht angeschlossen, Versorgung nur über USB vom Laptop, kein Akku; 33 Aufnahmen, davon
+25 Schüsse .223 Rem.):
 
 - Keine Aufnahme hat verlorene oder verspätete Abtastungen oder Rahmenfehler.
 - Kanal 1 rauscht im Vorlauf mit 11,9 µV (Median; 10,0 bis 16,1 µV). Das ist das 3,5-Fache des Datenblattwerts
@@ -338,22 +353,42 @@ geprüft. Gemessen wurde am 4.12.2026 mit 2026-11-28.3; das ist der Stand von `f
 Commit zur Fassung 2026-12-04. Nach dem Aufspielen: `selftest` und `perf` bei allen drei Abtastraten, dann
 Probeaufnahmen.
 
+## Was geprüft ist und was nicht (Stand 15.12.2026)
+
+| Gegenstand | Stand |
+|---|---|
+| Rechner, Wandler, Takt, Aufnahmekette bei 15,6, 31,25 und 62,5 kSPS | an beiden Platinen am Schreibtisch geprüft (27. und 28.11.2026) |
+| Kanal 1 mit Messstreifen am Lauf | am ersten Messtag mit Platine 2 benutzt: 33 Aufnahmen in gut anderthalb Stunden, davon 25 Schüsse, keine mit verlorenen oder verspäteten Abtastungen. Brückenspannung 1,845 V (gerechnet 1,85 V), Ruhepegel −4,61 bis −4,71 mV (Messbereich ±37,5 mV) |
+| Rauschen von Kanal 1 mit Streifen | 11,9 µV statt der 3,4 µV des Datenblatts, Ursache offen; der Versuch mit 350 Ω direkt an J3 steht aus |
+| Kalibriersprung | mit angeschlossenem Streifen noch nie ausgeführt |
+| Kanal 2 | noch nie mit einem Streifen benutzt |
+| Piezo-Eingang | noch nie mit einer Folie benutzt; ohne Folie liegen Ruhepegel und Rauschen wie erwartet |
+| Versorgung | bisher nur über USB, auch am Messtag (4,15 bis 4,19 V). Ein Akku war noch nie angeschlossen: Akkubetrieb, Laden und Verpolschutz sind ungeprüft |
+| Taster (BOOT, RESET, Bedientaster) | noch nicht benutzt: scharf geschaltet wurde über das Programm, das Aufspielen gelang ohne Tastendruck |
+| LEDs | Die grüne Lade-LED (D2) und die grüne LED „scharf" (D3) leuchten. Die rote LED D4 leuchtet nur, wenn der Wandler nicht antwortet, und ist deshalb nicht bestätigt; die rote Lade-LED D1 lässt sich ohne Akku nicht prüfen |
+| 8-MHz-Takt | nicht am Oszilloskop gemessen |
+| Firmware | 2026-11-28.3 ist auf beiden Platinen und war die des Messtags; 2026-12-04 ist übersetzt, aber nicht aufgespielt |
+
 ## Offene Punkte und Risiken
 
 - Firmware `firmware/lite/` läuft auf der Platine bei allen drei Abtastraten (siehe „Erste Inbetriebnahme"),
-  bisher nur über Minuten geprüft. Das gilt für die Fassung 2026-11-28.3; die Fassung 2026-12-04 mit der
-  geänderten Auslösung ist noch nicht am Gerät geprüft.
+  am Schreibtisch nur über Minuten geprüft, am Messtag über gut anderthalb Stunden bei 31,25 kSPS benutzt. Das gilt
+  für die Fassung 2026-11-28.3; die Fassung 2026-12-04 mit der geänderten Auslösung ist noch nicht am Gerät geprüft.
 - Der Piezo-Eingang ist nach Datenblatt und Überschlagsrechnung ausgelegt; Signalhöhe und Vorzeichen zeigt erst der Versuch.
 - Kein Überspannungsschutz für Entladungen direkt am Streifenstecker außer den Klemmdioden.
 - Die 10-µF-Kondensatoren an den Brückenspeisungen können bei Erschütterung mikrofonisch wirken.
 
 - Zeitauflösung: schnelle Anteile über etwa 8–16 kHz sieht dieses Gerät nicht. Liegt die gemessene Anstiegszeit
   nahe an der Einschwingzeit des Wandlers, war das Signal schneller als das Gerät.
-- Der ESP32 holt auch bei 62,5 kSPS jede Abtastung rechtzeitig ab. Ob sein Takt sauber genug ist, zeigt erst das
-  Rauschen der Brückenkanäle mit Streifen (der Piezokanal rauscht wie im Datenblatt).
+- Der ESP32 holt auch bei 62,5 kSPS jede Abtastung rechtzeitig ab. Ob sein Takt sauber genug ist, sollte das
+  Rauschen der Brückenkanäle mit Streifen zeigen. Kanal 1 rauschte am Messtag mit Streifen 3,5-mal so stark wie im
+  Datenblatt, der Piezokanal am selben Wandler und Takt dabei wie am Schreibtisch. Das spricht gegen den Takt als
+  Ursache; geklärt ist sie nicht (siehe „Durchsicht durch einen Kollegen und Rauschen am ersten Messtag").
 - Funk und USB sitzen wenige Zentimeter neben Mikrovolt-Signalen.
 - Drehwinkel und Mittelpunkte in der Bestückungsdatei sind aus Bauteildaten abgeleitet und wurden in der
   Bestückungsansicht von JLCPCB am 16.11.2026 geprüft (siehe `BESTELLUNG.md`).
   Bestätigt, soweit die Funktion es zeigt: U1–U7, J1 und D2 (USB, Versorgung, Wandler, Piezo-Verstärker und
-  die grüne Lade-LED arbeiten auf beiden gelieferten Platinen). Noch nicht bestätigt: D1, D3, D4, die Taster,
-  Q1–Q3, D5–D7 und die Stecker J2–J5.
+  die grüne Lade-LED arbeiten auf beiden gelieferten Platinen), seit dem Messtag auf Platine 2 außerdem der Stecker
+  J3 und die Brücke von Kanal 1 (Brückenspannung und Ruhepegel wie gerechnet, die Klemmdiode D5 stört dabei nicht)
+  und die grüne LED D3. Noch nicht bestätigt: D1, D4, die Taster, Q1 (Verpolschutz am Akku), Q2 und Q3
+  (Kalibriersprung), D6, D7 und die Stecker J2, J4 und J5.

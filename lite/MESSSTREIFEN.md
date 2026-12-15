@@ -5,13 +5,22 @@
 Für BullTrace Lite r2 und Folien-Messstreifen mit 350 Ω (z. B. BF350-3AA mit angelöteten Lackdrähten).
 
 Woher die Angaben stammen: Die Belegung der Stecker ist aus dem Platinenentwurf ausgelesen (`gen/design_lite.py`,
-Platinendatei). Das Kleben folgt dem üblichen Vorgehen für Folien-Messstreifen mit Sekundenkleber. **An einem Lauf
-ausprobiert ist diese Anleitung noch nicht**; die Zahlen zum erwarteten Signal sind eigene Abschätzungen.
+Platinendatei). Das Kleben folgt dem üblichen Vorgehen für Folien-Messstreifen mit Sekundenkleber. Die Zahlen zum
+erwarteten Signal sind eigene Abschätzungen.
 
-*Nachtrag 14.12.2026: Inzwischen ist ein Streifen auf einen Lauf geklebt worden, und am 4.12.2026 sind damit
-25 Schüsse aufgezeichnet worden. Die Anleitung ist danach nicht überarbeitet. Am Stand rauschte Kanal 1 in den Aufnahmen mit
-rund 12 µV statt der unten genannten 3,4 µV; die Ursache ist noch nicht geklärt (siehe „Durchsicht durch einen
-Kollegen und Rauschen am ersten Messtag" in [README.md](README.md)).*
+**Stand 15.12.2026:** Nach dieser Anleitung ist bisher ein Streifen auf einen Lauf geklebt und an Kanal 1
+angeschlossen worden; am 4.12.2026 sind damit 25 Schüsse .223 Rem. aufgezeichnet worden. Brückenspannung (1,845 V)
+und Ruhepegel (−4,6 bis −4,7 mV über den ganzen Tag) lagen dabei wie unter „Prüfen" erwartet. Zwei Dinge trafen
+nicht zu:
+
+- Kanal 1 rauschte in den Aufnahmen mit rund 12 µV statt der unten genannten 3,4 µV. Die Ursache ist nicht geklärt
+  (siehe „Durchsicht durch einen Kollegen und Rauschen am ersten Messtag" in [README.md](README.md)). Die Grenze
+  von 7 µV aus der Tabelle unter „Wenn etwas nicht stimmt" hat dieser Aufbau also nicht eingehalten; auswertbar
+  waren die Kurven trotzdem.
+- Die Spitzen lagen bei 211 bis 389 µV an der Brücke; abgeschätzt waren vorher 0,7 mV.
+
+Der Kalibriersprung ist mit angeschlossenem Streifen noch nie ausgeführt worden; was unten dazu steht, ist nicht
+erprobt. Der Text der Anleitung ab hier ist seit dem 28.11.2026 unverändert.
 
 ## Reihenfolge
 
@@ -179,7 +188,10 @@ Selbsttest und Kalibriersprung.
 - **Vor dem ersten Schuss:** Selbsttest und Kalibriersprung, damit beides mit dem Schuss gespeichert wird.
 - **Auslöseschwelle:** Die Grundeinstellung von 100 µV passt. Zur Einordnung: Bei einem Lauf in .308 mit 30 mm
   Außendurchmesser am Lager erwarte ich bei 3500 bar grob 500 bis 600 µV (eigene Abschätzung aus den Formeln in
-  `stand/README.md`).
+  `stand/README.md`). Am ersten Messtag (.223 Rem., Spitzen 211 bis 389 µV) haben mit 100 µV auch sechs elektrische
+  Störspitzen und zweimal das Hantieren an der Waffe ausgelöst, und sechs Schüsse blieben ohne Aufnahme, weil das
+  Gerät danach nicht mehr scharf war. Vor jedem Schuss also nachsehen, ob es noch scharf ist. Die Firmware
+  2026-12-04 ändert die Auslösung deshalb (siehe [README.md](README.md)); sie ist noch nicht am Gerät geprüft.
 - **Nach dem ersten Schuss:** Steht dort „Aufnahme sauber" und sieht die Kurve nach einem Druckverlauf aus (steiler
   Anstieg, Spitze nach wenigen Zehntel Millisekunden, langsamerer Abfall), sitzt der Streifen. Ein Ausschlag nach
   unten oder nur Zappeln deutet auf eine gelöste Klebung oder einen losen Draht.

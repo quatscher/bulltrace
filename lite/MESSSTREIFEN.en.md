@@ -4,18 +4,26 @@
 
 For BullTrace Lite r2 and foil strain gauges with 350 Ω (for example BF350-3AA with enamelled wires soldered on).
 
-This is a translation of [MESSSTREIFEN.md](MESSSTREIFEN.md) and, like the original, reflects the state of
-28 November 2026. Texts of the range program and on the board are quoted in German, with a translation in brackets.
+This is a translation of [MESSSTREIFEN.md](MESSSTREIFEN.md). Like the original, the guide itself reflects the state
+of 28 November 2026; the note on the state after the first range day is of 15 December 2026. Texts of the range
+program and on the board are quoted in German, with a translation in brackets.
 
 Where the information comes from: the pin assignment of the connectors is read from the board design
 (`gen/design_lite.py`, board file). The gluing follows the usual procedure for foil strain gauges with
-cyanoacrylate glue. **This guide has not yet been tried on a barrel**; the figures for the expected signal are my
-own estimates.
+cyanoacrylate glue. The figures for the expected signal are my own estimates.
 
-*Note of 14 December 2026: since then a gauge has been glued to a barrel and 25 shots were recorded with it on
-4 December 2026. The guide has not been revised with what was learned there. At the range, channel 1 showed about
-12 µV of noise in the recordings, not the 3.4 µV given below; the cause is not yet known (see "Durchsicht durch
-einen Kollegen und Rauschen am ersten Messtag" in [README.md](README.md), German).*
+**State of 15 December 2026:** so far one gauge has been glued to a barrel and connected to channel 1 following this
+guide; 25 shots of .223 Rem. were recorded with it on 4 December 2026. The bridge voltage (1.845 V) and the
+baseline (−4.6 to −4.7 mV over the whole day) were as expected under "Checking". Two things did not match:
+
+- Channel 1 showed about 12 µV of noise in the recordings, not the 3.4 µV given below. The cause is not known (see
+  "Durchsicht durch einen Kollegen und Rauschen am ersten Messtag" in [README.md](README.md), German). So this
+  setup did not keep the limit of 7 µV from the table under "If something is wrong"; the curves could be evaluated
+  all the same.
+- The peaks were 211 to 389 µV at the bridge; the estimate beforehand was 0.7 mV.
+
+The calibration step has never been run with a gauge connected; what is said about it below is untried. The text of
+the guide from here on is unchanged since 28 November 2026.
 
 ## Order of work
 
@@ -184,7 +192,10 @@ calibration step are enough.
 - **Before the first shot:** self-test and calibration step, so that both are saved with the shot.
 - **Trigger threshold:** the default of 100 µV fits. For orientation: for a barrel in .308 with 30 mm outside
   diameter at the chamber I expect roughly 500 to 600 µV at 3500 bar (my own estimate from the formulas in
-  `stand/README.md`).
+  `stand/README.md`). On the first range day (.223 Rem., peaks of 211 to 389 µV) six electrical spikes and two
+  cases of handling the rifle also triggered at 100 µV, and six shots went unrecorded because the device was no
+  longer armed after that. So check before every shot that it is still armed. Firmware 2026-12-04 changes the
+  trigger for this reason (see [README.md](README.md), German); it has not yet been tested on the device.
 - **After the first shot:** if it says "Aufnahme sauber" (recording clean) and the curve looks like a pressure
   curve (steep rise, peak after a few tenths of a millisecond, slower fall), the gauge is seated. A deflection
   downwards or mere jitter points to a loosened bond or a loose wire.

@@ -4,12 +4,19 @@ Programm für den Schießstand: Gerät scharf schalten, die Kurve sofort sehen, 
 eintragen, alles sichern. Es ist eine lokale Seite für Chrome oder Edge und braucht kein Internet und keine
 Installation.
 
-Stand 28.11.2026: mit einem nachgebildeten Gerät, einem nachgebildeten bullistics und an Platine 1 über USB
-geprüft (Verbinden, Selbsttest, Aufnahmen bei 31,25 und 62,5 kSPS, Trennen, Wiederverbinden). Platine 2 ist mit
-`bt.py` geprüft, nicht mit diesem Programm.
-**Noch nicht geprüft: Aufnahmen mit angeschlossenem Messstreifen und der Kalibriersprung.**
+Stand 15.12.2026: am 28.11.2026 mit einem nachgebildeten Gerät, einem nachgebildeten bullistics und an Platine 1
+über USB geprüft (Verbinden, Selbsttest, Aufnahmen bei 31,25 und 62,5 kSPS, Trennen, Wiederverbinden). Am ersten
+Messtag (4.12.2026) lief es mit Platine 2 und einem Messstreifen an Kanal 1: 33 Aufnahmen in einer Sitzung über
+gut anderthalb Stunden bei 31,25 kSPS, alle in der Sitzung gesichert, keine mit verlorenen oder verspäteten
+Abtastungen.
 
-Was dabei herauskam:
+Was die gesicherte Sitzung dieses Tages nicht enthält: Waffe, Ladung, Pulvermenge, Geschwindigkeit und Temperatur
+waren nicht eingetragen (der Druck in bar ist erst nachträglich gerechnet worden), und keine Aufnahme trägt einen
+Selbsttest oder Kalibriersprung; das Programm speichert beides mit, wenn es in derselben Verbindung ausgeführt
+wurde. **Noch nicht geprüft: der Kalibriersprung mit angeschlossenem Messstreifen und das Eintragen von Ladung
+und Geschwindigkeit während des Schießens.**
+
+Was am 28.11.2026 herauskam:
 
 - Die Platine startet neu, wenn die Steuerleitung DTR abfällt, solange RTS noch gesetzt ist. Das Programm nimmt
   deshalb nach dem Öffnen erst RTS, dann DTR weg; so bleiben Abtastrate und Schwellen beim Verbinden und Trennen

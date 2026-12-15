@@ -55,14 +55,14 @@ Gewehr an diesem einen Tag und sind keine Ladeempfehlung.
 
 | Teil | Ordner | Stand |
 |---|---|---|
-| **Platine:** BullTrace Lite r2 (ADS131M04 + ESP32-S3, zwei Kanäle, Versuchseingang für eine Piezofolie) | `lite/` | Gebaut (zwei bestückte Platinen von JLCPCB, geliefert am 27.11.2026) und in Betrieb genommen. Am ersten Messtag am 4.12.2026 benutzt, siehe [Erster Messtag](#erster-messtag); dort trug nur Kanal 1 einen Messstreifen, Kanal 2 und der Piezo-Eingang waren nicht angeschlossen. |
+| **Platine:** BullTrace Lite r2 (ADS131M04 + ESP32-S3, zwei Kanäle, Versuchseingang für eine Piezofolie) | `lite/` | Gebaut (zwei bestückte Platinen von JLCPCB, geliefert am 27.11.2026) und in Betrieb genommen. Am ersten Messtag am 4.12.2026 benutzt, siehe [Erster Messtag](#erster-messtag); dort trug nur Kanal 1 einen Messstreifen, Kanal 2 und der Piezo-Eingang waren nicht angeschlossen. Versorgt wurde die Platine bisher nur über USB; ein Akku war noch nie angeschlossen. |
 | **Firmware** | `firmware/lite/` | Am Messtag wurde mit dem Stand 2026-11-28.3 gemessen. Im Repo liegt der Stand 2026-12-04 (Auslösung nach dem Messtag geändert): übersetzt, aber noch nicht am Gerät geprüft. |
-| **Standprogramm:** BullTrace Stand | `stand/` | Am ersten Messtag benutzt. |
+| **Standprogramm:** BullTrace Stand | `stand/` | Am ersten Messtag benutzt (33 Aufnahmen in einer Sitzung). Ladung und Geschwindigkeit wurden dabei nicht eingetragen; der Druck in bar ist nachträglich gerechnet. |
 
-Die Unterlagen in `lite/` und `stand/` haben den Stand vom 28.11.2026, also vor dem ersten Messtag. Was dort als
-„noch nicht geprüft" steht, ist seither nicht nachgeführt. Nachgetragen sind in `lite/README.md` die Durchsicht
-durch einen Kollegen, das Rauschen am Messtag und die geänderte Auslösung der Firmware 2026-12-04, in
-`stand/README.md` und `lite/MESSSTREIFEN.md` je ein kurzer Hinweis zum Stand nach dem Messtag.
+Die Unterlagen in `lite/` und `stand/` sind am 15.12.2026 auf den Stand nach dem ersten Messtag gebracht worden;
+[lite/README.md](lite/README.md) führt unter „Was geprüft ist und was nicht" auf, was am Gerät geprüft ist. Noch
+nicht geprüft sind der Kalibriersprung mit Messstreifen, Kanal 2 und der Piezo-Eingang mit Sensor, Akkubetrieb und
+Laden, die Taster und die Firmware 2026-12-04.
 
 ### Der frühere große Entwurf
 

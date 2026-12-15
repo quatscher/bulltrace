@@ -53,14 +53,14 @@ recommendation.
 
 | Part | Folder | Status |
 |---|---|---|
-| **Board:** BullTrace Lite r2 (ADS131M04 + ESP32-S3, two channels, experimental input for a piezo film) | `lite/` | Built (two assembled boards from JLCPCB, delivered on 27 November 2026) and brought up. Used on the first range day on 4 December 2026, see [First range day](#first-range-day); only channel 1 carried a gauge there, channel 2 and the piezo input were not connected. |
+| **Board:** BullTrace Lite r2 (ADS131M04 + ESP32-S3, two channels, experimental input for a piezo film) | `lite/` | Built (two assembled boards from JLCPCB, delivered on 27 November 2026) and brought up. Used on the first range day on 4 December 2026, see [First range day](#first-range-day); only channel 1 carried a gauge there, channel 2 and the piezo input were not connected. So far the board has been powered from USB only; a battery has never been connected. |
 | **Firmware** | `firmware/lite/` | The range day was measured with version 2026-11-28.3. The version in the repository is 2026-12-04 (trigger changed after the range day): it compiles but has not yet been tested on the device. |
-| **Range program:** BullTrace Stand | `stand/` | Used on the first range day. |
+| **Range program:** BullTrace Stand | `stand/` | Used on the first range day (33 captures in one session). Load and velocity were not entered there; the pressure in bar was calculated afterwards. |
 
-The documents in `lite/` and `stand/` reflect the state of 28 November 2026, that is, before the first range day.
-What they call "not yet tested" has not been updated since. Added afterwards in `lite/README.md`: the review by a
-colleague, the noise on the range day and the changed trigger of firmware 2026-12-04; in `stand/README.md` and
-`lite/MESSSTREIFEN.md` a short note each on the state after the range day.
+The documents in `lite/` and `stand/` were brought up to the state after the first range day on 15 December 2026;
+[lite/README.md](lite/README.md) lists under "Was geprüft ist und was nicht" (what has been tested and what has
+not) what has been tested on the device. Not yet tested: the calibration step with a gauge, channel 2 and the piezo
+input with a sensor, battery operation and charging, the buttons and firmware 2026-12-04.
 
 ### The earlier full design
 
