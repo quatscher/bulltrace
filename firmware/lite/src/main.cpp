@@ -105,7 +105,7 @@ static volatile int capOsr = 128, capGainPiezo = 1, capVersatz = 1;   // Einstel
 // Guete der Aufnahme. capLate / capLate2: Abtastungen im Aufnahmefenster, die mehr als 1,5 / 2 Perioden nach der
 // vorigen abgeholt wurden. Der Wandler tastet im eigenen Takt ab und puffert zwei Werte: bis 2 Perioden ist das
 // harmlos (bei 62,5 kSPS liegt schon der uebliche Abstand bis 23 us knapp unter 1,5 Perioden = 24 us), darueber wird
-// es knapp. capBad: fehlerhafte Rahmen seit "arm".
+// es knapp. capBad: fehlerhafte Rahmen im Aufnahmefenster, im Vorlauf hoechstens als 1.
 // capOffStart / capOffEnd: kleinste Abweichung der Abholzeit vom Raster der Abtastperioden unter den ersten / letzten
 // EDGE_N Abtastungen des Nachlaufs. Abholen kann sich nur verspaeten, nie verfruehen; das Minimum trifft das Raster
 // deshalb auf etwa 1 us. Fehlt eine Abtastung, liegt das Ende eine ganze Periode spaeter.
@@ -450,10 +450,10 @@ static void IRAM_ATTR acqTask(void *) {
   int64_t last = esp_timer_get_time();
   int64_t trigTime = 0;
   uint32_t overB = 0, overP = 0, trigAt = 0, armLate = 0, armLate2 = 0, armBad = 0;
-  uint32_t lastLateAt = 0, lastLate2At = 0;       // Nummer der letzten spaet abgeholten Abtastung
-  bool anyLate = false, anyLate2 = false;
+  uint32_t lastLateAt = 0, lastLate2At = 0, lastBadAt = 0;   // Nummer der letzten spaet abgeholten oder fehlerhaften Abtastung
+  bool anyLate = false, anyLate2 = false, anyBad = false;
   int32_t offStart = 0, offEnd = 0;
-  bool triggered = false, wasArmed = false;
+  bool triggered = false;
   // Ruhepegel von Kanal 0 und 3 als Festkomma (Zaehlwerte x 2048), Tiefpass ueber 2048 Abtastungen
   int64_t blAcc0 = 0, blAcc3 = 0;
   uint32_t settle = SETTLE;                       // solange nicht bewerten, danach gilt der Ruhepegel neu
@@ -492,9 +492,7 @@ static void IRAM_ATTR acqTask(void *) {
 
     statSamples = statSamples + 1;
     bool isArmed = armed;
-    if (isArmed && !wasArmed) armBad = 0;
     if (!isArmed) { triggered = false; capBusy = false; overB = overP = 0; }   // auch nach "disarm" mitten in einer Aufnahme
-    wasArmed = isArmed;
     if (settle) {
       settle--;
       // Beim Umstellen von Rate oder Versatz kann in einem Kanal ein Wert mehr aufgelaufen sein als in den anderen.
@@ -519,12 +517,15 @@ static void IRAM_ATTR acqTask(void *) {
     if (backlog > statBacklogMax) statBacklogMax = backlog;
     if (backlog >= 2) statLost = statLost + 1;    // der Wandler puffert nur zwei Abtastungen (Datenblatt 8.5)
     // Rahmen pruefen: Pruefsumme ueber Status + 4 Kanaele; Statuswort 01xxh = 24-Bit-Worte, kein Neustart, kein Fehlerbit
-    if (crc16(rx, 15) != (uint16_t)(rx[15] << 8 | rx[16])) { statCrc = statCrc + 1; armBad++; }
+    bool bad = true;
+    if (crc16(rx, 15) != (uint16_t)(rx[15] << 8 | rx[16])) statCrc = statCrc + 1;
     // Bits 3:0 des Statusworts: der Kanal hat einen neuen Wert. Bei versetzten Kanaelen fehlt eines davon, wenn der ESP32
     // eine Abtastung zu spaet abgeholt hat (gemessen 16.12.2026 bei 62,5 kSPS: ab etwa 16 us); der Wert dieses Kanals
     // gehoert dann nicht an seine Stelle. Danach laufen die Kanaele von selbst wieder richtig. Ohne Versatz standen
     // dabei immer alle vier Bits, dort sagt die Pruefung nichts.
-    else if (rx[0] != 0x01 || (versatz != 1 && (rx[1] & 0x0F) != 0x0F)) { statStatus = statStatus + 1; armBad++; }
+    else if (rx[0] != 0x01 || (versatz != 1 && (rx[1] & 0x0F) != 0x0F)) statStatus = statStatus + 1;
+    else bad = false;
+    if (bad) { armBad++; lastBadAt = w; anyBad = true; }
 
     // Dehnung des Streifens hebt seinen Widerstand, SIG+ sinkt: Kanal 0 laeuft bei Druck immer ins Negative
     // (Schaltung, nicht Anschluss: der Streifen hat keine Polung). Nur diese Richtung loest aus.
@@ -542,10 +543,11 @@ static void IRAM_ATTR acqTask(void *) {
           uint32_t back = (overB >= hold ? overB : overP) - 1;
           triggered = true; capBusy = true; trigAt = w - back; trigTime = now - (int64_t)back * period_us;
           offStart = 0; offEnd = INT32_MAX;
-          // gezaehlt wird nur im Aufnahmefenster: was im Vorlauf spaet kam (hoechstens als 1), dann der Nachlauf.
+          // gezaehlt wird nur im Aufnahmefenster: was im Vorlauf spaet oder fehlerhaft kam (hoechstens als 1), dann der Nachlauf.
           // Wie lange das Geraet davor scharf gewartet hat, spielt keine Rolle.
           armLate = anyLate && w - lastLateAt <= winPre ? 1 : 0;
           armLate2 = anyLate2 && w - lastLate2At <= winPre ? 1 : 0;
+          armBad = anyBad && w - lastBadAt <= winPre ? 1 : 0;
         }
       } else {
         blAcc0 += s.ch[0] - (blAcc0 >> 11);       // Ruhepegel nur nachfuehren, solange nichts passiert
@@ -575,8 +577,10 @@ static void IRAM_ATTR acqTask(void *) {
         armed = false;
         triggered = false;
         overB = overP = 0;
-        last = esp_timer_get_time();              // das Kopieren dauert einige ms: nicht als Verspaetung zaehlen
-        continue;                                 // und nicht in die Zeitmessung
+        // Das Kopieren dauert einige ms, der Zwischenspeicher des Wandlers laeuft dabei ueber: neu einschwingen lassen und
+        // ihn leeren. Das zaehlt so auch nicht als Verspaetung und nicht in die Zeitmessung.
+        settle = SETTLE;
+        continue;
       }
     }
     uint32_t c2 = esp_cpu_get_cycle_count();
