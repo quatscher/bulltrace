@@ -320,7 +320,8 @@ aus: ein Widerstand von 350 Ω direkt an J3 (zwischen Pin 1 und Pin 2) statt Kab
 dann wie im Datenblatt, liegt es an Kabel oder Streifen; bleibt es bei rund 12 µV, liegt es an der Platine.
 
 Vorgemerkt für eine nächste Revision: die Paare eng und parallel führen, die Ergänzungswiderstände direkt an den
-Stecker setzen.
+Stecker setzen. Sollen mehrere Kanäle denselben Streifen messen, müssen ihre Eingänge so gleich wie möglich aufgebaut
+sein (siehe [VERSETZTE-KANAELE.md](VERSETZTE-KANAELE.md)).
 
 ## Firmware 2026-12-04: Auslösung nach dem ersten Messtag geändert (noch nicht am Gerät geprüft)
 
@@ -348,8 +349,9 @@ nachgebildet, es lief nicht die Firmware selbst):
 - Der Abstand ist nicht groß: 8 Abtastungen bei der längsten Störspitze, 10 als Grenze, 16 beim kürzesten Schuss.
   Das sind die Zahlen eines Tages mit einer Waffe und einer Patrone.
 
-**Stand:** Die Fassung ist übersetzt, aber nach bisherigem Stand auf keine Platine aufgespielt und nicht am Gerät
-geprüft. Gemessen wurde am 4.12.2026 mit 2026-11-28.3; das ist der Stand von `firmware/lite/src/main.cpp` vor dem
+**Stand:** Als eigene Fassung ist sie auf keine Platine aufgespielt. Ihr Code steckt im Versuchsstand
+`2026-12-16-versatz`, der seit dem 16.12.2026 auf Platine 1 läuft; die Auslösung über den Streifen ist auch dort noch
+nicht geprüft, weil kein Streifen angeschlossen war. Gemessen wurde am 4.12.2026 mit 2026-11-28.3; das ist der Stand von `firmware/lite/src/main.cpp` vor dem
 Commit zur Fassung 2026-12-04. Nach dem Aufspielen: `selftest` und `perf` bei allen drei Abtastraten, dann
 Probeaufnahmen.
 
@@ -367,7 +369,8 @@ Probeaufnahmen.
 | Taster (BOOT, RESET, Bedientaster) | noch nicht benutzt: scharf geschaltet wurde über das Programm, das Aufspielen gelang ohne Tastendruck |
 | LEDs | Die grüne Lade-LED (D2) und die grüne LED „scharf" (D3) leuchten. Die rote LED D4 leuchtet nur, wenn der Wandler nicht antwortet, und ist deshalb nicht bestätigt; die rote Lade-LED D1 lässt sich ohne Akku nicht prüfen |
 | 8-MHz-Takt | nicht am Oszilloskop gemessen |
-| Firmware | 2026-11-28.3 ist auf beiden Platinen und war die des Messtags; 2026-12-04 ist übersetzt, aber nicht aufgespielt |
+| Firmware | 2026-11-28.3 war die des Messtags und ist auf Platine 2. Auf Platine 1 ist seit dem 16.12.2026 der Versuchsstand `2026-12-16-versatz`; er enthält die Auslösung der Fassung 2026-12-04. Selbsttest, `perf` und Probeaufnahmen bei allen drei Abtastraten sind damit in Ordnung, ausgelöst über den Piezokanal. Die Auslösung über den Streifen ist weiter ungeprüft |
+| Versetzte Kanäle (`versatz`) | Versatz im Wandler an Platine 1 gemessen, mit Messstreifen noch nicht erprobt: [VERSETZTE-KANAELE.md](VERSETZTE-KANAELE.md) |
 
 ## Offene Punkte und Risiken
 
