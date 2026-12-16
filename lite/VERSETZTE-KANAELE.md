@@ -31,12 +31,14 @@ Prüfsignal schalten. `versatztest` erzeugt damit Sprünge und misst, wie weit s
 |---|---|---|
 | zwei Kanäle, 15,6 kSPS | −32 µs | −31,9 bis −32,1 µs |
 | zwei Kanäle, 31,25 kSPS | −16 µs | −15,9 bis −16,1 µs |
-| zwei Kanäle, 62,5 kSPS | −8 µs | −8,0 bis −8,1 µs |
-| vier Kanäle, 31,25 kSPS | −8 / −16 / +8 µs | −7,8 / −15,8 / +8,1 µs |
-| vier Kanäle, 62,5 kSPS | −4 / −8 / +4 µs | −3,8 / −7,8 / +4,2 µs |
+| zwei Kanäle, 62,5 kSPS | −8 µs | −7,9 bis −8,1 µs |
+| vier Kanäle, 31,25 kSPS | −8 / −16 / +8 µs | auf 0,1 µs genau |
+| vier Kanäle, 62,5 kSPS | −4 / −8 / +4 µs | auf 0,1 µs genau |
 
-- Zwei Kanäle, je eine Minute am Stück: bei 31,25 kSPS 1,9 Millionen Rahmen ohne Befund, bei 62,5 kSPS 3,8 Millionen
-  Rahmen, davon einer beanstandet. Dazu je 40 Probeaufnahmen, alle sauber.
+- Zwei Kanäle, je eine Minute am Stück: bei 31,25 kSPS 1,9 Millionen Rahmen, bei 62,5 kSPS 3,8 Millionen Rahmen, beide
+  ohne Befund. Dazu 40 Probeaufnahmen bei 31,25 kSPS und 140 bei 62,5 kSPS, alle sauber.
+- Die Aufnahmeschleife läuft dafür aus dem internen Speicher des ESP32 statt aus dem Flash. Aus dem Flash kam bei
+  62,5 kSPS, je nach Lage des Codes, in bis zu 8 von 200 Aufnahmen eine Abtastung zu spät.
 - Holt der ESP32 eine Abtastung zu spät ab (bei 62,5 kSPS ab etwa 16 µs, künstlich erzeugt), steht ein Wert von
   Kanal 2 an der falschen Stelle. Danach laufen die Kanäle von selbst wieder richtig. Der Wandler zeigt den Fall im
   Statuswort, die Firmware zählt ihn als fehlerhaften Rahmen und warnt an der Aufnahme.
@@ -94,9 +96,10 @@ Nichts davon ist entschieden oder gezeichnet.
   dieselben Lagen, vom gemeinsamen Punkt an der Brücke sternförmig zum Wandler. Je Kanal P und N eng nebeneinander.
   So der Rat aus der Elektronik-Durchsicht, mit dem Zusatz, dass es nicht auf 100 % ankommt.
 - Das passt zu den Zahlen. Ein Zentimeter Leitung macht weniger als 0,1 ns aus, gewollt sind 4 bis 8 µs. Die
-  Eingangsfilter verzögern um rund 2,2 µs; 5 % Toleranz der Kondensatoren sind 0,1 µs. Die Verstärkungen weichen laut
-  Datenblatt um typisch 0,1 % ab, gemessen mit dem Prüfsignal bis 0,3 %. Der Grund für gleiche Führung ist deshalb
-  weniger die Laufzeit als die Einstreuung: Ein Kanal, der mehr Störung aufnimmt, bringt einen Zickzack in die Kurve.
+  Eingangsfilter verzögern samt Brücke um rund 4 µs; 5 % Toleranz der Kondensatoren sind 0,2 µs. Die Verstärkungen
+  weichen laut Datenblatt um typisch 0,1 % ab, gemessen mit dem Prüfsignal bis 0,3 %. Der Grund für gleiche Führung
+  ist deshalb weniger die Laufzeit als die Einstreuung: Ein Kanal, der mehr Störung aufnimmt, bringt einen Zickzack in
+  die Kurve.
 - **Zu entscheiden:** Mit vier Kanälen am selben Streifen entfallen der zweite Streifen, die Piezofolie und die
   mitlaufende Messung der Brückenspannung. Die Brückenspannung lässt sich aus dem Kalibriersprung zurückrechnen. Eine
   Platine, die beides kann, braucht Lötbrücken oder 0-Ω-Widerstände an drei Eingängen.

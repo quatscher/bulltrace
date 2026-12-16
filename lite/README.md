@@ -349,9 +349,8 @@ nachgebildet, es lief nicht die Firmware selbst):
 - Der Abstand ist nicht groß: 8 Abtastungen bei der längsten Störspitze, 10 als Grenze, 16 beim kürzesten Schuss.
   Das sind die Zahlen eines Tages mit einer Waffe und einer Patrone.
 
-**Stand:** Als eigene Fassung ist sie auf keine Platine aufgespielt. Ihr Code steckt im Versuchsstand
-`2026-12-16-versatz`, der seit dem 16.12.2026 auf Platine 1 läuft; die Auslösung über den Streifen ist auch dort noch
-nicht geprüft, weil kein Streifen angeschlossen war. Gemessen wurde am 4.12.2026 mit 2026-11-28.3; das ist der Stand von `firmware/lite/src/main.cpp` vor dem
+**Stand:** Welche Platine welche Fassung trägt und was damit geprüft ist, steht in der Tabelle unten (Zeile
+„Firmware"). Gemessen wurde am 4.12.2026 mit 2026-11-28.3; das ist der Stand von `firmware/lite/src/main.cpp` vor dem
 Commit zur Fassung 2026-12-04. Nach dem Aufspielen: `selftest` und `perf` bei allen drei Abtastraten, dann
 Probeaufnahmen.
 
