@@ -12,6 +12,12 @@
 //   cal 1 | cal 2     Kalibriersprung auf Kanal 1 / 2 messen
 //   rate 15|31|62     Abtastrate in kSPS (15,6 / 31,25 / 62,5)
 //   thr <uV>          Ausloeseschwelle in Mikrovolt an der Bruecke (Standard 100)
+//   versatz 1|2       1 = alle Kanaele tasten gleichzeitig ab (Standard); 2 = Kanal 2 eine halbe Abtastperiode vor
+//                     Kanal 1. Haengen beide am selben Messstreifen (J3 und J4 verbunden, siehe lite/README.md),
+//                     ergeben sie zusammen die doppelte Abtastrate.
+//   versatztest       misst den Versatz zwischen den Kanaelen im Wandler mit dessen internem Pruefsignal
+//                     (geht ohne Messstreifen; auch fuer vier versetzte Kanaele)
+//   versatztest cal   dasselbe ueber die ganze Messkette mit dem Kalibriersprung auf Kanal 1 und 2
 //   pzgain <n>        Verstaerkung des Piezokanals: 1, 2, 4, 8, 16, 32, 64 oder 128 (Standard 1: ca. -0,94 ... +1,2 V)
 //   pzthr <mV>        zusaetzlich auf den Piezokanal ausloesen, Schwelle in Millivolt (0 = aus, Standard)
 //   arm               scharf schalten; nach dem Schuss wird die Aufnahme ausgegeben
@@ -28,7 +34,7 @@
 //             "Daten bereit"-Impulse, per Drahtbruecke an GPIO14. Der Selbsttest zeigt dann, ob der ESP32
 //             jede Abtastung rechtzeitig abholt. Der Wandler wird in dieser Bauart nicht angesprochen.
 //
-// rate, cal, pzgain, dump, raw, reg und init sind gesperrt, solange das Geraet scharf ist (sie wuerden die
+// rate, versatz, versatztest, cal, pzgain, dump, raw, reg und init sind gesperrt, solange das Geraet scharf ist (sie wuerden die
 // Aufnahme stoeren).
 //
 // Registerwerte und Befehlscodes: Datenblatt ADS131M04 (TI SBAS890D), Tabellen 8-11, 8-15 bis 8-18; CRC: 8.3.12.
@@ -37,6 +43,7 @@
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "esp_cpu.h"
+#include "soc/gpio_struct.h"
 #include "soc/spi_struct.h"
 // frameFast() greift direkt auf die SPI-Register zu und verlaesst sich darauf, was der Treiber eingestellt hat.
 // Geprueft mit Arduino-ESP32 3.3 (ESP-IDF 5.5); platformio.ini legt die Plattform deshalb fest.
@@ -67,6 +74,7 @@ static const double PIEZO_CF_NF = 100.0;          // C80; Ladung in pC = -Spannu
 // 3k0 / 1k0 vor Kanal 2; der Wandlereingang (ca. 338 kOhm bei 8 MHz, Datenblatt 6.5) belastet den Teiler (750 Ohm) um 0,22 %
 static const double EXC_DIVIDER = 4.0 * (1.0 + 750.0 / 338000.0);
 static const uint16_t REG_ID = 0x00, REG_MODE = 0x02, REG_CLOCK = 0x03, REG_GAIN = 0x04;
+static const uint16_t REG_CH0_CFG = 0x09;         // je Kanal 5 Register: CFG, OCAL_MSB, OCAL_LSB, GCAL_MSB, GCAL_LSB
 static const int WORDS = 6, FRAME_BYTES = WORDS * 3;   // Status + 4 Kanaele + CRC, je 24 Bit
 
 static spi_device_handle_t adc;
@@ -74,6 +82,14 @@ static volatile int osr = 128;                    // 64, 128 oder 256
 static volatile int pendingOsr = 0;               // Umschaltwunsch; der Aufnahme-Task fuehrt ihn aus (ihm gehoert der SPI-Bus)
 static volatile int gainPiezo = 1;                // Kanal 3
 static volatile int pendingGain = 0;              // Umschaltwunsch wie pendingOsr
+// Versetzte Kanaele: 1 = alle gleichzeitig, 2 = Wandlerkanal 1 eine halbe Periode vor Kanal 0, 4 = alle vier im
+// Viertelabstand (nur fuer "versatztest": auf der Platine r2 haengen Kanal 2 und 3 nicht an der Bruecke)
+static volatile int versatz = 1;
+static volatile int pendingVersatz = 0;           // Umschaltwunsch wie pendingOsr
+// Pruefsignal des Wandlers auf allen Kanaelen (Bits MUXn[1:0]): -1 = kein Wunsch, 0 = Eingaenge, 2 = positiv, 3 = negativ
+// Umgeschaltet wird ein Kanal je Abtastung, Kanal 0 zuerst.
+static volatile int muxReq = -1;
+static volatile uint32_t muxAt = 0;               // Nummer der Abtastung, mit deren Rahmen Kanal 0 umgeschaltet wurde
 
 // ---- Ringpuffer und Aufnahme ----
 struct Sample { int32_t ch[4]; };
@@ -83,7 +99,7 @@ static volatile uint32_t wr = 0;                  // naechster Schreibindex (lae
 static const uint32_t CAP_MAX = 8192;
 static Sample *cap;
 static volatile uint32_t capLen = 0, capPre = 0;
-static volatile int capOsr = 128, capGainPiezo = 1;   // Einstellungen zum Zeitpunkt der Aufnahme
+static volatile int capOsr = 128, capGainPiezo = 1, capVersatz = 1;   // Einstellungen zum Zeitpunkt der Aufnahme
 // Guete der Aufnahme. capLate / capLate2: Abtastungen im Aufnahmefenster, die mehr als 1,5 / 2 Perioden nach der
 // vorigen abgeholt wurden. Der Wandler tastet im eigenen Takt ab und puffert zwei Werte: bis 2 Perioden ist das
 // harmlos (bei 62,5 kSPS liegt schon der uebliche Abstand bis 23 us knapp unter 1,5 Perioden = 24 us), darueber wird
@@ -118,7 +134,7 @@ static volatile int dbgReq = 0;                   // 1 = Rahmen mitschreiben, 2 
 static const int DBG_FRAMES = 8;
 static uint8_t dbgBuf[DBG_FRAMES][WORDS * 3];
 static volatile int dbgN = 0;
-static uint16_t dbgReg[5];
+static uint16_t dbgReg[6];
 static bool clkOk = true;                         // der 8-MHz-Takt liess sich einstellen
 static int spiInDelay = 0;                        // tatsaechlich verwendeter Laufzeitausgleich in ns
 // SPI-Einstellungen, zur Fehlersuche per -D uebersteuerbar
@@ -139,6 +155,16 @@ static int spiInDelay = 0;                        // tatsaechlich verwendeter La
 #endif
 
 static double sampleRate() { return (double)ADC_CLK_HZ / 2.0 / osr; }
+// Phase eines Wandlerkanals in Modulatortakten (0,25 us), erlaubt sind -OSR/2 bis OSR/2 - 1 (Datenblatt 8.3.10).
+// Negativ = der Kanal tastet frueher ab. Kanal 0 bleibt der Bezug. Bei versatz 2 eilt Kanal 1 voraus und nicht nach:
+// DRDY meldet den spaetesten Kanal (DRDY_SEL = 00b), so bleibt der Zeitpunkt der Abholung an Kanal 0 gebunden und
+// jeder Rahmen enthaelt ein Paar mit festem Abstand.
+static int phaseTicks(int ch, int v, int o) {
+  static const int QUARTER[4] = {0, -1, -2, 1};
+  if (v == 2) return ch == 1 ? -o / 2 : 0;
+  return v == 4 ? QUARTER[ch] * (o / 4) : 0;
+}
+static double phaseUs(int ch, int v, int o) { return phaseTicks(ch, v, o) * 2e6 / ADC_CLK_HZ; }
 static double lsb_uV(int gain) { return VREF * 1e6 / gain / 8388608.0; }
 
 static void thresholdsUpdate() {
@@ -216,10 +242,14 @@ static void frame(const uint8_t *tx, uint8_t *rx) {
 #ifndef SPI_FAST
 #define SPI_FAST 1
 #endif
-static inline void frameFast(uint8_t *rx) {
+static inline void frameFast(uint8_t *rx, uint32_t word0 = 0, uint32_t word1 = 0) {
   spi_dev_t *hw = &GPSPI2;
   hw->dma_int_clr.trans_done = 1;
-  for (int i = 0; i < (FRAME_BYTES + 3) / 4; i++) hw->data_buf[i] = 0;   // die Empfangsdaten ueberschreiben sie jedes Mal
+  // Sendedaten: lauter Nullen oder ein Registerbefehl in den ersten 8 Byte. Immer alles schreiben: die Empfangsdaten
+  // ueberschreiben den Puffer jedes Mal
+  hw->data_buf[0] = word0;
+  hw->data_buf[1] = word1;
+  for (int i = 2; i < (FRAME_BYTES + 3) / 4; i++) hw->data_buf[i] = 0;
   hw->cmd.update = 1;
   while (hw->cmd.update) { }
   hw->cmd.usr = 1;
@@ -321,6 +351,22 @@ static inline bool sourceWait(uint32_t &backlog) {
 
 #else
 
+// CHn_CFG: Phase in den Bits 15:6, Eingangswahl in den Bits 1:0 (Datenblatt, Tabelle 8-23)
+static uint16_t chCfg(int ch, int mux) { return (uint16_t)((phaseTicks(ch, versatz, osr) & 0x3FF) << 6 | mux); }
+
+// Den Rahmen einer Abtastung abholen und dabei einen Kanal auf das Pruefsignal (mux 2 oder 3) oder zurueck auf seinen
+// Eingang (0) schalten. Der Rahmen ist so lang wie jeder andere: ein laengerer, der alle vier Kanaele auf einmal
+// umschaltet, dauert 24 us und bringt bei 62,5 kSPS selbst die Reihenfolge durcheinander, die gemessen werden soll.
+static void frameMux(uint8_t *rx, int ch, int mux) {
+  uint8_t tx[8] = {0};
+  uint32_t w[2];
+  uint16_t cmd = 0x6000 | ((REG_CH0_CFG + 5 * ch) << 7), c = chCfg(ch, mux);
+  tx[0] = cmd >> 8; tx[1] = cmd & 0xFF;
+  tx[3] = c >> 8; tx[4] = c & 0xFF;
+  memcpy(w, tx, 8);
+  frameFast(rx, w[0], w[1]);
+}
+
 static void sourceRate() {
   // CLOCK: alle vier Kanaele an, hochaufloesender Modus (PWR = 10b); OSR 128 = 000b, 256 = 001b, 64 = TBM-Bit
   uint16_t v = 0x0F02;
@@ -328,6 +374,11 @@ static void sourceRate() {
   if (osr == 64) v |= 1 << 5;
   writeReg(REG_CLOCK, v);
   if (readReg(REG_CLOCK) != v) regFault = true;
+  for (int ch = 0; ch < 4; ch++) {                // die Phase haengt an der Ueberabtastung: mit ihr neu setzen
+    uint16_t c = chCfg(ch, 0);
+    writeReg(REG_CH0_CFG + 5 * ch, c);
+    if (readReg(REG_CH0_CFG + 5 * ch) != c) regFault = true;
+  }
   rateUpdate();
 }
 
@@ -387,13 +438,16 @@ static void acqTask(void *) {
   // Ruhepegel neu setzen
   const uint32_t SETTLE = 32;
   uint32_t settle = SETTLE;
+  [[maybe_unused]] int muxCh = 0;                                  // naechster umzuschaltender Kanal
+  bool afterWrite = false;                        // der naechste Rahmen traegt statt des Statusworts eine Schreibantwort
   for (;;) {
+    if (pendingVersatz) { versatz = pendingVersatz; pendingVersatz = 0; sourceRate(); settle = SETTLE; }
     if (pendingOsr) { osr = pendingOsr; pendingOsr = 0; sourceRate(); settle = SETTLE; }
     if (pendingGain) { gainPiezo = pendingGain; pendingGain = 0; sourceGain(); thresholdsUpdate(); settle = SETTLE; }
 #ifndef DRDY_EMULATION
     if (dbgReq == 2) {
-      static const uint16_t REGS[5] = {REG_ID, 0x01, REG_MODE, REG_CLOCK, REG_GAIN};
-      for (int i = 0; i < 5; i++) dbgReg[i] = readReg(REGS[i]);
+      static const uint16_t REGS[6] = {REG_ID, 0x01, REG_MODE, REG_CLOCK, REG_GAIN, REG_CH0_CFG + 5};
+      for (int i = 0; i < 6; i++) dbgReg[i] = readReg(REGS[i]);
       dbgReq = 0; settle = SETTLE;
     }
     if (dbgReq == 3) {
@@ -407,6 +461,17 @@ static void acqTask(void *) {
     uint32_t backlog = 0;
     if (!sourceWait(backlog)) { settle = SETTLE; continue; }   // keine Abtastung: oben weiter die Wuensche bedienen
     uint32_t c0 = esp_cpu_get_cycle_count();
+    bool statusWord = !afterWrite;
+    afterWrite = false;
+#ifndef DRDY_EMULATION
+    if (muxReq >= 0) {
+      if (muxCh == 0) muxAt = wr;
+      frameMux(rx, muxCh, muxReq);
+      afterWrite = true;
+      if (++muxCh == 4) { muxCh = 0; muxReq = -1; }
+    }
+    else
+#endif
     if (SPI_FAST) frameFast(rx); else frame(tx, rx);
     uint32_t c1 = esp_cpu_get_cycle_count();
     if (dbgReq == 1) { memcpy(dbgBuf[dbgN], rx, FRAME_BYTES); dbgN = dbgN + 1; if (dbgN >= DBG_FRAMES) dbgReq = 0; }
@@ -426,6 +491,11 @@ static void acqTask(void *) {
     wasArmed = isArmed;
     if (settle) {
       settle--;
+      // Beim Umstellen von Rate oder Versatz kann in einem Kanal ein Wert mehr aufgelaufen sein als in den anderen.
+      // Er bliebe im Zwischenspeicher des Wandlers liegen (zwei Werte je Kanal, Datenblatt 8.5.1.9.1) und der Kanal
+      // waere von da an um eine ganze Periode verschoben. Zwei zusaetzliche Rahmen leeren den Speicher.
+      // Schnell hintereinander: ueber den Treiber (20 us je Rahmen) kaeme bei 62,5 kSPS ebenso viel nach.
+      if (settle == SETTLE / 2 && SPI_FAST) { frameFast(rx); frameFast(rx); }
       blAcc0 = (int64_t)s.ch[0] << 11;
       blAcc3 = (int64_t)s.ch[3] << 11;
       overB = overP = 0;
@@ -445,7 +515,10 @@ static void acqTask(void *) {
     if (backlog >= 2) statLost = statLost + 1;    // der Wandler puffert nur zwei Abtastungen (Datenblatt 8.5)
     // Rahmen pruefen: Pruefsumme ueber Status + 4 Kanaele; Statuswort 01xxh = 24-Bit-Worte, kein Neustart, kein Fehlerbit
     if (crc16(rx, 15) != (uint16_t)(rx[15] << 8 | rx[16])) { statCrc = statCrc + 1; armBad++; }
-    else if (rx[0] != 0x01) { statStatus = statStatus + 1; armBad++; }
+    // Bits 3:0 des Statusworts: der Kanal hat einen neuen Wert. Bei versetzten Kanaelen fehlt eines davon, wenn der ESP32
+    // eine Abtastung zu spaet abgeholt hat (gemessen 16.12.2026 bei 62,5 kSPS: ab etwa 16 us); der Wert dieses Kanals
+    // gehoert dann nicht an seine Stelle. Danach laufen die Kanaele von selbst wieder richtig.
+    else if (statusWord && (rx[0] != 0x01 || (versatz != 1 && (rx[1] & 0x0F) != 0x0F))) { statStatus = statStatus + 1; armBad++; }
 
     // Dehnung des Streifens hebt seinen Widerstand, SIG+ sinkt: Kanal 0 laeuft bei Druck immer ins Negative
     // (Schaltung, nicht Anschluss: der Streifen hat keine Polung). Nur diese Richtung loest aus.
@@ -489,6 +562,7 @@ static void acqTask(void *) {
         capPre = pre;
         capOsr = osr;
         capGainPiezo = gainPiezo;
+        capVersatz = versatz;
         capLen = pre + post;
         capReady = true;
         capBusy = false;
@@ -544,7 +618,7 @@ static double piezo_mV(double counts) { return counts * lsb_uV(gainPiezo) * 1e-3
 // Stand der Firmware und Kennung der Platine (P + die letzten drei Bytes der MAC-Adresse des ESP32). Beides steht in
 // der Statuszeile und in der Kopfzeile jeder Aufnahme, damit sich spaeter nachvollziehen laesst, womit gemessen wurde.
 // Das P haelt die Kennung fuer lesende Programme ein Text, auch wenn sie nur aus Ziffern besteht.
-#define FW_VERSION "2026-12-04"
+#define FW_VERSION "2026-12-16-versatz"
 static const char *boardId() {
   static char id[8];
   if (!id[0]) {
@@ -564,9 +638,9 @@ static void waitCapture() {
 
 static void cmdStatus() {
   waitCapture();                                  // "thr" und "pzthr" koennen selbst die Aufnahme ausloesen
-  Serial.printf("rate_sps=%.1f osr=%d armed=%d threshold_uV=%.0f pzgain=%d pzthr_mV=%.3f vbat_V=%.2f samples=%u late=%u max_gap_us=%u"
+  Serial.printf("rate_sps=%.1f osr=%d versatz=%d armed=%d threshold_uV=%.0f pzgain=%d pzthr_mV=%.3f vbat_V=%.2f samples=%u late=%u max_gap_us=%u"
                 " crc_fehler=%u status_fehler=%u register_fehler=%d fw=%s id=%s\n",
-                sampleRate(), (int)osr, (int)armed, (double)threshold_uV, (int)gainPiezo, (double)pzThreshold_mV, vbat(),
+                sampleRate(), (int)osr, (int)versatz, (int)armed, (double)threshold_uV, (int)gainPiezo, (double)pzThreshold_mV, vbat(),
                 (unsigned)statSamples, (unsigned)statLate, (unsigned)statMaxGap, (unsigned)statCrc, (unsigned)statStatus,
                 (int)regFault, FW_VERSION, boardId());
 }
@@ -619,6 +693,100 @@ static void cmdCal(int n) {
                 n, step_uV, exc, ratio, ratio != 0 ? (ratio / -0.000868 - 1.0) * 100.0 : 0.0);
 }
 
+// ---- Versatz zwischen den Kanaelen messen ----
+// Alle Kanaele sehen denselben Sprung. Fuer jeden Kanal ergibt die Summe von (Endwert - Wert) / Sprunghoehe ueber die
+// Abtastungen um den Sprung, wie viele Abtastperioden er nach dem Beginn des Fensters liegt. Das gilt genau und fuer
+// jede Lage des Sprungs zwischen zwei Abtastungen, weil das sinc3-Filter bei allen Vielfachen der Abtastrate
+// Nullstellen hat. Der Unterschied zwischen zwei Kanaelen ist ihr zeitlicher Abstand, unabhaengig von der Form des
+// Sprungs. Was schon ohne eingestellten Versatz da ist (beim Pruefsignal: die Kanaele werden im Abstand von einer
+// Abtastperiode nacheinander umgeschaltet; beim Kalibriersprung: ungleiche Eingangsfilter), misst der Durchgang mit versatz 1 und wird abgezogen.
+static const int VT_EDGES = 32;
+static const uint32_t VT_BEFORE = 8, VT_WIN = 40, VT_MEAN = 256;
+struct Offsets { double us[4], sd[4], step[4]; };
+
+static bool waitSamples(uint32_t target) {
+  uint32_t t0 = millis();
+  while ((int32_t)(wr - target) < 0) {
+    if (millis() - t0 > 1000) return false;
+    delay(1);
+  }
+  return true;
+}
+static double ringMean(uint32_t from, int c) {
+  double s = 0;
+  for (uint32_t i = 0; i < VT_MEAN; i++) s += ring[(from + i) & (RING - 1)].ch[c];
+  return s / VT_MEAN;
+}
+static void calBoth(bool on) {                    // beide Transistoren mit einem Zugriff, also im selben Augenblick
+  const uint32_t mask = 1u << PIN_CAL1 | 1u << PIN_CAL2;
+  if (on) GPIO.out_w1ts = mask; else GPIO.out_w1tc = mask;
+}
+static bool muxSet(int mux) {
+  muxReq = mux;
+  for (int i = 0; i < 100 && muxReq >= 0; i++) delay(1);
+  return muxReq < 0;
+}
+static bool setVersatz(int v) {
+  pendingVersatz = v;
+  for (int i = 0; i < 100 && pendingVersatz; i++) delay(1);
+  delay(20);                                      // Einschwingen und Leeren des Zwischenspeichers (32 Abtastungen)
+  return versatz == v;
+}
+
+static bool measureOffsets(bool cal, int channels, Offsets &o) {
+  o = {};
+  double sum[4] = {0}, sq[4] = {0};
+  double T = 1e6 / sampleRate();
+  if (cal) calBoth(false); else if (!muxSet(2)) return false;
+  if (!waitSamples(wr + VT_WIN + VT_MEAN + VT_BEFORE)) return false;
+  for (int e = 0; e < VT_EDGES; e++) {
+    bool up = !(e & 1);
+    uint32_t at;
+    if (cal) { at = wr; calBoth(up); }
+    else { if (!muxSet(up ? 3 : 2)) return false; at = muxAt; }
+    uint32_t w0 = at - VT_BEFORE;
+    if (!waitSamples(w0 + VT_WIN + VT_MEAN + VT_BEFORE)) return false;
+    double c0 = 0;
+    for (int c = 0; c < channels; c++) {
+      double a = ringMean(w0 - VT_MEAN, c), b = ringMean(w0 + VT_WIN, c), s = 0;
+      if (fabs(b - a) < 2000) return false;       // kein Sprung (2000 Zaehlwerte = 9 uV an der Bruecke)
+      for (uint32_t i = 0; i < VT_WIN; i++) s += b - ring[(w0 + i) & (RING - 1)].ch[c];
+      s /= b - a;
+      if (c == 0) c0 = s;
+      double off = (c0 - s) * T;
+      sum[c] += off; sq[c] += off * off;
+      o.step[c] += fabs(b - a) / VT_EDGES;
+    }
+  }
+  if (cal) calBoth(false); else if (!muxSet(0)) return false;
+  for (int c = 0; c < channels; c++) {
+    o.us[c] = sum[c] / VT_EDGES;
+    o.sd[c] = sqrt(fmax(0.0, sq[c] / VT_EDGES - o.us[c] * o.us[c]));
+  }
+  return true;
+}
+
+static void cmdVersatzTest(bool cal) {
+  int before = versatz;
+  Offsets zero, shifted;
+  int channels = cal ? 2 : 4;
+  bool ok = setVersatz(1) && measureOffsets(cal, channels, zero);
+  Serial.printf("versatztest quelle=%s rate_sps=%.1f kanten=%d\n", cal ? "kalibriersprung" : "pruefsignal", sampleRate(), VT_EDGES);
+  for (int v = 2; ok && v <= channels; v += 2) {
+    ok = setVersatz(v) && measureOffsets(cal, channels, shifted);
+    for (int c = 1; ok && c < v; c++) {
+      Serial.printf("  versatz=%d wandlerkanal=%d soll_us=%.3f ist_us=%.3f (ohne Versatz %.3f, Streuung %.3f) sprung_zu_kanal0=%.5f\n",
+                    v, c, phaseUs(c, v, osr), shifted.us[c] - zero.us[c], zero.us[c], shifted.sd[c], shifted.step[c] / shifted.step[0]);
+    }
+  }
+  calBoth(false);
+  if (!cal) muxSet(0);
+  setVersatz(before);
+  statsReset();                                   // die Registerzugriffe beim Umstellen nicht als Verspaetung stehen lassen
+  if (!ok) Serial.println(cal ? "  FEHLER: kein Sprung auf Kanal 1 und 2 (an J3 und J4 muss je ein Streifen oder 350 Ohm liegen)"
+                              : "  FEHLER: das Pruefsignal kommt nicht an");
+}
+
 static void cmdDump() {
   if (!capLen) { Serial.println("keine Aufnahme"); return; }
   double rate = (double)ADC_CLK_HZ / 2.0 / capOsr;      // Einstellungen der Aufnahme, nicht die aktuellen
@@ -633,11 +801,12 @@ static void cmdDump() {
   // late (ueber 1,5 Perioden) ist nur ein Hinweis; nicht einwandfrei ist die Aufnahme erst ab 2 Perioden (late2)
   bool good = capLate2 == 0 && capBad == 0 && !regFault && lost == 0;
   Serial.printf("# bulltrace_lite v2 rate_sps=%.1f osr=%d gain=%d pzgain=%d piezo_cf_nF=%.0f samples=%u pre=%u vbat_V=%.2f"
-                " rate_ist=%.1f verloren=%ld late=%u late2=%u rahmenfehler=%u register_fehler=%d fw=%s id=%s\n",
+                " versatz=%d versatz_us=%.3f rate_ist=%.1f verloren=%ld late=%u late2=%u rahmenfehler=%u register_fehler=%d fw=%s id=%s\n",
                 rate, (int)capOsr, GAIN_BRIDGE, (int)capGainPiezo, PIEZO_CF_NF, (unsigned)capLen, (unsigned)capPre, vbat(),
-                rateIst, lost, (unsigned)capLate, (unsigned)capLate2, (unsigned)capBad, (int)regFault, FW_VERSION, boardId());
+                (int)capVersatz, phaseUs(1, capVersatz, capOsr), rateIst, lost, (unsigned)capLate, (unsigned)capLate2, (unsigned)capBad, (int)regFault, FW_VERSION, boardId());
   if (!good) Serial.println("# WARNUNG: Aufnahme nicht einwandfrei (Abtastungen verloren, sehr spaet abgeholt oder fehlerhaft) - nicht auswerten");
   Serial.println("# t_us,kanal1_uV,kanal2_uV,bruecke_V,piezo_mV   (Rohwerte, Ruhepegel nicht abgezogen; Ladung in pC = -piezo_mV x piezo_cf_nF)");
+  if (capVersatz == 2) Serial.println("# versetzte Kanaele: kanal2 gehoert zu t_us + versatz_us, alle anderen Spalten zu t_us");
   for (uint32_t i = 0; i < capLen; i++) {
     const Sample &s = cap[i];
     Serial.printf("%.1f,%.2f,%.2f,%.4f,%.4f\n", ((double)i - capPre) * dt_us, s.ch[0] * lsb_uV(GAIN_BRIDGE),
@@ -646,7 +815,7 @@ static void cmdDump() {
   Serial.println("# ende");
 }
 
-static const char HELP[] = "Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, pzgain <n>, pzthr <mV>, arm, disarm, dump;"
+static const char HELP[] = "Befehle: status, selftest, cal 1|2, rate 15|31|62, versatz 1|2, versatztest [cal], thr <uV>, pzgain <n>, pzthr <mV>, arm, disarm, dump;"
                            " Fehlersuche: raw, reg, init, perf";
 
 // Zahl aus dem Argument lesen; false, wenn dort keine vollstaendige Zahl steht
@@ -686,6 +855,18 @@ static void handle(String line) {
       statsReset();
       cmdStatus();
     }
+  } else if (cmd == "versatz") {
+    if (!hasValue || (v != 1 && v != 2)) Serial.println("versatz 1 oder 2");
+    else if (busy) Serial.println(BUSY);
+    else { setVersatz((int)v); statsReset(); cmdStatus(); }
+  } else if (cmd == "versatztest") {
+#ifdef DRDY_EMULATION
+    Serial.println("im Zeittest nicht vorhanden (kein Wandler)");
+#else
+    if (arg.length() && arg != "cal") Serial.println("versatztest oder versatztest cal");
+    else if (busy) Serial.println(BUSY);
+    else cmdVersatzTest(arg == "cal");
+#endif
   } else if (cmd == "thr") {
     // Messbereich bei Verstaerkung 32: +/-37500 uV
     if (!hasValue || v < 5 || v > 30000) Serial.println("thr <uV>: 5 bis 30000");
@@ -745,8 +926,8 @@ static void handle(String line) {
         Serial.printf(" crc_soll=%04X\n", crc16(dbgBuf[f], 15));
       }
     } else if (cmd == "reg") {
-      Serial.printf("reg id=%04X status=%04X mode=%04X clock=%04X gain=%04X   (spi mode=%d hz=%d indelay=%d cspre=%d resetwait=%d)\n",
-                    dbgReg[0], dbgReg[1], dbgReg[2], dbgReg[3], dbgReg[4], SPI_MODE, SPI_HZ, spiInDelay, SPI_CSPRE, RESET_WAIT_MS);
+      Serial.printf("reg id=%04X status=%04X mode=%04X clock=%04X gain=%04X ch1_cfg=%04X   (spi mode=%d hz=%d indelay=%d cspre=%d resetwait=%d)\n",
+                    dbgReg[0], dbgReg[1], dbgReg[2], dbgReg[3], dbgReg[4], dbgReg[5], SPI_MODE, SPI_HZ, spiInDelay, SPI_CSPRE, RESET_WAIT_MS);
     } else {
       statsReset();
       cmdStatus();
