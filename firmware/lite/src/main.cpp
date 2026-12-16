@@ -13,7 +13,7 @@
 //   rate 15|31|62     Abtastrate in kSPS (15,6 / 31,25 / 62,5)
 //   thr <uV>          Ausloeseschwelle in Mikrovolt an der Bruecke (Standard 100)
 //   versatz 1|2       1 = alle Kanaele tasten gleichzeitig ab (Standard); 2 = Kanal 2 eine halbe Abtastperiode vor
-//                     Kanal 1. Haengen beide am selben Messstreifen (J3 und J4 verbunden, siehe lite/README.md),
+//                     Kanal 1. Haengen beide am selben Messstreifen (Umbau: lite/VERSETZTE-KANAELE.md),
 //                     ergeben sie zusammen die doppelte Abtastrate.
 //   versatztest       misst den Versatz zwischen den Kanaelen im Wandler mit dessen internem Pruefsignal
 //                     (geht ohne Messstreifen; auch fuer vier versetzte Kanaele)
@@ -24,7 +24,7 @@
 //   disarm            wieder entschaerfen
 //   dump              letzte Aufnahme noch einmal ausgeben
 //   raw               Fehlersuche: 8 Rahmen des Wandlers als Hex-Bytes (Status, 4 Kanaele, Pruefsumme)
-//   reg               Fehlersuche: Register ID, STATUS, MODE, CLOCK, GAIN lesen
+//   reg               Fehlersuche: Register ID, STATUS, MODE, CLOCK, GAIN, CH1_CFG lesen
 //   init              Fehlersuche: Wandler zuruecksetzen und neu einstellen
 //   perf              Fehlersuche: Zeitbedarf je Abtastung (Rahmen abholen, auswerten) und Verteilung der Abstaende
 //
@@ -89,7 +89,9 @@ static volatile int pendingVersatz = 0;           // Umschaltwunsch wie pendingO
 // Pruefsignal des Wandlers auf allen Kanaelen (Bits MUXn[1:0]): -1 = kein Wunsch, 0 = Eingaenge, 2 = positiv, 3 = negativ
 // Umgeschaltet wird ein Kanal je Abtastung, Kanal 0 zuerst.
 static volatile int muxReq = -1;
-static volatile uint32_t muxAt = 0;               // Nummer der Abtastung, mit deren Rahmen Kanal 0 umgeschaltet wurde
+static volatile uint32_t muxDone[4];              // Ende des Rahmens, der den Kanal umgeschaltet hat, in Prozessortakten
+// Nach dem Start und nach jeder Umstellung laesst der Aufnahme-Task so viele Abtastungen einschwingen
+static const uint32_t SETTLE = 32;
 
 // ---- Ringpuffer und Aufnahme ----
 struct Sample { int32_t ch[4]; };
@@ -234,20 +236,21 @@ static void frame(const uint8_t *tx, uint8_t *rx) {
   spi_device_polling_transmit(adc, &t);
 }
 
-// Rahmen mit lauter Nullen (NULL-Befehl) senden und die Antwort lesen - direkt an der SPI-Hardware, ohne den
-// Treiber. Der Treiber braucht je Rahmen etwa 15 us zusaetzlich zu den 7 us Uebertragung; damit waren 62,5 kSPS
-// (16 us je Abtastung) nicht zu halten. Voraussetzung: der Treiber hat vorher mindestens einen Rahmen gleicher
-// Laenge uebertragen (stellt Takt, Modus, CS und Bitzahl ein) und der Bus gehoert diesem Task.
+// Rahmen senden und die Antwort lesen - direkt an der SPI-Hardware, ohne den Treiber. Gesendet werden lauter Nullen
+// (NULL-Befehl) oder die ersten 8 Byte eines Registerbefehls (word0, word1). Der Treiber braucht je Rahmen etwa 15 us
+// zusaetzlich zu den 7 us Uebertragung; damit waren 62,5 kSPS (16 us je Abtastung) nicht zu halten. Voraussetzung: der
+// Treiber hat vorher mindestens einen Rahmen gleicher Laenge uebertragen (stellt Takt, Modus, CS und Bitzahl ein) und
+// der Bus gehoert diesem Task.
 // Ablauf wie im Treiber (hal/spi_ll.h): Merker loeschen, Sendedaten schreiben, Einstellungen uebernehmen, starten.
 #ifndef SPI_FAST
 #define SPI_FAST 1
 #endif
-static inline void frameFast(uint8_t *rx, uint32_t word0 = 0, uint32_t word1 = 0) {
+// Was der Aufnahme-Task je Abtastung aufruft, wird in ihn eingebettet und liegt so mit ihm im internen Speicher
+#define HOT static inline __attribute__((always_inline))
+HOT void frameFast(uint8_t *rx, uint32_t word0, uint32_t word1) {
   spi_dev_t *hw = &GPSPI2;
   hw->dma_int_clr.trans_done = 1;
-  // Sendedaten: lauter Nullen oder ein Registerbefehl in den ersten 8 Byte. Immer alles schreiben: die Empfangsdaten
-  // ueberschreiben den Puffer jedes Mal
-  hw->data_buf[0] = word0;
+  hw->data_buf[0] = word0;                        // immer alles schreiben: die Empfangsdaten ueberschreiben den Puffer
   hw->data_buf[1] = word1;
   for (int i = 2; i < (FRAME_BYTES + 3) / 4; i++) hw->data_buf[i] = 0;
   hw->cmd.update = 1;
@@ -259,12 +262,11 @@ static inline void frameFast(uint8_t *rx, uint32_t word0 = 0, uint32_t word1 = 0
   memcpy(rx, w, FRAME_BYTES);
 }
 
-[[maybe_unused]] static void writeReg(uint16_t addr, uint16_t value) {
-  uint8_t tx[FRAME_BYTES] = {0}, rx[FRAME_BYTES];
+// Schreibbefehl fuer ein Register an den Anfang eines Rahmens setzen
+static inline void putWreg(uint8_t *tx, uint16_t addr, uint16_t value) {
   uint16_t cmd = 0x6000 | (addr << 7);            // WREG: 011a aaaa annn nnnn, n = 0 -> ein Register
   tx[0] = cmd >> 8; tx[1] = cmd & 0xFF;
   tx[3] = value >> 8; tx[4] = value & 0xFF;
-  frame(tx, rx);
 }
 
 [[maybe_unused]] static uint16_t readReg(uint16_t addr) {
@@ -277,6 +279,23 @@ static inline void frameFast(uint8_t *rx, uint32_t word0 = 0, uint32_t word1 = 0
   return (rx[0] << 8) | rx[1];
 }
 
+// Register schreiben und zuruecklesen; stimmt es nicht, gilt der Wandler als gestoert (register_fehler)
+[[maybe_unused]] static void setReg(uint16_t addr, uint16_t value) {
+  uint8_t tx[FRAME_BYTES] = {0}, rx[FRAME_BYTES];
+  putWreg(tx, addr, value);
+  frame(tx, rx);
+  if (readReg(addr) != value) regFault = true;
+}
+
+// Den Rahmen einer Abtastung abholen; cmd: die ersten 8 Byte der Sendedaten, sonst Nullen
+HOT void fetchFrame(uint8_t *rx, const uint32_t cmd[2]) {
+  if (SPI_FAST) { frameFast(rx, cmd[0], cmd[1]); return; }
+  uint8_t tx[FRAME_BYTES] = {0};
+  memcpy(tx, cmd, 8);
+  frame(tx, rx);
+}
+static const uint32_t NO_CMD[2] = {0, 0};
+
 static inline int32_t word24(const uint8_t *p) {
   return ((int32_t)((uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8)) >> 8;
 }
@@ -284,6 +303,7 @@ static inline int32_t word24(const uint8_t *p) {
 // ---- Quelle der Abtastungen: der Wandler oder (Zeittest) selbst erzeugte Impulse ----
 // sourceBegin()  einmal beim Start, liefert false, wenn die Quelle nicht antwortet
 // sourceRate()   Abtastrate gemaess osr einstellen (nur aus dem Aufnahme-Task nach dem Start)
+// sourceFrame()  holt den Rahmen der Abtastung ab, auf die sourceWait() gewartet hat
 // sourceWait()   wartet, bis eine Abtastung abzuholen ist, und liefert den Rueckstand weiterer wartender
 //                Abtastungen; false, wenn 50 ms lang keine kommt (dann bedient der Task nur die Wuensche)
 // 50 ms in Prozessortakten bei 240 MHz; die laengste Abtastperiode ist 64 us
@@ -310,6 +330,8 @@ static uint32_t edgesTotal() {
 }
 
 static void sourceGain() { }
+
+HOT void sourceFrame(uint8_t *rx) { fetchFrame(rx, NO_CMD); }
 
 static void sourceRate() {
   rateUpdate();
@@ -354,31 +376,31 @@ static inline bool sourceWait(uint32_t &backlog) {
 // CHn_CFG: Phase in den Bits 15:6, Eingangswahl in den Bits 1:0 (Datenblatt, Tabelle 8-23)
 static uint16_t chCfg(int ch, int mux) { return (uint16_t)((phaseTicks(ch, versatz, osr) & 0x3FF) << 6 | mux); }
 
-// Den Rahmen einer Abtastung abholen und dabei einen Kanal auf das Pruefsignal (mux 2 oder 3) oder zurueck auf seinen
-// Eingang (0) schalten. Der Rahmen ist so lang wie jeder andere: ein laengerer, der alle vier Kanaele auf einmal
-// umschaltet, dauert 24 us und bringt bei 62,5 kSPS selbst die Reihenfolge durcheinander, die gemessen werden soll.
-static void frameMux(uint8_t *rx, int ch, int mux) {
-  uint8_t tx[8] = {0};
-  uint32_t w[2];
-  uint16_t cmd = 0x6000 | ((REG_CH0_CFG + 5 * ch) << 7), c = chCfg(ch, mux);
-  tx[0] = cmd >> 8; tx[1] = cmd & 0xFF;
-  tx[3] = c >> 8; tx[4] = c & 0xFF;
-  memcpy(w, tx, 8);
-  frameFast(rx, w[0], w[1]);
+// Liegt ein Wunsch in muxReq vor, schaltet der Rahmen nebenbei einen Kanal auf das Pruefsignal oder zurueck auf seinen
+// Eingang, je Abtastung den naechsten. Der Rahmen ist so lang wie jeder andere: ein laengerer, der alle vier Kanaele
+// auf einmal umschaltet, dauert 24 us und bringt bei 62,5 kSPS selbst die Reihenfolge durcheinander, die gemessen
+// werden soll. Die Antwort darauf steht im naechsten Rahmen an Stelle des Statusworts.
+HOT void sourceFrame(uint8_t *rx) {
+  static int ch = 0;
+  int mux = muxReq;
+  if (mux < 0) { fetchFrame(rx, NO_CMD); return; }
+  uint32_t cmd[2] = {0, 0};
+  putWreg((uint8_t *)cmd, REG_CH0_CFG + 5 * ch, chCfg(ch, mux));
+  portDISABLE_INTERRUPTS();                       // sonst verschiebt eine Unterbrechung den Zeitpunkt in muxDone um bis zu einige us
+  fetchFrame(rx, cmd);
+  muxDone[ch] = esp_cpu_get_cycle_count();
+  portENABLE_INTERRUPTS();
+  if (++ch == 4) { ch = 0; muxReq = -1; }
 }
 
+// Stellt mit der Rate auch die Phasen ein und legt alle Kanaele auf ihre Eingaenge
 static void sourceRate() {
   // CLOCK: alle vier Kanaele an, hochaufloesender Modus (PWR = 10b); OSR 128 = 000b, 256 = 001b, 64 = TBM-Bit
   uint16_t v = 0x0F02;
   if (osr == 256) v |= 1 << 2;
   if (osr == 64) v |= 1 << 5;
-  writeReg(REG_CLOCK, v);
-  if (readReg(REG_CLOCK) != v) regFault = true;
-  for (int ch = 0; ch < 4; ch++) {                // die Phase haengt an der Ueberabtastung: mit ihr neu setzen
-    uint16_t c = chCfg(ch, 0);
-    writeReg(REG_CH0_CFG + 5 * ch, c);
-    if (readReg(REG_CH0_CFG + 5 * ch) != c) regFault = true;
-  }
+  setReg(REG_CLOCK, v);
+  for (int ch = 0; ch < 4; ch++) setReg(REG_CH0_CFG + 5 * ch, chCfg(ch, 0));   // die Phase haengt an der Ueberabtastung
   rateUpdate();
 }
 
@@ -386,9 +408,7 @@ static void sourceRate() {
 static void sourceGain() {
   int code = 0;
   while ((1 << code) < gainPiezo) code++;
-  uint16_t v = 0x0055 | (code << 12);
-  writeReg(REG_GAIN, v);
-  if (readReg(REG_GAIN) != v) regFault = true;
+  setReg(REG_GAIN, 0x0055 | (code << 12));
 }
 
 static bool sourceBegin() {
@@ -400,8 +420,7 @@ static bool sourceBegin() {
   uint16_t id = readReg(REG_ID);
   // MODE wie nach dem Einschalten (0510h), aber RESET-Bit geloescht. Erscheint es spaeter wieder im Statuswort,
   // hat der Wandler neu gestartet und seine Einstellungen verloren.
-  writeReg(REG_MODE, 0x0110);
-  if (readReg(REG_MODE) != 0x0110) regFault = true;
+  setReg(REG_MODE, 0x0110);
   sourceRate();
   sourceGain();
   Serial.printf("# ADC-Kennung 0x%04X (erwartet 0x24xx fuer ADS131M04)%s\n", id,
@@ -421,7 +440,10 @@ static inline bool sourceWait(uint32_t &backlog) {
 #endif
 
 // ---- Aufnahme-Task: laeuft allein auf Kern 0 und holt jede Abtastung ab ----
-static void acqTask(void *) {
+// IRAM_ATTR: aus dem Flash ausgefuehrt, wartet die Schleife ab und zu auf nachgeladenen Code. Bei 62,5 kSPS kam dadurch,
+// je nach Lage des Codes im Flash, in bis zu 8 von 200 Aufnahmen eine Abtastung zu spaet; aus dem internen Speicher in
+// keiner von 500 (gemessen 16.12.2026).
+static void IRAM_ATTR acqTask(void *) {
   uint8_t tx[FRAME_BYTES] = {0}, rx[FRAME_BYTES];
   spi_device_acquire_bus(adc, portMAX_DELAY);
   frame(tx, rx);                                  // der Treiber stellt die SPI-Hardware fuer frameFast() ein
@@ -434,12 +456,7 @@ static void acqTask(void *) {
   bool triggered = false, wasArmed = false;
   // Ruhepegel von Kanal 0 und 3 als Festkomma (Zaehlwerte x 2048), Tiefpass ueber 2048 Abtastungen
   int64_t blAcc0 = 0, blAcc3 = 0;
-  // Nach dem Start und nach jedem Registerzugriff: einige Abtastungen einschwingen lassen, nicht bewerten,
-  // Ruhepegel neu setzen
-  const uint32_t SETTLE = 32;
-  uint32_t settle = SETTLE;
-  [[maybe_unused]] int muxCh = 0;                                  // naechster umzuschaltender Kanal
-  bool afterWrite = false;                        // der naechste Rahmen traegt statt des Statusworts eine Schreibantwort
+  uint32_t settle = SETTLE;                       // solange nicht bewerten, danach gilt der Ruhepegel neu
   for (;;) {
     if (pendingVersatz) { versatz = pendingVersatz; pendingVersatz = 0; sourceRate(); settle = SETTLE; }
     if (pendingOsr) { osr = pendingOsr; pendingOsr = 0; sourceRate(); settle = SETTLE; }
@@ -461,18 +478,7 @@ static void acqTask(void *) {
     uint32_t backlog = 0;
     if (!sourceWait(backlog)) { settle = SETTLE; continue; }   // keine Abtastung: oben weiter die Wuensche bedienen
     uint32_t c0 = esp_cpu_get_cycle_count();
-    bool statusWord = !afterWrite;
-    afterWrite = false;
-#ifndef DRDY_EMULATION
-    if (muxReq >= 0) {
-      if (muxCh == 0) muxAt = wr;
-      frameMux(rx, muxCh, muxReq);
-      afterWrite = true;
-      if (++muxCh == 4) { muxCh = 0; muxReq = -1; }
-    }
-    else
-#endif
-    if (SPI_FAST) frameFast(rx); else frame(tx, rx);
+    sourceFrame(rx);
     uint32_t c1 = esp_cpu_get_cycle_count();
     if (dbgReq == 1) { memcpy(dbgBuf[dbgN], rx, FRAME_BYTES); dbgN = dbgN + 1; if (dbgN >= DBG_FRAMES) dbgReq = 0; }
     int64_t now = esp_timer_get_time();
@@ -494,8 +500,7 @@ static void acqTask(void *) {
       // Beim Umstellen von Rate oder Versatz kann in einem Kanal ein Wert mehr aufgelaufen sein als in den anderen.
       // Er bliebe im Zwischenspeicher des Wandlers liegen (zwei Werte je Kanal, Datenblatt 8.5.1.9.1) und der Kanal
       // waere von da an um eine ganze Periode verschoben. Zwei zusaetzliche Rahmen leeren den Speicher.
-      // Schnell hintereinander: ueber den Treiber (20 us je Rahmen) kaeme bei 62,5 kSPS ebenso viel nach.
-      if (settle == SETTLE / 2 && SPI_FAST) { frameFast(rx); frameFast(rx); }
+      if (settle == SETTLE / 2) { fetchFrame(rx, NO_CMD); fetchFrame(rx, NO_CMD); }
       blAcc0 = (int64_t)s.ch[0] << 11;
       blAcc3 = (int64_t)s.ch[3] << 11;
       overB = overP = 0;
@@ -517,8 +522,9 @@ static void acqTask(void *) {
     if (crc16(rx, 15) != (uint16_t)(rx[15] << 8 | rx[16])) { statCrc = statCrc + 1; armBad++; }
     // Bits 3:0 des Statusworts: der Kanal hat einen neuen Wert. Bei versetzten Kanaelen fehlt eines davon, wenn der ESP32
     // eine Abtastung zu spaet abgeholt hat (gemessen 16.12.2026 bei 62,5 kSPS: ab etwa 16 us); der Wert dieses Kanals
-    // gehoert dann nicht an seine Stelle. Danach laufen die Kanaele von selbst wieder richtig.
-    else if (statusWord && (rx[0] != 0x01 || (versatz != 1 && (rx[1] & 0x0F) != 0x0F))) { statStatus = statStatus + 1; armBad++; }
+    // gehoert dann nicht an seine Stelle. Danach laufen die Kanaele von selbst wieder richtig. Ohne Versatz standen
+    // dabei immer alle vier Bits, dort sagt die Pruefung nichts.
+    else if (rx[0] != 0x01 || (versatz != 1 && (rx[1] & 0x0F) != 0x0F)) { statStatus = statStatus + 1; armBad++; }
 
     // Dehnung des Streifens hebt seinen Widerstand, SIG+ sinkt: Kanal 0 laeuft bei Druck immer ins Negative
     // (Schaltung, nicht Anschluss: der Streifen hat keine Polung). Nur diese Richtung loest aus.
@@ -586,28 +592,38 @@ static void acqTask(void *) {
 // ---- Hilfen fuer die Befehle ----
 struct Stats { double mean[4], rms[4]; };
 
-// Mittelwert und Streuung ueber n neue Abtastungen. Liefert false, wenn keine Abtastungen kommen.
-static bool measure(uint32_t n, Stats &st) {
-  st = {};
-  uint32_t start = wr, seen = wr;
-  uint32_t idleSince = millis();
-  while (wr - start < n) {
+// Wartet, bis der Schreibindex target erreicht. Liefert false, wenn 2 s lang keine Abtastungen kommen.
+static bool waitSamples(uint32_t target) {
+  uint32_t seen = wr, idleSince = millis();
+  while ((int32_t)(wr - target) < 0) {
     delay(1);
     if (wr != seen) { seen = wr; idleSince = millis(); }
-    else if (millis() - idleSince > 2000) {
-      Serial.println("FEHLER: es kommen keine Abtastungen (Wandler antwortet nicht bzw. im Zeittest fehlt die Drahtbruecke GPIO17 -> GPIO14)");
-      return false;
-    }
+    else if (millis() - idleSince > 2000) return false;
   }
+  return true;
+}
+
+// Mittelwert und Streuung der n Abtastungen ab Nummer from
+static void ringStats(uint32_t from, uint32_t n, Stats &st) {
   double sum[4] = {0}, sq[4] = {0};
   for (uint32_t i = 0; i < n; i++) {
-    const Sample &s = ring[(start + i) & (RING - 1)];
+    const Sample &s = ring[(from + i) & (RING - 1)];
     for (int c = 0; c < 4; c++) { sum[c] += s.ch[c]; sq[c] += (double)s.ch[c] * s.ch[c]; }
   }
   for (int c = 0; c < 4; c++) {
     st.mean[c] = sum[c] / n;
     st.rms[c] = sqrt(fmax(0.0, sq[c] / n - st.mean[c] * st.mean[c]));
   }
+}
+
+// Mittelwert und Streuung ueber n neue Abtastungen. Liefert false, wenn keine Abtastungen kommen.
+static bool measure(uint32_t n, Stats &st) {
+  uint32_t start = wr;
+  if (!waitSamples(start + n)) {
+    Serial.println("FEHLER: es kommen keine Abtastungen (Wandler antwortet nicht bzw. im Zeittest fehlt die Drahtbruecke GPIO17 -> GPIO14)");
+    return false;
+  }
+  ringStats(start, n, st);
   return true;
 }
 
@@ -698,25 +714,14 @@ static void cmdCal(int n) {
 // Abtastungen um den Sprung, wie viele Abtastperioden er nach dem Beginn des Fensters liegt. Das gilt genau und fuer
 // jede Lage des Sprungs zwischen zwei Abtastungen, weil das sinc3-Filter bei allen Vielfachen der Abtastrate
 // Nullstellen hat. Der Unterschied zwischen zwei Kanaelen ist ihr zeitlicher Abstand, unabhaengig von der Form des
-// Sprungs. Was schon ohne eingestellten Versatz da ist (beim Pruefsignal: die Kanaele werden im Abstand von einer
-// Abtastperiode nacheinander umgeschaltet; beim Kalibriersprung: ungleiche Eingangsfilter), misst der Durchgang mit versatz 1 und wird abgezogen.
+// Sprungs. Das Pruefsignal erreicht die Kanaele nacheinander, etwa im Abstand einer Abtastperiode. Nur etwa: wann der
+// Rahmen mit dem Schreibbefehl endet, schwankt. Gerechnet wird deshalb mit den wirklichen Zeitpunkten (muxDone). Was
+// dann ohne eingestellten Versatz noch uebrig ist (beim Kalibriersprung: ungleiche Eingangsfilter), misst der Durchgang
+// mit versatz 1 und wird abgezogen.
 static const int VT_EDGES = 32;
 static const uint32_t VT_BEFORE = 8, VT_WIN = 40, VT_MEAN = 256;
 struct Offsets { double us[4], sd[4], step[4]; };
 
-static bool waitSamples(uint32_t target) {
-  uint32_t t0 = millis();
-  while ((int32_t)(wr - target) < 0) {
-    if (millis() - t0 > 1000) return false;
-    delay(1);
-  }
-  return true;
-}
-static double ringMean(uint32_t from, int c) {
-  double s = 0;
-  for (uint32_t i = 0; i < VT_MEAN; i++) s += ring[(from + i) & (RING - 1)].ch[c];
-  return s / VT_MEAN;
-}
 static void calBoth(bool on) {                    // beide Transistoren mit einem Zugriff, also im selben Augenblick
   const uint32_t mask = 1u << PIN_CAL1 | 1u << PIN_CAL2;
   if (on) GPIO.out_w1ts = mask; else GPIO.out_w1tc = mask;
@@ -729,36 +734,34 @@ static bool muxSet(int mux) {
 static bool setVersatz(int v) {
   pendingVersatz = v;
   for (int i = 0; i < 100 && pendingVersatz; i++) delay(1);
-  delay(20);                                      // Einschwingen und Leeren des Zwischenspeichers (32 Abtastungen)
-  return versatz == v;
+  return waitSamples(wr + SETTLE + 1) && versatz == v;
 }
 
 static bool measureOffsets(bool cal, int channels, Offsets &o) {
   o = {};
   double sum[4] = {0}, sq[4] = {0};
   double T = 1e6 / sampleRate();
-  if (cal) calBoth(false); else if (!muxSet(2)) return false;
-  if (!waitSamples(wr + VT_WIN + VT_MEAN + VT_BEFORE)) return false;
+  auto step = [cal](bool up) { if (cal) { calBoth(up); return true; } return muxSet(up ? 3 : 2); };
+  if (!step(false) || !waitSamples(wr + VT_WIN + VT_MEAN + VT_BEFORE)) return false;
   for (int e = 0; e < VT_EDGES; e++) {
-    bool up = !(e & 1);
-    uint32_t at;
-    if (cal) { at = wr; calBoth(up); }
-    else { if (!muxSet(up ? 3 : 2)) return false; at = muxAt; }
-    uint32_t w0 = at - VT_BEFORE;
-    if (!waitSamples(w0 + VT_WIN + VT_MEAN + VT_BEFORE)) return false;
+    uint32_t w0 = wr - VT_BEFORE;                 // der Sprung folgt sofort und liegt mitten im Fenster
+    if (!step(!(e & 1)) || !waitSamples(w0 + VT_WIN + VT_MEAN + VT_BEFORE)) return false;
+    Stats before, after;
+    ringStats(w0 - VT_MEAN, VT_MEAN, before);
+    ringStats(w0 + VT_WIN, VT_MEAN, after);
     double c0 = 0;
     for (int c = 0; c < channels; c++) {
-      double a = ringMean(w0 - VT_MEAN, c), b = ringMean(w0 + VT_WIN, c), s = 0;
+      double a = before.mean[c], b = after.mean[c], s = 0;
       if (fabs(b - a) < 2000) return false;       // kein Sprung (2000 Zaehlwerte = 9 uV an der Bruecke)
       for (uint32_t i = 0; i < VT_WIN; i++) s += b - ring[(w0 + i) & (RING - 1)].ch[c];
       s /= b - a;
       if (c == 0) c0 = s;
       double off = (c0 - s) * T;
+      if (!cal) off += (int32_t)(muxDone[c] - muxDone[0]) / (double)getCpuFrequencyMhz();
       sum[c] += off; sq[c] += off * off;
       o.step[c] += fabs(b - a) / VT_EDGES;
     }
   }
-  if (cal) calBoth(false); else if (!muxSet(0)) return false;
   for (int c = 0; c < channels; c++) {
     o.us[c] = sum[c] / VT_EDGES;
     o.sd[c] = sqrt(fmax(0.0, sq[c] / VT_EDGES - o.us[c] * o.us[c]));
@@ -782,7 +785,7 @@ static void cmdVersatzTest(bool cal) {
   calBoth(false);
   if (!cal) muxSet(0);
   setVersatz(before);
-  statsReset();                                   // die Registerzugriffe beim Umstellen nicht als Verspaetung stehen lassen
+  statsReset();                                   // Registerzugriffe nicht als Verspaetung oder Statusfehler stehen lassen
   if (!ok) Serial.println(cal ? "  FEHLER: kein Sprung auf Kanal 1 und 2 (an J3 und J4 muss je ein Streifen oder 350 Ohm liegen)"
                               : "  FEHLER: das Pruefsignal kommt nicht an");
 }
@@ -838,6 +841,7 @@ static void handle(String line) {
   double v = 0;
   bool hasValue = parseNumber(arg, v);
   bool busy = armed;
+  [[maybe_unused]] const char *NO_ADC = "im Zeittest nicht vorhanden (kein Wandler)";
   const char *BUSY = "nicht moeglich, solange scharf (erst 'disarm')";
 
   if (cmd == "status" && !arg.length()) cmdStatus();
@@ -861,12 +865,11 @@ static void handle(String line) {
     else { setVersatz((int)v); statsReset(); cmdStatus(); }
   } else if (cmd == "versatztest") {
 #ifdef DRDY_EMULATION
-    Serial.println("im Zeittest nicht vorhanden (kein Wandler)");
-#else
+    Serial.println(NO_ADC); return;
+#endif
     if (arg.length() && arg != "cal") Serial.println("versatztest oder versatztest cal");
     else if (busy) Serial.println(BUSY);
     else cmdVersatzTest(arg == "cal");
-#endif
   } else if (cmd == "thr") {
     // Messbereich bei Verstaerkung 32: +/-37500 uV
     if (!hasValue || v < 5 || v > 30000) Serial.println("thr <uV>: 5 bis 30000");
@@ -909,7 +912,7 @@ static void handle(String line) {
   else if ((cmd == "raw" || cmd == "reg" || cmd == "init") && !arg.length()) {
     if (busy) { Serial.println(BUSY); return; }
 #ifdef DRDY_EMULATION
-    if (cmd != "raw") { Serial.println("im Zeittest nicht vorhanden (kein Wandler)"); return; }
+    if (cmd != "raw") { Serial.println(NO_ADC); return; }
 #endif
     dbgN = 0;
     dbgReq = cmd == "raw" ? 1 : cmd == "reg" ? 2 : 3;
