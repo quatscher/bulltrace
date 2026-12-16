@@ -212,6 +212,18 @@ const alone = BT.analyse(loose, gun), odd = shifted(0, 1, 0);
 odd.header.versatz_us = -5;
 check('versetzte Kanäle: ohne Verbindung zu J4 zählt nur Kanal 1', alone.n === 2500 && alone.rate_sps === 31250 && alone.k1.clear && !alone.k2.connected && /J3 und J4 sind nicht verbunden/.test(alone.reasons.join('|')) &&
   /passt nicht zur Abtastrate/.test(reasonsOf(odd)) && BT.analyse(odd, gun).n === 2500, alone.reasons.join('|') + ' / ' + reasonsOf(odd));
+const hum = shifted(0, 1, 0), flat = shifted(0, 0, 0);
+hum.k2_uV.forEach((_, i) => { hum.k2_uV[i] = -2000 + 1000 * Math.sin(2 * Math.PI * 50 * hum.t_us[i] / 1e6); });
+flat.k2_uV.forEach((_, i) => { flat.k2_uV[i] += (i * 7 % 11 - 5) * 3; });
+const humA = BT.analyse(hum, gun), only1 = BT.analyse({ ...hum, header: { rate_sps: 31250, samples: hum.t_us.length } }, gun);
+check('versetzte Kanäle: gestörter Kanal 2 verdirbt die Lesung nicht und wird gemeldet', !humA.ok && humA.k1.clear && humA.k1.peak === only1.k1.peak && humA.n === 2500 &&
+  /^Versetzte Kanäle: Kanal 2 rauscht viel stärker als Kanal 1 \(72\d statt 1\d µV\)/.test(humA.reasons.join('|')), humA.reasons.join('|') + humA.k1.peak);
+check('versetzte Kanäle: ruhiger Kanal 2 ohne Signal wird gemeldet', /Das Signal von Kanal 2 weicht um −(9\d|10\d) % von Kanal 1 ab/.test(reasonsOf(flat)), reasonsOf(flat));
+const both62 = reference(62500, 20261204), full125 = reference(125000, 20261204);
+both62.header.versatz = 2; both62.header.versatz_us = -8;
+for (let i = 0; i < both62.t_us.length; i++) { both62.k1_uV[i] = full125.k1_uV[2 * i]; both62.k2_uV[i] = i ? full125.k1_uV[2 * i - 1] : full125.k1_uV[0]; }
+const m125 = BT.analyse(both62, gun);
+check('versetzte Kanäle: 2 × 62,5 kSPS, 25 Werte je Seite', m125.ok && m125.rate_sps === 125000 && near(m125.k1.fit.span_us, 200, 1e-9) && near(m125.k1.peak, BT.analyse(full125, gun).k1.peak, 1.5), [m125.k1.fit.span_us, m125.k1.peak, BT.analyse(full125, gun).k1.peak, m125.reasons.join('|')]);
 check('ohne Versatz bleibt alles, wie es war', (() => { const x = reference(31250, 20261204), y = reference(31250, 20261204); y.header.versatz = 1; y.header.versatz_us = 0;
   const p = BT.analyse(x, gun), q = BT.analyse(y, gun); return p.k1.peak === q.k1.peak && p.n === q.n && q.notes.length === 0 && q.k2.connected; })());
 

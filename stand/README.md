@@ -145,7 +145,8 @@ Zickzack. Einen eigenen Kanal 2 gibt es dann nicht. Die Dateien enthalten weiter
 
 Bei jedem Schuss vergleicht das Programm die beiden Kanäle und meldet, wenn Kanal 2 um mehr als eine halbe
 Abtastperiode neben dem eingestellten Versatz liegt oder sein Signal um mehr als 5 % abweicht, jeweils nur, wenn das
-deutlich über dem Rauschen liegt. Ist Kanal 2 nicht angeschlossen, wird nur Kanal 1 ausgewertet, mit einem Hinweis.
+deutlich über dem Rauschen liegt. Ist Kanal 2 nicht angeschlossen oder rauscht er vor dem Schuss mehr als doppelt so
+stark wie Kanal 1, wird nur Kanal 1 ausgewertet, mit einem Hinweis.
 Geprüft ist das mit gerechneten Aufnahmen, noch nicht mit einem Streifen.
 
 ## Ladung

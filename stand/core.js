@@ -208,7 +208,7 @@
   // ihre Lage gegen i0, das Polynom ueber x, halbe Breite der benutzten Werte) oder null, wenn die Werte dafuer
   // nicht in der Aufnahme liegen: dann gibt es keine Lesung, auch keine ersatzweise.
   function fitPeak(v, rate, i0) {
-    var q = FIT_US * 1e-6 * rate, n = Math.floor(q), m = FIT_DEGREE + 1, r, c, k;
+    var q = FIT_US * rate / 1e6, n = Math.floor(q), m = FIT_DEGREE + 1, r, c, k;
     if (!(n >= 1) || 2 * n + 1 < m || i0 - n < 0 || i0 + n >= v.length) return null;
     var s = [], b = [], a = [], coef = [];
     for (k = 0; k <= 2 * FIT_DEGREE; k++) s.push(0);
@@ -346,8 +346,11 @@
     x.k2_uV = null;
     var T = 1e6 / x.rate, off = hd.versatz_us, baseEnd = baseEndOf(c.t_us);
     var b1 = median(c.k1_uV, 0, baseEnd), b2 = median(c.k2_uV, 0, baseEnd);
+    var noise = function (a) { return rms(a, 0, baseEnd, mean(a, 0, baseEnd)); };
     if (!(n > 4) || !(Math.abs(off + T / 2) < 0.01 * T)) x.reason = t('an.shiftUnknown');
     else if (atRail(b2)) x.reason = t('an.shiftOpen');
+    // Ab der 1,7-fachen Streuung macht Kanal 2 die gemeinsame Kurve schlechter als Kanal 1 allein
+    else if (noise(c.k2_uV) > 2 * noise(c.k1_uV)) x.reason = t('an.shiftNoisy', { n: fmt(noise(c.k2_uV), 0), n1: fmt(noise(c.k1_uV), 0) });
     if (x.reason) return x;
     // abwechselnd ein Wert von Kanal 2 und einer von Kanal 1
     function interleave(shifted, a) {
@@ -371,17 +374,20 @@
   // Verglichen werden beide Kurven geglaettet: aus Einzelwerten waere die Steigung so verrauscht, dass die Rechnung
   // einen Zeitfehler viel zu klein angibt. Geglaettete Nachbarwerte sind nicht unabhaengig; die Streuungen sind
   // deshalb um die Wurzel aus der Breite des Mittels groesser, als die Ausgleichsrechnung allein ergibt.
+  // Steht in keinem der beiden Kanaele ein klares Signal, gibt es nichts zu vergleichen: null.
   function compareShifted(c) {
     var rate = c.header.rate_sps, T = 1e6 / rate, baseEnd = baseEndOf(c.t_us), width = 2 * smoothHalf(rate) + 1;
-    var a = smooth(channelStats(c.k1_uV, -1, baseEnd).signal, rate), b = smooth(channelStats(c.k2_uV, -1, baseEnd).signal, rate);
+    var st1 = channelStats(c.k1_uV, -1, baseEnd), st2 = channelStats(c.k2_uV, -1, baseEnd);
+    var a = smooth(st1.signal, rate), b = smooth(st2.signal, rate), seen = false;
     var mm = 0, md = 0, dd = 0, my = 0, dy = 0, yy = 0, n = 0;
     for (var i = 2; i < a.length - 1; i++) {
       if (c.t_us[i] < -300 || c.t_us[i] > 1000) continue;
       var m = (9 * (a[i - 1] + a[i]) - a[i - 2] - a[i + 1]) / 16, d = (a[i] - a[i - 1]) / T, y = b[i];
+      if (a[i] > 5 * st1.noise || y > 5 * st2.noise) seen = true;
       mm += m * m; md += m * d; dd += d * d; my += m * y; dy += d * y; yy += y * y; n++;
     }
     var det = mm * dd - md * md;
-    if (n < 8 || !(det > 0)) return null;
+    if (!seen || n < 8 || !(det > 0)) return null;
     var g = (my * dd - dy * md) / det, s = (dy * mm - my * md) / det;
     var v = Math.max(0, yy - g * my - s * dy) / (n - 2) * width;
     return { gain: g, gainSd: Math.sqrt(v * dd / det), time_us: s, timeSd_us: Math.sqrt(v * mm / det) };
@@ -455,7 +461,8 @@
     if (x.merged && k1.connected) notes.push(t('an.shifted', { rate: fmtKsps(rate) }));
     // Beanstandet wird nur, was deutlich ueber der Streuung des Vergleichs liegt: eine Abweichung um mehr als eine halbe
     // Abtastperiode (die Werte von Kanal 2 gehoeren dann in eine andere Luecke) oder um mehr als 5 % in der Hoehe
-    var shift = x.merged && k1.connected && k1.clear ? compareShifted(c) : null;
+    // Auch wenn die gemeinsame Kurve keine Spitze zeigt: ein Kanal 2 ohne Signal kann sie verdecken
+    var shift = x.merged && k1.connected ? compareShifted(c) : null;
     if (shift) {
       var off = function (v, limit, sd) { return Math.abs(v) > Math.max(limit, 4 * sd); };
       if (off(shift.time_us, 1e6 / rate, shift.timeSd_us)) reasons.push(t('an.shiftTime', { us: fmt(shift.time_us, 0) }));   // rate ist schon die doppelte
