@@ -184,10 +184,10 @@ dev.write('arm'); dev.fire();
 check('62 kSPS: 5000 Abtastungen', ev.captures[1].t_us.length === 5000 && ev.captures[1].header.rate_sps === 62500, ev.captures[1].t_us.length);
 
 // ---- versetzte Kanaele: zwei Aufnahmen desselben Streifens ergeben eine mit doppelter Rate ----
-// aus der Vergleichsaufnahme mit doppelter Rate: ihre ungeraden Werte sind Kanal 2 (eine halbe Periode frueher)
-function shifted(rate, offset2, gain2, slip) {
-  const full = reference(2 * rate, 20261204), n = full.t_us.length / 2, at = i => full.k1_uV[Math.min(2 * n - 1, Math.max(0, i))];
-  const cap = { header: { rate_sps: rate, samples: n, versatz: 2, versatz_us: -5e5 / rate } };
+// 31,25 kSPS, aus der Vergleichsaufnahme mit doppelter Rate: ihre ungeraden Werte sind Kanal 2 (eine halbe Periode frueher)
+function shifted(offset2, gain2, slip) {
+  const full = reference(62500, 20261204), n = full.t_us.length / 2, at = i => full.k1_uV[Math.min(2 * n - 1, Math.max(0, i))];
+  const cap = { header: { rate_sps: 31250, samples: n, versatz: 2, versatz_us: -16 } };
   for (const k of ['t_us', 'k1_uV', 'k2_uV', 'exc_V', 'pz_mV']) cap[k] = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     cap.t_us[i] = full.t_us[2 * i]; cap.k1_uV[i] = at(2 * i); cap.exc_V[i] = full.exc_V[2 * i]; cap.pz_mV[i] = full.pz_mV[2 * i];
@@ -195,33 +195,25 @@ function shifted(rate, offset2, gain2, slip) {
   }
   return cap;
 }
-const barrel = { k: 2.1, E: 205000, nu: 0.29, bore_mm: 7.82, outer_mm: 30, inner_mm: 12, case_wall_mm: 0.5 };
-const full62 = BT.analyse(reference(62500, 20261204), barrel), two = BT.analyse(shifted(31250, 180, 1, 0), barrel);
+const full62 = BT.analyse(reference(62500, 20261204), gun), two = BT.analyse(shifted(180, 1, 0), gun);
 check('versetzte Kanäle: eine Kurve mit doppelter Rate', two.ok && two.n === 5000 && two.rate_sps === 62500 && near(two.t_ms[1] - two.t_ms[0], 0.016, 1e-9) &&
   !two.k2.connected && two.k2.clear === false && /^Kanal 1 und 2 sind versetzt abgetastet und zu einer Kurve mit 62,5 kSPS zusammengesetzt$/.test(two.notes.join('|')),
   [two.n, two.rate_sps, two.reasons.join('|'), two.notes.join('|')]);
 check('versetzte Kanäle: dieselbe Lesung wie eine Aufnahme mit doppelter Rate, trotz anderem Ruhepegel', near(two.k1.peak, full62.k1.peak, 1.5) && near(two.k1.tPeak_ms, full62.k1.tPeak_ms, 1e-9) &&
   near(two.k1.rise_ms, full62.k1.rise_ms, 0.002) && near(two.k1.width_ms, full62.k1.width_ms, 0.004), [two.k1.peak, full62.k1.peak, two.k1.tPeak_ms, full62.k1.tPeak_ms]);
 check('versetzte Kanäle: Vergleich der Kanäle', two.shift && near(two.shift.gain, 1, 0.03) && Math.abs(two.shift.time_us) < 8 && full62.shift === null, JSON.stringify(two.shift));
-const reasonsOf = cap => BT.analyse(cap, barrel).reasons.join('|');
-check('versetzte Kanäle: um eine Periode verrutscht wird gemeldet', /^Versetzte Kanäle: Kanal 2 liegt −?\d+ µs neben dem eingestellten Versatz$/.test(reasonsOf(shifted(31250, 0, 1, 1))) &&
-  /neben dem eingestellten Versatz/.test(reasonsOf(shifted(31250, 0, 1, -1))), reasonsOf(shifted(31250, 0, 1, 1)) + ' / ' + reasonsOf(shifted(31250, 0, 1, -1)));
-check('versetzte Kanäle: verschieden starkes Signal wird gemeldet', /^Versetzte Kanäle: Das Signal von Kanal 2 weicht um −2\d % von Kanal 1 ab/.test(reasonsOf(shifted(31250, 0, 0.75, 0))), reasonsOf(shifted(31250, 0, 0.75, 0)));
-const loose = shifted(31250, 0, 1, 0);
+const reasonsOf = cap => BT.analyse(cap, gun).reasons.join('|');
+const slips = [1, -1].map(slip => reasonsOf(shifted(0, 1, slip))), weak = reasonsOf(shifted(0, 0.75, 0));
+check('versetzte Kanäle: um eine Periode verrutscht wird gemeldet', slips.every(r => /^Versetzte Kanäle: Kanal 2 liegt −?\d+ µs neben dem eingestellten Versatz$/.test(r)), slips.join(' / '));
+check('versetzte Kanäle: verschieden starkes Signal wird gemeldet', /^Versetzte Kanäle: Das Signal von Kanal 2 weicht um −2\d % von Kanal 1 ab/.test(weak), weak);
+const loose = shifted(0, 1, 0);
 loose.k2_uV.fill(-37500);
-const alone = BT.analyse(loose, barrel), odd = shifted(31250, 0, 1, 0);
+const alone = BT.analyse(loose, gun), odd = shifted(0, 1, 0);
 odd.header.versatz_us = -5;
 check('versetzte Kanäle: ohne Verbindung zu J4 zählt nur Kanal 1', alone.n === 2500 && alone.rate_sps === 31250 && alone.k1.clear && !alone.k2.connected && /J3 und J4 sind nicht verbunden/.test(alone.reasons.join('|')) &&
-  /passt nicht zur Abtastrate/.test(reasonsOf(odd)) && BT.analyse(odd, barrel).n === 2500, alone.reasons.join('|') + ' / ' + reasonsOf(odd));
+  /passt nicht zur Abtastrate/.test(reasonsOf(odd)) && BT.analyse(odd, gun).n === 2500, alone.reasons.join('|') + ' / ' + reasonsOf(odd));
 check('ohne Versatz bleibt alles, wie es war', (() => { const x = reference(31250, 20261204), y = reference(31250, 20261204); y.header.versatz = 1; y.header.versatz_us = 0;
-  const p = BT.analyse(x, barrel), q = BT.analyse(y, barrel); return p.k1.peak === q.k1.peak && p.n === q.n && q.notes.length === 0 && q.k2.connected; })());
-dev.write('rate 31'); dev.write('versatz 2');
-check('nachgebildetes Gerät: Versatz im Zustand', ev.status[ev.status.length - 1].versatz === 2 && ev.status[0].versatz === 1, JSON.stringify(ev.status[ev.status.length - 1]));
-dev.write('arm'); dev.fire();
-const twoDemo = BT.analyse(ev.captures.pop(), {});
-check('nachgebildetes Gerät: versetzte Aufnahme ist sauber', twoDemo.ok && twoDemo.n === 5000 && Math.abs(twoDemo.shift.time_us) < 4 && near(twoDemo.shift.gain, 1, 0.02), twoDemo.reasons.join('|') + JSON.stringify(twoDemo.shift));
-dev.write('versatz 1'); dev.write('rate 62');
-ev.status.length = 2;
+  const p = BT.analyse(x, gun), q = BT.analyse(y, gun); return p.k1.peak === q.k1.peak && p.n === q.n && q.notes.length === 0 && q.k2.connected; })());
 
 // ---- abgelehnte Werte: das Geraet nennt den erlaubten Bereich, das Programm sagt es dem Nutzer ----
 ev.notice.length = 0;
@@ -237,6 +229,14 @@ parser.reset();
 dev.write('status');
 check('nach dem Zurücksetzen wird wieder normal gedeutet', !parser.capturing() && ev.status.length === 4 && ev.captures.length === 2, ev.status.length);
 
+// ---- nachgebildetes Geraet mit versetzten Kanaelen ----
+dev.write('rate 31'); dev.write('versatz 2');
+check('nachgebildetes Gerät: Versatz im Zustand', ev.status[ev.status.length - 1].versatz === 2 && ev.status[0].versatz === 1, JSON.stringify(ev.status[ev.status.length - 1]));
+dev.write('arm'); dev.fire();
+const twoDemo = BT.analyse(ev.captures[2], {});
+check('nachgebildetes Gerät: versetzte Aufnahme ist sauber', twoDemo.ok && twoDemo.n === 5000 && Math.abs(twoDemo.shift.time_us) < 4 && near(twoDemo.shift.gain, 1, 0.02), twoDemo.reasons.join('|') + JSON.stringify(twoDemo.shift));
+dev.write('versatz 1');
+
 // ---- Datei schreiben und wieder lesen ----
 const meta = { schuss: 3, zeit: '2026-11-28T10:15:02', bezeichnung: 'N135 44,0 gr; "Test"', v0_mps: 812.5, notiz: 'Zeile\nzwei' };
 const fileText = BT.captureFileText(c.raw, meta);
@@ -249,6 +249,7 @@ check('Datei: erste Zeile bleibt die Kopfzeile des Geräts', fileText.split('\n'
 check('Dateiname', BT.fileName(7) === 'schuss_007.csv' && BT.fileName(123) === 'schuss_123.csv', BT.fileName(7));
 const table = BT.sessionTableCsv([{ schuss: 1, zeit: 'x', bezeichnung: 'a,b "c"', v0_mps: 800, spitze_uV: NaN, hinweise: '', waffe: 'T3' }]);
 check('Tabelle', table.split('\n')[0].split(',').length === 23 && table.split('\n')[1] === '1,x,"a,b ""c""",800' + ','.repeat(18) + 'T3,', table.split('\n')[1]);
+check('Abtastrate in kSPS', [31250, 62500, 125000].map(BT.fmtKsps).join() === '31,25,62,5,125', [31250, 62500, 125000].map(BT.fmtKsps).join());
 check('Zahlenformat', BT.fmt(1234.56, 1) === '1234,6' && BT.fmt(-0.5, 2) === '−0,50' && BT.fmt(NaN, 1) === '–');
 
 // ---- Offline-Liste in sw.js: alles, was index.html und style.css laden ----

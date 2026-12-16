@@ -741,7 +741,7 @@
     if (st) {
       // ein Feld, in dem gerade jemand tippt, ueberschreibt die regelmaessige Abfrage nicht
       const fill = (id, text) => { if (document.activeElement !== $(id)) $(id).value = text; };
-      $('fRate').textContent = (st.versatz === 2 ? '2 × ' : '') + fmt(st.rate_sps / 1000, st.rate_sps % 1000 ? 2 : 1) + ' kSPS';
+      $('fRate').textContent = (st.versatz === 2 ? '2 × ' : '') + BT.fmtKsps(st.rate_sps) + ' kSPS';
       $('fVbat').textContent = fmt(st.vbat_V, 2) + ' V';
       $('fThr').textContent = fmt(st.threshold_uV, 0) + ' µV';
       $('fBoard').textContent = st.id || '–';

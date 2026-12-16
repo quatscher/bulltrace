@@ -325,49 +325,66 @@
     return st;
   }
 
-  // ---- Versetzte Kanaele (Kopfzeile versatz=2) ----
-  // Kanal 1 und 2 haengen am selben Messstreifen, Kanal 2 ist versatz_us (minus eine halbe Abtastperiode) neben t_us
-  // abgetastet. Beide zusammen ergeben eine Kurve mit der doppelten Abtastrate. Jeder Kanal hat seinen eigenen
-  // Ruhepegel (Bruecke und Wandler), die Werte von Kanal 2 werden auf den von Kanal 1 gesetzt; sonst laege die Kurve
-  // im Zickzack. Die Verstaerkungen weichen laut Datenblatt um etwa 0,1 % ab, das bleibt stehen.
-  // Liefert {capture, rate, reason}: capture ist null, wenn nichts zusammenzusetzen ist, reason nennt dann den Grund.
-  function mergeShifted(c, baseEnd) {
-    var hd = c.header, n = c.t_us.length, T = 1e6 / hd.rate_sps, off = hd.versatz_us;
-    if (!(n > 4) || !(Math.abs(off + T / 2) < 0.01 * T)) return { capture: null, reason: t('an.shiftUnknown') };
-    var b1 = median(c.k1_uV, 0, baseEnd), b2 = median(c.k2_uV, 0, baseEnd);
-    if (atRail(b2)) return { capture: null, reason: t('an.shiftOpen') };
-    var m = { header: hd, warning: c.warning };
-    ['t_us', 'k1_uV', 'exc_V', 'pz_mV'].forEach(function (k) { m[k] = new Float64Array(2 * n); });
-    // Brueckenspannung und Piezokanal gibt es nur zu t_us: dazwischen das Mittel der Nachbarn
-    function between(a, i) { return i > 0 ? (a[i - 1] + a[i]) / 2 : a[0]; }
-    for (var i = 0; i < n; i++) {
-      m.t_us[2 * i] = c.t_us[i] + off;          m.t_us[2 * i + 1] = c.t_us[i];
-      m.k1_uV[2 * i] = c.k2_uV[i] - b2 + b1;    m.k1_uV[2 * i + 1] = c.k1_uV[i];
-      m.exc_V[2 * i] = between(c.exc_V, i);     m.exc_V[2 * i + 1] = c.exc_V[i];
-      m.pz_mV[2 * i] = between(c.pz_mV, i);     m.pz_mV[2 * i + 1] = c.pz_mV[i];
-    }
-    return { capture: m, rate: 2 * hd.rate_sps, reason: null };
+  // Zahl der Abtastungen im Vorlauf: alles bis 1 ms vor der Ausloesung, bei sehr kurzem Vorlauf das erste Zehntel
+  function baseEndOf(t_us) {
+    var end = 0;
+    while (end < t_us.length && t_us[end] < BASE_END_US) end++;
+    return end < 16 ? Math.max(1, Math.floor(t_us.length / 10)) : end;
   }
-  // Passen die beiden Kanaele zusammen? Kanal 2 wird mit der Kurve von Kanal 1 verglichen, zwischen dessen Werten
+  // Was ausgewertet wird: je Eingang eine Kurve auf gemeinsamer Zeitachse, dazu ihre Abtastrate. Meist ist das die
+  // Aufnahme selbst. Versetzte Kanaele (Kopfzeile versatz=2) werden hier zusammengesetzt: Kanal 1 und 2 haengen am
+  // selben Messstreifen, Kanal 2 ist versatz_us (minus eine halbe Abtastperiode) neben t_us abgetastet; beide
+  // zusammen ergeben eine Kurve mit der doppelten Abtastrate, einen eigenen Kanal 2 gibt es dann nicht (k2_uV null).
+  // Jeder Kanal hat seinen eigenen Ruhepegel (Bruecke und Wandler), die Werte von Kanal 2 werden auf den von Kanal 1
+  // gesetzt; sonst laege die Kurve im Zickzack. Die Verstaerkungen weichen um einige Promille ab, das bleibt stehen.
+  // reason nennt den Grund, wenn sich nichts zusammensetzen laesst; dann zaehlt nur Kanal 1.
+  function curvesOf(c) {
+    var hd = c.header || {}, n = c.t_us.length;
+    var x = { t_us: c.t_us, k1_uV: c.k1_uV, k2_uV: c.k2_uV, exc_V: c.exc_V, pz_mV: c.pz_mV, merged: false, reason: null,
+              rate: hd.rate_sps > 0 ? hd.rate_sps : n > 1 ? 1e6 / (c.t_us[1] - c.t_us[0]) : RATES[1].sps };
+    if (hd.versatz !== 2) return x;
+    x.k2_uV = null;
+    var T = 1e6 / x.rate, off = hd.versatz_us, baseEnd = baseEndOf(c.t_us);
+    var b1 = median(c.k1_uV, 0, baseEnd), b2 = median(c.k2_uV, 0, baseEnd);
+    if (!(n > 4) || !(Math.abs(off + T / 2) < 0.01 * T)) x.reason = t('an.shiftUnknown');
+    else if (atRail(b2)) x.reason = t('an.shiftOpen');
+    if (x.reason) return x;
+    // abwechselnd ein Wert von Kanal 2 und einer von Kanal 1
+    function interleave(shifted, a) {
+      var out = new Float64Array(2 * n);
+      for (var i = 0; i < n; i++) { out[2 * i] = shifted(i); out[2 * i + 1] = a[i]; }
+      return out;
+    }
+    // Brueckenspannung und Piezokanal gibt es nur zu t_us: dazwischen das Mittel der Nachbarn
+    function between(a) { return interleave(function (i) { return i > 0 ? (a[i - 1] + a[i]) / 2 : a[0]; }, a); }
+    x.t_us = interleave(function (i) { return c.t_us[i] + off; }, c.t_us);
+    x.k1_uV = interleave(function (i) { return c.k2_uV[i] - b2 + b1; }, c.k1_uV);
+    x.exc_V = between(c.exc_V);
+    x.pz_mV = between(c.pz_mV);
+    x.rate *= 2;
+    x.merged = true;
+    return x;
+  }
+  // Passen versetzte Kanaele zusammen? Kanal 2 wird mit der Kurve von Kanal 1 verglichen, zwischen dessen Werten
   // kubisch interpoliert: k2 = gain · k1 + time · Steigung, kleinste Quadrate ueber den Schuss. gain ist das Verhaeltnis
   // der Signalhoehen (Soll 1), time_us die Abweichung vom eingestellten Versatz (Soll 0); dazu ihre Streuungen.
   // Verglichen werden beide Kurven geglaettet: aus Einzelwerten waere die Steigung so verrauscht, dass die Rechnung
   // einen Zeitfehler viel zu klein angibt. Geglaettete Nachbarwerte sind nicht unabhaengig; die Streuungen sind
   // deshalb um die Wurzel aus der Breite des Mittels groesser, als die Ausgleichsrechnung allein ergibt.
-  function compareShifted(c, baseEnd) {
-    var rate = c.header.rate_sps, T = 1e6 / rate, b1 = median(c.k1_uV, 0, baseEnd), b2 = median(c.k2_uV, 0, baseEnd);
-    var a = smooth(c.k1_uV, rate), b = smooth(c.k2_uV, rate), width = 2 * smoothHalf(rate) + 1;
+  function compareShifted(c) {
+    var rate = c.header.rate_sps, T = 1e6 / rate, baseEnd = baseEndOf(c.t_us), width = 2 * smoothHalf(rate) + 1;
+    var a = smooth(channelStats(c.k1_uV, -1, baseEnd).signal, rate), b = smooth(channelStats(c.k2_uV, -1, baseEnd).signal, rate);
     var mm = 0, md = 0, dd = 0, my = 0, dy = 0, yy = 0, n = 0;
     for (var i = 2; i < a.length - 1; i++) {
       if (c.t_us[i] < -300 || c.t_us[i] > 1000) continue;
-      var m = b1 - (9 * (a[i - 1] + a[i]) - a[i - 2] - a[i + 1]) / 16, d = (a[i - 1] - a[i]) / T, y = b2 - b[i];
+      var m = (9 * (a[i - 1] + a[i]) - a[i - 2] - a[i + 1]) / 16, d = (a[i] - a[i - 1]) / T, y = b[i];
       mm += m * m; md += m * d; dd += d * d; my += m * y; dy += d * y; yy += y * y; n++;
     }
     var det = mm * dd - md * md;
     if (n < 8 || !(det > 0)) return null;
     var g = (my * dd - dy * md) / det, s = (dy * mm - my * md) / det;
     var v = Math.max(0, yy - g * my - s * dy) / (n - 2) * width;
-    return { gain: g, gainSd: Math.sqrt(v * dd / det), time_us: s, timeSd_us: Math.sqrt(v * mm / det), period_us: T };
+    return { gain: g, gainSd: Math.sqrt(v * dd / det), time_us: s, timeSd_us: Math.sqrt(v * mm / det) };
   }
 
   // Auswertung einer Aufnahme. settings: die Waffe mit k, E, nu, axial, bore_mm, outer_mm, inner_mm, case_wall_mm,
@@ -375,32 +392,19 @@
   function analyse(c, settings) {
     var s = settings || {};
     var hd = c.header || {};
-    var device = c, merged = null, shift = null, pair = null;       // device: die Aufnahme, wie das Geraet sie liefert
-    function baseEndOf(x) {                                         // Zahl der Abtastungen im Vorlauf
-      var end = 0;
-      while (end < x.t_us.length && x.t_us[end] < BASE_END_US) end++;
-      return end < 16 ? Math.max(1, Math.floor(x.t_us.length / 10)) : end;
-    }
-    if (hd.versatz === 2 && hd.rate_sps > 0) {
-      merged = mergeShifted(c, baseEndOf(c));
-      if (merged.capture) { c = merged.capture; pair = compareShifted(device, baseEndOf(device)); }
-    }
-    var n = c.t_us.length;
+    var x = curvesOf(c), rate = x.rate, n = x.t_us.length;         // ab hier: x die Kurven, c die Aufnahme des Geraets
     var t_ms = new Float64Array(n);
-    var baseEnd = baseEndOf(c), from = -1, to = -1;
+    var baseEnd = baseEndOf(x.t_us), from = -1, to = -1;
     for (var i = 0; i < n; i++) {
-      t_ms[i] = c.t_us[i] / 1000;
-      if (c.t_us[i] >= PEAK_FROM_US && c.t_us[i] <= PEAK_TO_US) { if (from < 0) from = i; to = i; }
+      t_ms[i] = x.t_us[i] / 1000;
+      if (x.t_us[i] >= PEAK_FROM_US && x.t_us[i] <= PEAK_TO_US) { if (from < 0) from = i; to = i; }
     }
-    var rate = merged && merged.capture ? merged.rate : hd.rate_sps > 0 ? hd.rate_sps : n > 1 ? 1e6 / (c.t_us[1] - c.t_us[0]) : RATES[1].sps;
     // Kanal 1 wird im Fenster nach der Ausloesung gelesen (sie kommt von diesem Kanal). Kanal 2 sitzt weiter vorn
     // am Lauf und erreicht seine Spitze spaeter: dort zaehlt die ganze Aufnahme.
-    var k1 = readPeak(channelStats(c.k1_uV, -1, baseEnd), t_ms, rate, from, to);
-    // bei versetzten Kanaelen steckt Kanal 2 schon in der Kurve von Kanal 1, einen eigenen gibt es dann nicht
-    var own2 = !hd.versatz || hd.versatz === 1;
-    var k2 = readPeak(channelStats(own2 ? c.k2_uV : new Float64Array(n), -1, baseEnd), t_ms, rate, 0, n - 1);
-    var pz = channelStats(c.pz_mV, 1, baseEnd);
-    var exc = mean(c.exc_V, 0, baseEnd);
+    var k1 = readPeak(channelStats(x.k1_uV, -1, baseEnd), t_ms, rate, from, to);
+    var k2 = x.k2_uV ? readPeak(channelStats(x.k2_uV, -1, baseEnd), t_ms, rate, 0, n - 1) : { clear: false };
+    var pz = channelStats(x.pz_mV, 1, baseEnd);
+    var exc = mean(x.exc_V, 0, baseEnd);
     // die hoechste Stelle der ganzen Aufnahme liegt nicht dort, wo die Spitze gesucht wird (etwa nach einer
     // Ausloesung ueber die Piezofolie): dann ist die Lesung von Kanal 1 nicht die Spitze des Schusses
     var iTop = 0;
@@ -422,17 +426,17 @@
     // Gasdruck: Druck auf die Lagerwand, fuer die Abtastung i im Bereich seat dazu der Anteil der Huelse
     function toPressure(uV, i) { return wallPressure(uV) + (i >= seat.from && i <= seat.to ? share : 0); }
 
-    k1.saturated = device.k1_uV.some(atRail) || (c !== device && device.k2_uV.some(atRail));
+    k1.saturated = c.k1_uV.some(atRail) || (x.merged && c.k2_uV.some(atRail));
     // ein Kanal ohne Streifen steht dauerhaft am Anschlag: dann nicht anzeigen
     k1.connected = !atRail(k1.baseline);
-    k2.connected = own2 && !atRail(k2.baseline);
+    k2.connected = !!x.k2_uV && !atRail(k2.baseline);
     // der Piezokanal zeigt je nach Polung der Folie nach oben oder unten: die groessere Auslenkung zaehlt
     pz.sign = Math.abs(pz.min) > pz.max ? -1 : 1;
     pz.extreme = pz.sign < 0 ? pz.min : pz.max;
     pz.connected = Math.abs(pz.extreme) > 10 * pz.noise && Math.abs(pz.extreme) > 0.5;
 
     var reasons = [];
-    if (hd.samples && hd.samples !== device.t_us.length) reasons.push(t('an.incomplete', { n: device.t_us.length, total: hd.samples }));
+    if (hd.samples && hd.samples !== c.t_us.length) reasons.push(t('an.incomplete', { n: c.t_us.length, total: hd.samples }));
     // verloren < 0 meldete nur die Firmware vor 2026-11-28.2, wenn die ausloesende Abtastung spaet abgeholt wurde:
     // ihr Zeitstempel lag dann eine Abtastung daneben, es fehlte nichts
     if (hd.verloren > 0) reasons.push(tn('an.lost', hd.verloren));
@@ -447,14 +451,15 @@
     else if (k1.saturated) reasons.push(t('an.saturated'));
     if (k1.connected && (exc < EXC_MIN_V || exc > EXC_MAX_V)) reasons.push(t('an.exc', { v: fmt(exc, 3) }));
     if (k1.connected && k1.outside) reasons.push(t('an.peakOutside', { from: fmt(PEAK_FROM_US / 1000, 1), to: fmt(PEAK_TO_US / 1000, 1) }));
-    if (merged && merged.reason && k1.connected) reasons.push(merged.reason);
-    if (c !== device && k1.connected) notes.push(t('an.shifted', { rate: fmt(rate / 1000, rate % 1000 === 0 ? 0 : rate % 100 === 0 ? 1 : 2) }));
+    if (x.reason && k1.connected) reasons.push(x.reason);
+    if (x.merged && k1.connected) notes.push(t('an.shifted', { rate: fmtKsps(rate) }));
     // Beanstandet wird nur, was deutlich ueber der Streuung des Vergleichs liegt: eine Abweichung um mehr als eine halbe
     // Abtastperiode (die Werte von Kanal 2 gehoeren dann in eine andere Luecke) oder um mehr als 5 % in der Hoehe
-    if (pair && k1.connected && k1.clear) {
-      shift = pair;
-      if (Math.abs(pair.time_us) > pair.period_us / 2 && Math.abs(pair.time_us) > 4 * pair.timeSd_us) reasons.push(t('an.shiftTime', { us: fmt(pair.time_us, 0) }));
-      if (Math.abs(pair.gain - 1) > 0.05 && Math.abs(pair.gain - 1) > 4 * pair.gainSd) reasons.push(t('an.shiftGain', { p: fmt((pair.gain - 1) * 100, 0) }));
+    var shift = x.merged && k1.connected && k1.clear ? compareShifted(c) : null;
+    if (shift) {
+      var off = function (v, limit, sd) { return Math.abs(v) > Math.max(limit, 4 * sd); };
+      if (off(shift.time_us, 1e6 / rate, shift.timeSd_us)) reasons.push(t('an.shiftTime', { us: fmt(shift.time_us, 0) }));   // rate ist schon die doppelte
+      if (off(shift.gain - 1, 0.05, shift.gainSd)) reasons.push(t('an.shiftGain', { p: fmt((shift.gain - 1) * 100, 0) }));
     }
     // die eine Warnung, die die Firmware an eine Aufnahme haengt, in der eingestellten Sprache; anderes im Wortlaut
     if (c.warning && !reasons.length) {
@@ -557,6 +562,9 @@
     return v.toFixed(digits === undefined ? 0 : digits).replace('.', L.decimal()).replace(/^-/, '−');
   }
 
+  // Abtastrate in kSPS mit so vielen Stellen wie noetig: 31,25, 62,5, 125
+  function fmtKsps(sps) { return fmt(sps / 1000, sps % 1000 === 0 ? 0 : sps % 100 === 0 ? 1 : 2); }
+
   // ---- Nachgebildetes Geraet zum Ausprobieren ohne Platine ----
   // Verhaelt sich an der Schnittstelle wie die Firmware: write(zeile) hinein, onData(text) heraus.
   function DemoDevice(options) {
@@ -597,9 +605,9 @@
         var t = (i - pre) * dt / 1000;
         var p = pulse(t - t0, 0.42);
         var k1 = -2710 - peak * p + noise * gauss();
-        var k2 = -2590 - 0.22 * peak * pulse(t - t0 - 1.15, 0.12) - 0.1 * peak * (t > t0 + 1.15 ? Math.exp(-(t - t0 - 1.15) / 0.8) : 0) + noise * gauss();
-        // versetzte Kanaele: Kanal 2 misst denselben Streifen wie Kanal 1, eine halbe Abtastperiode frueher
-        if (shift_us) k2 = -2590 - peak * pulse(t + shift_us / 1000 - t0, 0.42) + noise * gauss();
+        // Kanal 2: ein zweiter Streifen weiter vorn am Lauf oder, versetzt, derselbe eine halbe Abtastperiode frueher
+        var s2 = shift_us ? pulse(t + shift_us / 1000 - t0, 0.42) : 0.22 * pulse(t - t0 - 1.15, 0.12) + 0.1 * (t > t0 + 1.15 ? Math.exp(-(t - t0 - 1.15) / 0.8) : 0);
+        var k2 = -2590 - peak * s2 + noise * gauss();
         var pz = -0.38 + 160 * p + 0.021 * gauss();
         lines.push(((i - pre) * dt).toFixed(1) + ',' + k1.toFixed(2) + ',' + k2.toFixed(2) + ',' + (1.8512 + 0.0002 * gauss()).toFixed(4) + ',' + pz.toFixed(4));
       }
@@ -621,6 +629,10 @@
       st.armed = false;
       send(capture());
     };
+    function busy() {
+      if (st.armed) out("nicht moeglich, solange scharf (erst 'disarm')");
+      return st.armed;
+    }
     this.close = function () { timers.forEach(clearTimeout); timers = []; };
     this.write = function (line) {
       var parts = line.trim().split(/\s+/), cmd = parts[0], arg = Number(parts[1]);
@@ -637,17 +649,17 @@
           out('  piezo: ruhe wenige mV, rauschen ca. 21 uV (Verstaerkung 1, 31 kSPS) / 75 uV (62 kSPS)');
         });
       } else if (cmd === 'cal') {
-        if (st.armed) { out("nicht moeglich, solange scharf (erst 'disarm')"); return; }
+        if (busy()) return;
         later(300, function () {
           out('cal kanal=' + (arg === 2 ? 2 : 1) + ' sprung_uV=-1612.9 bruecke_V=1.8512 verhaeltnis=-0.000871 soll=-0.000868 abweichung_prozent=0.38');
         });
       } else if (cmd === 'rate') {
-        if (st.armed) { out("nicht moeglich, solange scharf (erst 'disarm')"); return; }
+        if (busy()) return;
         var wanted = RATES.filter(function (x) { return x.arg === arg; })[0];
         if (wanted) { st.rate = wanted; later(60, status); }
         else out('rate 15, 31 oder 62');
       } else if (cmd === 'versatz') {
-        if (st.armed) { out("nicht moeglich, solange scharf (erst 'disarm')"); return; }
+        if (busy()) return;
         if (arg === 1 || arg === 2) { st.versatz = arg; later(60, status); } else out('versatz 1 oder 2');
       } else if (cmd === 'thr') {
         if (arg >= 5 && arg <= 30000) { st.thr = arg; status(); } else out('thr <uV>: 5 bis 30000');
@@ -669,6 +681,6 @@
     parseKeyValues: parseKeyValues, LineSplitter: LineSplitter, DeviceParser: DeviceParser,
     parseCaptureText: parseCaptureText, analyse: analyse, fitPeak: fitPeak, strainFromSignal: strainFromSignal,
     pressureFromStrain: pressureFromStrain, captureFileText: captureFileText, sessionTableCsv: sessionTableCsv,
-    fileName: fileName, fmt: fmt, DemoDevice: DemoDevice
+    fileName: fileName, fmt: fmt, fmtKsps: fmtKsps, DemoDevice: DemoDevice
   };
 });
