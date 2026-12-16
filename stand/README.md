@@ -136,6 +136,18 @@ Kanal 1 wird im genannten Fenster gelesen, weil die Auslösung von diesem Kanal 
 Aufnahme außerhalb, sagt das Programm das in der Zeile über der Kurve. Kanal 2 erreicht seine Spitze später; dort
 gilt die ganze Aufnahme.
 
+### Versetzte Kanäle
+
+Sind Kanal 1 und 2 am selben Streifen angeschlossen und versetzt abgetastet (Kopfzeile `versatz=2`, siehe
+`lite/VERSETZTE-KANAELE.md`), setzt das Programm beide zu einer Kurve mit doppelter Abtastrate zusammen und liest sie
+nach derselben Vorschrift wie oben. Jeder Kanal behält dafür seinen eigenen Ruhepegel; ohne das läge die Kurve im
+Zickzack. Einen eigenen Kanal 2 gibt es dann nicht. Die Dateien enthalten weiter die Rohwerte beider Kanäle.
+
+Bei jedem Schuss vergleicht das Programm die beiden Kanäle und meldet, wenn Kanal 2 um mehr als eine halbe
+Abtastperiode neben dem eingestellten Versatz liegt oder sein Signal um mehr als 5 % abweicht, jeweils nur, wenn das
+deutlich über dem Rauschen liegt. Ist Kanal 2 nicht angeschlossen, wird nur Kanal 1 ausgewertet, mit einem Hinweis.
+Geprüft ist das mit gerechneten Aufnahmen, noch nicht mit einem Streifen.
+
 ## Ladung
 
 Eine Ladung hat Bezeichnung, Pulver, Geschoss, Geschossgewicht (gr), Patronenlänge (mm) und Hülse; alles ist

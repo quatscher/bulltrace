@@ -741,16 +741,18 @@
     if (st) {
       // ein Feld, in dem gerade jemand tippt, ueberschreibt die regelmaessige Abfrage nicht
       const fill = (id, text) => { if (document.activeElement !== $(id)) $(id).value = text; };
-      $('fRate').textContent = fmt(st.rate_sps / 1000, st.rate_sps % 1000 ? 2 : 1) + ' kSPS';
+      $('fRate').textContent = (st.versatz === 2 ? '2 × ' : '') + fmt(st.rate_sps / 1000, st.rate_sps % 1000 ? 2 : 1) + ' kSPS';
       $('fVbat').textContent = fmt(st.vbat_V, 2) + ' V';
       $('fThr').textContent = fmt(st.threshold_uV, 0) + ' µV';
       $('fBoard').textContent = st.id || '–';
       fill('selRate', String(BT.rateFor(st.rate_sps).arg));
+      $('lblShift').hidden = !st.versatz;                   // Firmware vor 2026-12-16 kennt den Befehl nicht
+      fill('selShift', String(st.versatz || 1));
       fill('inThr', fmt(st.threshold_uV, 0));
       fill('inPzThr', txt(st.pzthr_mV));
     }
     const ph = phase(), text = ARM_TEXT[ph](state.dev);
-    ['btnSelftest', 'btnCal1', 'btnCal2', 'selRate'].forEach(id => { $(id).disabled = !canArm(ph); });
+    ['btnSelftest', 'btnCal1', 'btnCal2', 'selRate', 'selShift'].forEach(id => { $(id).disabled = !canArm(ph); });
     ['inThr', 'inPzThr', 'inCmd', 'btnCmd'].forEach(id => { $(id).disabled = !linked; });
     $('btnArm').dataset.phase = ph;
     $('btnArm').disabled = ph === 'offline' || ph === 'receiving';
@@ -1218,6 +1220,7 @@
   $('btnCal1').addEventListener('click', () => startCheck('cal 1', 'check.cal1'));
   $('btnCal2').addEventListener('click', () => startCheck('cal 2', 'check.cal2'));
   $('selRate').addEventListener('change', e => send('rate ' + e.target.value));
+  $('selShift').addEventListener('change', e => send('versatz ' + e.target.value));
   $('inThr').addEventListener('change', e => {
     const v = num(e.target.value);
     if (v !== null && v >= BT.THR_UV[0] && v <= BT.THR_UV[1]) { send('thr ' + v); return; }

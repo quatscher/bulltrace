@@ -153,6 +153,12 @@
             <option value="62" data-i18n="check.rate62">62,5 kSPS</option>
           </select>
         </label>
+        <label id="lblShift" hidden><span data-i18n="check.shift">Kanal 1 und 2</span>
+          <select id="selShift" disabled>
+            <option value="1" selected data-i18n="check.shift1">je ein eigener Streifen</option>
+            <option value="2" data-i18n="check.shift2">derselbe Streifen, versetzt abgetastet</option>
+          </select>
+        </label>
         <label><span data-i18n="check.thr">Auslöseschwelle Messstreifen in µV (5 bis 30000)</span> <input id="inThr" type="text" inputmode="decimal" size="6" disabled></label>
         <label><span data-i18n="check.pzThr">Auslöseschwelle Piezofolie in mV (0 = aus)</span> <input id="inPzThr" type="text" inputmode="decimal" size="6" disabled></label>
       </div>

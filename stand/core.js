@@ -148,7 +148,7 @@
         emit('notice', { level: 'error', text: t('dev.pzthrRange', { max: top ? top[1] : '?' }) });
         return;
       }
-      if (/^(rate 15, 31 oder 62|pzgain 1, 2, 4|cal 1 oder cal 2)/.test(text)) {
+      if (/^(rate 15, 31 oder 62|versatz 1 oder 2|pzgain 1, 2, 4|cal 1 oder cal 2)/.test(text)) {
         emit('notice', { level: 'error', text: t('dev.rejected', { text: text.replace(' oder ', ' ' + t('dev.or') + ' ') }) });
         return;
       }
@@ -196,8 +196,9 @@
   // Gleitendes Mittel ueber SMOOTH_US, um jede Stelle zentriert und an den Enden der Aufnahme gekappt. Die Breite
   // ist SMOOTH_US mal Abtastrate, gerundet; gemittelt wird ueber die halbe Breite (abgerundet) nach beiden Seiten:
   // 3, 5 und 11 Abtastungen bei 15,6, 31,25 und 62,5 kSPS
+  function smoothHalf(rate) { return Math.max(1, Math.round(SMOOTH_US * 1e-6 * rate)) >> 1; }
   function smooth(y, rate) {
-    var h = Math.max(1, Math.round(SMOOTH_US * 1e-6 * rate)) >> 1, n = y.length, out = new Float64Array(n);
+    var h = smoothHalf(rate), n = y.length, out = new Float64Array(n);
     for (var i = 0; i < n; i++) out[i] = mean(y, Math.max(0, i - h), Math.min(n - 1, i + h) + 1);
     return out;
   }
@@ -324,25 +325,80 @@
     return st;
   }
 
+  // ---- Versetzte Kanaele (Kopfzeile versatz=2) ----
+  // Kanal 1 und 2 haengen am selben Messstreifen, Kanal 2 ist versatz_us (minus eine halbe Abtastperiode) neben t_us
+  // abgetastet. Beide zusammen ergeben eine Kurve mit der doppelten Abtastrate. Jeder Kanal hat seinen eigenen
+  // Ruhepegel (Bruecke und Wandler), die Werte von Kanal 2 werden auf den von Kanal 1 gesetzt; sonst laege die Kurve
+  // im Zickzack. Die Verstaerkungen weichen laut Datenblatt um etwa 0,1 % ab, das bleibt stehen.
+  // Liefert {capture, rate, reason}: capture ist null, wenn nichts zusammenzusetzen ist, reason nennt dann den Grund.
+  function mergeShifted(c, baseEnd) {
+    var hd = c.header, n = c.t_us.length, T = 1e6 / hd.rate_sps, off = hd.versatz_us;
+    if (!(n > 4) || !(Math.abs(off + T / 2) < 0.01 * T)) return { capture: null, reason: t('an.shiftUnknown') };
+    var b1 = median(c.k1_uV, 0, baseEnd), b2 = median(c.k2_uV, 0, baseEnd);
+    if (atRail(b2)) return { capture: null, reason: t('an.shiftOpen') };
+    var m = { header: hd, warning: c.warning };
+    ['t_us', 'k1_uV', 'exc_V', 'pz_mV'].forEach(function (k) { m[k] = new Float64Array(2 * n); });
+    // Brueckenspannung und Piezokanal gibt es nur zu t_us: dazwischen das Mittel der Nachbarn
+    function between(a, i) { return i > 0 ? (a[i - 1] + a[i]) / 2 : a[0]; }
+    for (var i = 0; i < n; i++) {
+      m.t_us[2 * i] = c.t_us[i] + off;          m.t_us[2 * i + 1] = c.t_us[i];
+      m.k1_uV[2 * i] = c.k2_uV[i] - b2 + b1;    m.k1_uV[2 * i + 1] = c.k1_uV[i];
+      m.exc_V[2 * i] = between(c.exc_V, i);     m.exc_V[2 * i + 1] = c.exc_V[i];
+      m.pz_mV[2 * i] = between(c.pz_mV, i);     m.pz_mV[2 * i + 1] = c.pz_mV[i];
+    }
+    return { capture: m, rate: 2 * hd.rate_sps, reason: null };
+  }
+  // Passen die beiden Kanaele zusammen? Kanal 2 wird mit der Kurve von Kanal 1 verglichen, zwischen dessen Werten
+  // kubisch interpoliert: k2 = gain · k1 + time · Steigung, kleinste Quadrate ueber den Schuss. gain ist das Verhaeltnis
+  // der Signalhoehen (Soll 1), time_us die Abweichung vom eingestellten Versatz (Soll 0); dazu ihre Streuungen.
+  // Verglichen werden beide Kurven geglaettet: aus Einzelwerten waere die Steigung so verrauscht, dass die Rechnung
+  // einen Zeitfehler viel zu klein angibt. Geglaettete Nachbarwerte sind nicht unabhaengig; die Streuungen sind
+  // deshalb um die Wurzel aus der Breite des Mittels groesser, als die Ausgleichsrechnung allein ergibt.
+  function compareShifted(c, baseEnd) {
+    var rate = c.header.rate_sps, T = 1e6 / rate, b1 = median(c.k1_uV, 0, baseEnd), b2 = median(c.k2_uV, 0, baseEnd);
+    var a = smooth(c.k1_uV, rate), b = smooth(c.k2_uV, rate), width = 2 * smoothHalf(rate) + 1;
+    var mm = 0, md = 0, dd = 0, my = 0, dy = 0, yy = 0, n = 0;
+    for (var i = 2; i < a.length - 1; i++) {
+      if (c.t_us[i] < -300 || c.t_us[i] > 1000) continue;
+      var m = b1 - (9 * (a[i - 1] + a[i]) - a[i - 2] - a[i + 1]) / 16, d = (a[i - 1] - a[i]) / T, y = b2 - b[i];
+      mm += m * m; md += m * d; dd += d * d; my += m * y; dy += d * y; yy += y * y; n++;
+    }
+    var det = mm * dd - md * md;
+    if (n < 8 || !(det > 0)) return null;
+    var g = (my * dd - dy * md) / det, s = (dy * mm - my * md) / det;
+    var v = Math.max(0, yy - g * my - s * dy) / (n - 2) * width;
+    return { gain: g, gainSd: Math.sqrt(v * dd / det), time_us: s, timeSd_us: Math.sqrt(v * mm / det), period_us: T };
+  }
+
   // Auswertung einer Aufnahme. settings: die Waffe mit k, E, nu, axial, bore_mm, outer_mm, inner_mm, case_wall_mm,
   // case_yield (alles optional; ohne Laufmasse gibt es keinen Druck)
   function analyse(c, settings) {
     var s = settings || {};
     var hd = c.header || {};
+    var device = c, merged = null, shift = null, pair = null;       // device: die Aufnahme, wie das Geraet sie liefert
+    function baseEndOf(x) {                                         // Zahl der Abtastungen im Vorlauf
+      var end = 0;
+      while (end < x.t_us.length && x.t_us[end] < BASE_END_US) end++;
+      return end < 16 ? Math.max(1, Math.floor(x.t_us.length / 10)) : end;
+    }
+    if (hd.versatz === 2 && hd.rate_sps > 0) {
+      merged = mergeShifted(c, baseEndOf(c));
+      if (merged.capture) { c = merged.capture; pair = compareShifted(device, baseEndOf(device)); }
+    }
     var n = c.t_us.length;
     var t_ms = new Float64Array(n);
-    var baseEnd = 0, from = -1, to = -1;
+    var baseEnd = baseEndOf(c), from = -1, to = -1;
     for (var i = 0; i < n; i++) {
       t_ms[i] = c.t_us[i] / 1000;
-      if (c.t_us[i] < BASE_END_US) baseEnd = i + 1;
       if (c.t_us[i] >= PEAK_FROM_US && c.t_us[i] <= PEAK_TO_US) { if (from < 0) from = i; to = i; }
     }
-    if (baseEnd < 16) baseEnd = Math.max(1, Math.floor(n / 10));
-    var rate = hd.rate_sps > 0 ? hd.rate_sps : n > 1 ? 1e6 / (c.t_us[1] - c.t_us[0]) : RATES[1].sps;
+    var rate = merged && merged.capture ? merged.rate : hd.rate_sps > 0 ? hd.rate_sps : n > 1 ? 1e6 / (c.t_us[1] - c.t_us[0]) : RATES[1].sps;
     // Kanal 1 wird im Fenster nach der Ausloesung gelesen (sie kommt von diesem Kanal). Kanal 2 sitzt weiter vorn
     // am Lauf und erreicht seine Spitze spaeter: dort zaehlt die ganze Aufnahme.
     var k1 = readPeak(channelStats(c.k1_uV, -1, baseEnd), t_ms, rate, from, to);
-    var k2 = readPeak(channelStats(c.k2_uV, -1, baseEnd), t_ms, rate, 0, n - 1);
+    // bei versetzten Kanaelen steckt Kanal 2 schon in der Kurve von Kanal 1, einen eigenen gibt es dann nicht
+    var own2 = !hd.versatz || hd.versatz === 1;
+    var k2 = readPeak(channelStats(own2 ? c.k2_uV : new Float64Array(n), -1, baseEnd), t_ms, rate, 0, n - 1);
     var pz = channelStats(c.pz_mV, 1, baseEnd);
     var exc = mean(c.exc_V, 0, baseEnd);
     // die hoechste Stelle der ganzen Aufnahme liegt nicht dort, wo die Spitze gesucht wird (etwa nach einer
@@ -366,17 +422,17 @@
     // Gasdruck: Druck auf die Lagerwand, fuer die Abtastung i im Bereich seat dazu der Anteil der Huelse
     function toPressure(uV, i) { return wallPressure(uV) + (i >= seat.from && i <= seat.to ? share : 0); }
 
-    k1.saturated = c.k1_uV.some(atRail);
+    k1.saturated = device.k1_uV.some(atRail) || (c !== device && device.k2_uV.some(atRail));
     // ein Kanal ohne Streifen steht dauerhaft am Anschlag: dann nicht anzeigen
     k1.connected = !atRail(k1.baseline);
-    k2.connected = !atRail(k2.baseline);
+    k2.connected = own2 && !atRail(k2.baseline);
     // der Piezokanal zeigt je nach Polung der Folie nach oben oder unten: die groessere Auslenkung zaehlt
     pz.sign = Math.abs(pz.min) > pz.max ? -1 : 1;
     pz.extreme = pz.sign < 0 ? pz.min : pz.max;
     pz.connected = Math.abs(pz.extreme) > 10 * pz.noise && Math.abs(pz.extreme) > 0.5;
 
     var reasons = [];
-    if (hd.samples && hd.samples !== n) reasons.push(t('an.incomplete', { n: n, total: hd.samples }));
+    if (hd.samples && hd.samples !== device.t_us.length) reasons.push(t('an.incomplete', { n: device.t_us.length, total: hd.samples }));
     // verloren < 0 meldete nur die Firmware vor 2026-11-28.2, wenn die ausloesende Abtastung spaet abgeholt wurde:
     // ihr Zeitstempel lag dann eine Abtastung daneben, es fehlte nichts
     if (hd.verloren > 0) reasons.push(tn('an.lost', hd.verloren));
@@ -391,6 +447,15 @@
     else if (k1.saturated) reasons.push(t('an.saturated'));
     if (k1.connected && (exc < EXC_MIN_V || exc > EXC_MAX_V)) reasons.push(t('an.exc', { v: fmt(exc, 3) }));
     if (k1.connected && k1.outside) reasons.push(t('an.peakOutside', { from: fmt(PEAK_FROM_US / 1000, 1), to: fmt(PEAK_TO_US / 1000, 1) }));
+    if (merged && merged.reason && k1.connected) reasons.push(merged.reason);
+    if (c !== device && k1.connected) notes.push(t('an.shifted', { rate: fmt(rate / 1000, rate % 1000 === 0 ? 0 : rate % 100 === 0 ? 1 : 2) }));
+    // Beanstandet wird nur, was deutlich ueber der Streuung des Vergleichs liegt: eine Abweichung um mehr als eine halbe
+    // Abtastperiode (die Werte von Kanal 2 gehoeren dann in eine andere Luecke) oder um mehr als 5 % in der Hoehe
+    if (pair && k1.connected && k1.clear) {
+      shift = pair;
+      if (Math.abs(pair.time_us) > pair.period_us / 2 && Math.abs(pair.time_us) > 4 * pair.timeSd_us) reasons.push(t('an.shiftTime', { us: fmt(pair.time_us, 0) }));
+      if (Math.abs(pair.gain - 1) > 0.05 && Math.abs(pair.gain - 1) > 4 * pair.gainSd) reasons.push(t('an.shiftGain', { p: fmt((pair.gain - 1) * 100, 0) }));
+    }
     // die eine Warnung, die die Firmware an eine Aufnahme haengt, in der eingestellten Sprache; anderes im Wortlaut
     if (c.warning && !reasons.length) {
       reasons.push(t('an.deviceSays', { text: c.warning.indexOf('WARNUNG: Aufnahme nicht einwandfrei') === 0 ? t('an.warnNotClean') : c.warning }));
@@ -411,7 +476,8 @@
     }
 
     return {
-      t_ms: t_ms, n: n, exc_V: exc,
+      t_ms: t_ms, n: n, exc_V: exc, rate_sps: rate,
+      shift: shift,                               // Vergleich der versetzten Kanaele oder null
       k1: k1, k2: k2, pz: pz,
       strain_ue: k1.clear ? toStrain(k1.peak) : NaN,
       pressure_bar: k1.clear ? toPressure(k1.peak, k1.iPeak) : NaN,     // Gasdruck an der Spitze
@@ -498,7 +564,7 @@
     var self = this;
     var seed = o.seed || 12345;
     var delay = o.delay === undefined ? 1 : o.delay;       // 0 = alles sofort (Tests)
-    var st = { rate: RATES[1], thr: 100, pzgain: 1, pzthr: 0, armed: false, samples: 100000, last: null };
+    var st = { rate: RATES[1], versatz: 1, thr: 100, pzgain: 1, pzthr: 0, armed: false, samples: 100000, last: null };
     var timers = [];
     this.onData = function () {};
 
@@ -508,7 +574,7 @@
     function later(ms, fn) { if (!delay) fn(); else timers.push(setTimeout(fn, ms * delay)); }
     function status() {
       st.samples += 31250;
-      out('rate_sps=' + st.rate.sps.toFixed(1) + ' osr=' + st.rate.osr + ' armed=' + (st.armed ? 1 : 0) + ' threshold_uV=' + st.thr +
+      out('rate_sps=' + st.rate.sps.toFixed(1) + ' osr=' + st.rate.osr + ' versatz=' + st.versatz + ' armed=' + (st.armed ? 1 : 0) + ' threshold_uV=' + st.thr +
           ' pzgain=' + st.pzgain + ' pzthr_mV=' + st.pzthr.toFixed(1) + ' vbat_V=4.15 samples=' + st.samples +
           ' late=0 max_gap_us=' + Math.round(1.2e6 / st.rate.sps) + ' crc_fehler=0 status_fehler=0 register_fehler=0' +
           ' fw=uebung id=P000000');
@@ -521,10 +587,10 @@
     }
     function capture() {
       var r = st.rate.sps, pre = Math.floor(0.020 * r), post = Math.floor(0.060 * r), dt = 1e6 / r;
-      var noise = st.rate.noise_uV;
+      var noise = st.rate.noise_uV, shift_us = st.versatz === 2 ? -dt / 2 : 0;
       var peak = 640 + rnd() * 120, t0 = -0.25;       // die Schwelle wird kurz nach Beginn des Anstiegs erreicht
       var lines = [CAPTURE_START + ' v2 rate_sps=' + r.toFixed(1) + ' osr=' + st.rate.osr + ' gain=32 pzgain=' + st.pzgain +
-        ' piezo_cf_nF=100 samples=' + (pre + post) + ' pre=' + pre + ' vbat_V=4.14 rate_ist=' + r.toFixed(1) +
+        ' piezo_cf_nF=100 samples=' + (pre + post) + ' pre=' + pre + ' vbat_V=4.14 versatz=' + st.versatz + ' versatz_us=' + shift_us.toFixed(3) + ' rate_ist=' + r.toFixed(1) +
         ' verloren=0 late=0 late2=0 rahmenfehler=0 register_fehler=0 fw=uebung id=P000000',
         '# t_us,kanal1_uV,kanal2_uV,bruecke_V,piezo_mV   (Rohwerte, Ruhepegel nicht abgezogen; Ladung in pC = -piezo_mV x piezo_cf_nF)'];
       for (var i = 0; i < pre + post; i++) {
@@ -532,6 +598,8 @@
         var p = pulse(t - t0, 0.42);
         var k1 = -2710 - peak * p + noise * gauss();
         var k2 = -2590 - 0.22 * peak * pulse(t - t0 - 1.15, 0.12) - 0.1 * peak * (t > t0 + 1.15 ? Math.exp(-(t - t0 - 1.15) / 0.8) : 0) + noise * gauss();
+        // versetzte Kanaele: Kanal 2 misst denselben Streifen wie Kanal 1, eine halbe Abtastperiode frueher
+        if (shift_us) k2 = -2590 - peak * pulse(t + shift_us / 1000 - t0, 0.42) + noise * gauss();
         var pz = -0.38 + 160 * p + 0.021 * gauss();
         lines.push(((i - pre) * dt).toFixed(1) + ',' + k1.toFixed(2) + ',' + k2.toFixed(2) + ',' + (1.8512 + 0.0002 * gauss()).toFixed(4) + ',' + pz.toFixed(4));
       }
@@ -578,6 +646,9 @@
         var wanted = RATES.filter(function (x) { return x.arg === arg; })[0];
         if (wanted) { st.rate = wanted; later(60, status); }
         else out('rate 15, 31 oder 62');
+      } else if (cmd === 'versatz') {
+        if (st.armed) { out("nicht moeglich, solange scharf (erst 'disarm')"); return; }
+        if (arg === 1 || arg === 2) { st.versatz = arg; later(60, status); } else out('versatz 1 oder 2');
       } else if (cmd === 'thr') {
         if (arg >= 5 && arg <= 30000) { st.thr = arg; status(); } else out('thr <uV>: 5 bis 30000');
       } else if (cmd === 'pzthr') {
@@ -588,7 +659,7 @@
         if (o.autoFire !== false) later(2500, self.fire);
       } else if (cmd === 'disarm') { st.armed = false; out('entschaerft'); }
       else if (cmd === 'dump') { if (st.last) send(st.last); else out('keine Aufnahme'); }
-      else if (cmd) out('Befehle: status, selftest, cal 1|2, rate 15|31|62, thr <uV>, pzgain <n>, pzthr <mV>, arm, disarm, dump; Fehlersuche: raw, reg, init, perf');
+      else if (cmd) out('Befehle: status, selftest, cal 1|2, rate 15|31|62, versatz 1|2, versatztest [cal], thr <uV>, pzgain <n>, pzthr <mV>, arm, disarm, dump; Fehlersuche: raw, reg, init, perf');
     };
   }
 
