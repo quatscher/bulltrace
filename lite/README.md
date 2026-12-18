@@ -314,7 +314,8 @@ Kanal 2 und Piezo-Eingang nicht angeschlossen, Versorgung nur über USB vom Lapt
 - Die Spitzen der 25 Schüsse liegen bei 212 bis 396 µV an der Brücke, erwartet waren 0,7 mV. Der
   Signal-Rausch-Abstand an der Spitze ist damit 17:1 bis 35:1 statt der gerechneten 200:1.
 
-Woher das zusätzliche Rauschen kommt, ist nicht geklärt. In Frage kommen das Kabel zum Streifen, die Führung der
+(Seit dem 18.12.2026 ist die Ursache bekannt, siehe den nächsten Abschnitt. Der folgende Absatz gibt den Stand vom
+13.12. wieder.) Woher das zusätzliche Rauschen kommt, ist nicht geklärt. In Frage kommen das Kabel zum Streifen, die Führung der
 Paare auf der Platine und Einstreuung von USB und Rechner. Der Versuch, der Platine und Kabel trennt, steht noch
 aus: ein Widerstand von 350 Ω direkt an J3 (zwischen Pin 1 und Pin 2) statt Kabel und Streifen. Rauscht Kanal 1
 dann wie im Datenblatt, liegt es an Kabel oder Streifen; bleibt es bei rund 12 µV, liegt es an der Platine.
@@ -322,6 +323,49 @@ dann wie im Datenblatt, liegt es an Kabel oder Streifen; bleibt es bei rund 12 �
 Vorgemerkt für eine nächste Revision: die Paare eng und parallel führen, die Ergänzungswiderstände direkt an den
 Stecker setzen. Sollen mehrere Kanäle denselben Streifen messen, müssen ihre Eingänge so gleich wie möglich aufgebaut
 sein (siehe [VERSETZTE-KANAELE.md](VERSETZTE-KANAELE.md)).
+
+## Ursache des Rauschens an Kanal 1: der SPI-Takt (Nachtrag 18.12.2026)
+
+Das zusätzliche Rauschen kommt nicht von Kabel, Streifen oder Leiterbahnführung, sondern vom Abholen der Daten. Die
+Firmware las den Wandler mit 20 MHz aus. Das ist das Fünffache seiner Modulatorfrequenz (fMOD = Takt / 2 = 4 MHz), und
+Frequenzen bei ganzen Vielfachen von fMOD falten ins Nutzband (Datenblatt, Abschnitt 8.3.7). Der Start jedes Rahmens
+schwankt gegenüber dem Wandlertakt um etwa ±0,1 µs; so wird aus der Einstreuung Rauschen.
+
+Gemessen am 18.12.2026 an Platine 1 am Schreibtisch (loser 350-Ω-Streifen an J3, Versorgung über USB) mit einer
+Probe-Firmware, die einzelne Größen per Befehl umstellt:
+
+- **Eingänge im Wandler kurzgeschlossen:** beide Brückenkanäle rauschen gleich, 3,5 µV bei 31,25 kSPS und 5,5 µV bei
+  62,5 kSPS. Das sind die Werte des Datenblatts; die Störung kommt also über die Eingangspins.
+- **Zeitpunkt des Abholens in Schritten von 12,5 ns verschoben:** Der Ruhepegel von Kanal 1 springt zwischen zwei
+  Werten, die 18 µV auseinanderliegen, mit einer Periode von 50 ns (eine Bitdauer bei 20 MHz).
+- **SPI-Takt umgestellt** (Kanal 1 mit Streifen, 31,25 kSPS):
+
+| SPI-Takt | 20 MHz | 16 MHz | 13,3 MHz | 11,4 MHz | 10 MHz | 8,9 MHz | 8 MHz |
+|---|---|---|---|---|---|---|---|
+| Vielfaches von fMOD | 5 | 4 | 3,3 | 2,9 | 2,5 | 2,2 | 2 |
+| Rauschen | 8,9 µV | 12,5 µV | 7,4 µV | 3,7 µV | 3,8 µV | 3,7 µV | 13,8 µV |
+
+- **Aufnahmen** (je 30, 31,25 kSPS): mit 20 MHz 10,7 µV, mit 10 MHz 3,8 µV. Der Fehler, mit dem die Spitze eines
+  Schusses von 290 µV gelesen wird, sinkt von 4,7 auf 2,6 µV (1,6 % auf 0,9 %). Der Kalibriersprung stimmt weiter
+  (0,28 % neben dem Sollwert), keine Übertragungsfehler, keine verlorenen oder verspäteten Abtastungen, auch nicht
+  mit versetzten Kanälen.
+- **15,6 kSPS:** 6,0 µV mit 20 MHz, 2,6 µV mit 11,4 MHz.
+- **62,5 kSPS:** 22 µV mit 20 MHz. Mit 11,4 MHz wären es 6,0 µV, aber der Rahmen dauert dann 12,6 statt 7,2 µs, und
+  zusammen mit der Auswertung reichen die 16 µs je Abtastung nicht: Rund jede zehnte Abtastung ging verloren. Bei
+  dieser Rate bleibt es deshalb bei 20 MHz und beim höheren Rauschen. Ein Ausweg wären 16-Bit-Worte (kürzerer
+  Rahmen); gebaut ist das nicht.
+- **Ausgeschlossen** (alles gemessen): die Messung der Brückenspannung, der Kalibriertransistor, der offene
+  Nachbarkanal, die Hauptschleife der Firmware. Ein Gleichstrommodell der Masselagen ergibt für beide Kanäle
+  denselben, viel zu kleinen Fehler (rund 3 µV je 100 mA).
+
+Die Firmware 2026-12-18 liest deshalb bei 15,6 und 31,25 kSPS mit 11,4 MHz (80 MHz / 7) aus. Sie lässt sich
+übersetzen, ist aber noch auf keine Platine aufgespielt: Gemessen wurde mit der Probe-Firmware, die dasselbe Register
+per Befehl setzt. Nach dem Aufspielen fällig: `selftest` und `perf` bei allen drei Raten, Probeaufnahmen.
+
+Nicht gemessen: Kanal 2 mit dem neuen Takt (mit 20 MHz rauschte er mit demselben Streifen mit 4,7 µV), Platine 2, ein
+Streifen am Lauf mit langem Kabel. Dass die 11,9 µV des ersten Messtags dieselbe Ursache haben, liegt nahe (gleiche
+Firmware-Einstellung, gleiche Größe); nachgemessen ist es nicht. Warum die Einstreuung Kanal 1 stärker trifft als
+Kanal 2, ist offen.
 
 ## Firmware 2026-12-04: Auslösung nach dem ersten Messtag geändert (noch nicht am Gerät geprüft)
 
@@ -360,7 +404,7 @@ Probeaufnahmen.
 |---|---|
 | Rechner, Wandler, Takt, Aufnahmekette bei 15,6, 31,25 und 62,5 kSPS | an beiden Platinen am Schreibtisch geprüft (27. und 28.11.2026) |
 | Kanal 1 mit Messstreifen am Lauf | am ersten Messtag mit Platine 2 benutzt: 33 Aufnahmen in gut anderthalb Stunden, davon 25 Schüsse, keine mit verlorenen oder verspäteten Abtastungen. Brückenspannung 1,845 V (gerechnet 1,85 V), Ruhepegel −4,61 bis −4,71 mV (Messbereich ±37,5 mV) |
-| Rauschen von Kanal 1 mit Streifen | 11,9 µV statt der 3,4 µV des Datenblatts, Ursache offen; der Versuch mit 350 Ω direkt an J3 steht aus |
+| Rauschen von Kanal 1 mit Streifen | 11,9 µV statt der 3,4 µV des Datenblatts. Nachtrag 18.12.2026: Ursache ist der SPI-Takt von 20 MHz; mit 11,4 MHz am Schreibtisch 3,7 µV (siehe „Ursache des Rauschens an Kanal 1") |
 | Kalibriersprung | mit angeschlossenem Streifen noch nie ausgeführt |
 | Kanal 2 | noch nie mit einem Streifen benutzt |
 | Piezo-Eingang | noch nie mit einer Folie benutzt; ohne Folie liegen Ruhepegel und Rauschen wie erwartet |
@@ -368,7 +412,7 @@ Probeaufnahmen.
 | Taster (BOOT, RESET, Bedientaster) | noch nicht benutzt: scharf geschaltet wurde über das Programm, das Aufspielen gelang ohne Tastendruck |
 | LEDs | Die grüne Lade-LED (D2) und die grüne LED „scharf" (D3) leuchten. Die rote LED D4 leuchtet nur, wenn der Wandler nicht antwortet, und ist deshalb nicht bestätigt; die rote Lade-LED D1 lässt sich ohne Akku nicht prüfen |
 | 8-MHz-Takt | nicht am Oszilloskop gemessen |
-| Firmware | 2026-11-28.3 war die des Messtags und ist auf Platine 2. Auf Platine 1 ist seit dem 16.12.2026 der Versuchsstand `2026-12-16-versatz`; er enthält die Auslösung der Fassung 2026-12-04. Selbsttest, `perf` und Probeaufnahmen bei allen drei Abtastraten sind damit in Ordnung, ausgelöst über den Piezokanal. Die Auslösung über den Streifen ist weiter ungeprüft |
+| Firmware | 2026-11-28.3 war die des Messtags und ist auf Platine 2. Auf Platine 1 ist seit dem 16.12.2026 der Versuchsstand `2026-12-16-versatz`; er enthält die Auslösung der Fassung 2026-12-04. Selbsttest, `perf` und Probeaufnahmen bei allen drei Abtastraten sind damit in Ordnung, ausgelöst über den Piezokanal. Die Auslösung über den Streifen ist weiter ungeprüft. Im Repository steht seit dem 18.12.2026 die Fassung `2026-12-18-versatz` mit dem langsameren SPI-Takt bei 15,6 und 31,25 kSPS: übersetzt, auf keiner Platine |
 | Versetzte Kanäle (`versatz`) | Versatz im Wandler an Platine 1 gemessen, mit Messstreifen noch nicht erprobt: [VERSETZTE-KANAELE.md](VERSETZTE-KANAELE.md) |
 
 ## Offene Punkte und Risiken
@@ -385,7 +429,7 @@ Probeaufnahmen.
 - Der ESP32 holt auch bei 62,5 kSPS jede Abtastung rechtzeitig ab. Ob sein Takt sauber genug ist, sollte das
   Rauschen der Brückenkanäle mit Streifen zeigen. Kanal 1 rauschte am Messtag mit Streifen 3,5-mal so stark wie im
   Datenblatt, der Piezokanal am selben Wandler und Takt dabei wie am Schreibtisch. Das spricht gegen den Takt als
-  Ursache; geklärt ist sie nicht (siehe „Durchsicht durch einen Kollegen und Rauschen am ersten Messtag").
+  Ursache. Nachtrag 18.12.2026: Es war der SPI-Takt beim Abholen (siehe „Ursache des Rauschens an Kanal 1").
 - Funk und USB sitzen wenige Zentimeter neben Mikrovolt-Signalen.
 - Drehwinkel und Mittelpunkte in der Bestückungsdatei sind aus Bauteildaten abgeleitet und wurden in der
   Bestückungsansicht von JLCPCB am 16.11.2026 geprüft (siehe `BESTELLUNG.md`).

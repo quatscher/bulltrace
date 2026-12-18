@@ -157,6 +157,24 @@ static int spiInDelay = 0;                        // tatsaechlich verwendeter La
 #endif
 
 static double sampleRate() { return (double)ADC_CLK_HZ / 2.0 / osr; }
+
+// SPI-Takt der Datenrahmen = 80 MHz (APB) / spiDivider(). Er darf nicht auf einem ganzen Vielfachen der
+// Modulatorfrequenz des Wandlers liegen (fMOD = Takt / 2 = 4 MHz): solche Frequenzen falten ins Nutzband
+// (Datenblatt 8.3.7). Mit 20 MHz (5 x fMOD) rauschte Kanal 1 mit Messstreifen bei 31,25 kSPS mit 9 bis 11 uV,
+// mit 11,43 MHz mit 3,7 uV, bei 15,6 kSPS mit 6,0 statt 2,6 uV (gemessen 18.12.2026, siehe lite/README.md).
+// Bei 62,5 kSPS bleibt es bei 20 MHz: der Rahmen von 144 Bit dauert sonst 12,6 statt 7,2 us, und mit der Auswertung
+// reichen die 16 us je Abtastung dann nicht mehr (rund jede zehnte Abtastung ging verloren).
+static int spiDivider() { return osr == 64 ? 4 : 7; }
+// Der Treiber kennt nur den Takt aus der Geraeteeinstellung (SPI_HZ) und stellt ihn bei seinen eigenen Rahmen
+// womoeglich wieder ein. Deshalb nach jedem Rahmen des Treibers und nach jedem Wechsel der Abtastrate aufrufen.
+static void spiClockApply() {
+  int k = spiDivider();
+  spi_dev_t *hw = &GPSPI2;
+  hw->clock.clkdiv_pre = 0;
+  hw->clock.clkcnt_n = k - 1;
+  hw->clock.clkcnt_h = (k + 1) / 2 - 1;
+  hw->clock.clkcnt_l = k - 1;
+}
 // Phase eines Wandlerkanals in Modulatortakten (0,25 us), erlaubt sind -OSR/2 bis OSR/2 - 1 (Datenblatt 8.3.10).
 // Negativ = der Kanal tastet frueher ab. Kanal 0 bleibt der Bezug. Bei versatz 2 eilt Kanal 1 voraus und nicht nach:
 // DRDY meldet den spaetesten Kanal (DRDY_SEL = 00b), so bleibt der Zeitpunkt der Abholung an Kanal 0 gebunden und
@@ -183,6 +201,7 @@ static void rateUpdate() {
   winPre = pre;
   winPost = post;
   winHold = (uint32_t)ceil(0.0003 * r);
+  spiClockApply();
   lateLimit_us = (uint32_t)(1.5e6 / r);
   period_us = (uint32_t)lround(1e6 / r);          // 16, 32 oder 64 us, jeweils genau
 }
@@ -234,13 +253,14 @@ static void frame(const uint8_t *tx, uint8_t *rx) {
   t.tx_buffer = tx;
   t.rx_buffer = rx;
   spi_device_polling_transmit(adc, &t);
+  spiClockApply();
 }
 
 // Rahmen senden und die Antwort lesen - direkt an der SPI-Hardware, ohne den Treiber. Gesendet werden lauter Nullen
 // (NULL-Befehl) oder die ersten 8 Byte eines Registerbefehls (word0, word1). Der Treiber braucht je Rahmen etwa 15 us
 // zusaetzlich zu den 7 us Uebertragung; damit waren 62,5 kSPS (16 us je Abtastung) nicht zu halten. Voraussetzung: der
-// Treiber hat vorher mindestens einen Rahmen gleicher Laenge uebertragen (stellt Takt, Modus, CS und Bitzahl ein) und
-// der Bus gehoert diesem Task.
+// Treiber hat vorher mindestens einen Rahmen gleicher Laenge uebertragen (stellt Modus, CS und Bitzahl ein; den Takt
+// setzt spiClockApply()) und der Bus gehoert diesem Task.
 // Ablauf wie im Treiber (hal/spi_ll.h): Merker loeschen, Sendedaten schreiben, Einstellungen uebernehmen, starten.
 #ifndef SPI_FAST
 #define SPI_FAST 1
@@ -638,7 +658,7 @@ static double piezo_mV(double counts) { return counts * lsb_uV(gainPiezo) * 1e-3
 // Stand der Firmware und Kennung der Platine (P + die letzten drei Bytes der MAC-Adresse des ESP32). Beides steht in
 // der Statuszeile und in der Kopfzeile jeder Aufnahme, damit sich spaeter nachvollziehen laesst, womit gemessen wurde.
 // Das P haelt die Kennung fuer lesende Programme ein Text, auch wenn sie nur aus Ziffern besteht.
-#define FW_VERSION "2026-12-16-versatz"
+#define FW_VERSION "2026-12-18-versatz"
 static const char *boardId() {
   static char id[8];
   if (!id[0]) {
@@ -934,7 +954,7 @@ static void handle(String line) {
       }
     } else if (cmd == "reg") {
       Serial.printf("reg id=%04X status=%04X mode=%04X clock=%04X gain=%04X ch1_cfg=%04X   (spi mode=%d hz=%d indelay=%d cspre=%d resetwait=%d)\n",
-                    dbgReg[0], dbgReg[1], dbgReg[2], dbgReg[3], dbgReg[4], dbgReg[5], SPI_MODE, SPI_HZ, spiInDelay, SPI_CSPRE, RESET_WAIT_MS);
+                    dbgReg[0], dbgReg[1], dbgReg[2], dbgReg[3], dbgReg[4], dbgReg[5], SPI_MODE, 80000000 / spiDivider(), spiInDelay, SPI_CSPRE, RESET_WAIT_MS);
     } else {
       statsReset();
       cmdStatus();
@@ -967,7 +987,7 @@ void setup() {
   spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_DISABLED);
   spi_device_interface_config_t dev = {};
   dev.mode = SPI_MODE;                            // 1: CPOL = 0, CPHA = 1
-  dev.clock_speed_hz = SPI_HZ;                    // 20 MHz: Rahmen von 144 Bit in 7 us
+  dev.clock_speed_hz = SPI_HZ;                    // Einstellung des Treibers; die Datenrahmen laufen mit spiDivider()
   dev.spics_io_num = PIN_CS;
   // CS eine Bitdauer vor dem ersten Takt. Ohne das zieht der ESP32 in Modus 1 CS gleichzeitig mit der ersten
   // Taktflanke; der Wandler braucht mind. 16 ns davor (Datenblatt 6.6) und verpasst sonst den ersten Takt:
