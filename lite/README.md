@@ -358,9 +358,21 @@ Probe-Firmware, die einzelne Größen per Befehl umstellt:
   Nachbarkanal, die Hauptschleife der Firmware. Ein Gleichstrommodell der Masselagen ergibt für beide Kanäle
   denselben, viel zu kleinen Fehler (rund 3 µV je 100 mA).
 
-Die Firmware 2026-12-18 liest deshalb bei 15,6 und 31,25 kSPS mit 11,4 MHz (80 MHz / 7) aus. Sie lässt sich
-übersetzen, ist aber noch auf keine Platine aufgespielt: Gemessen wurde mit der Probe-Firmware, die dasselbe Register
-per Befehl setzt. Nach dem Aufspielen fällig: `selftest` und `perf` bei allen drei Raten, Probeaufnahmen.
+Die Firmware `2026-12-18-versatz` liest deshalb bei 15,6 und 31,25 kSPS mit 11,4 MHz (80 MHz / 7) aus. Seit dem
+19.12.2026 läuft sie auf Platine 1 und ist dort geprüft (Streifen an J3, USB):
+
+| | 15,6 kSPS | 31,25 kSPS | 62,5 kSPS |
+|---|---|---|---|
+| Rauschen Kanal 1 (Selbsttest), vorher | 6,0 µV | 8,9 µV | 22 µV |
+| Rauschen Kanal 1 (Selbsttest), jetzt | 2,6 µV | 3,8 µV | 22 µV (Takt unverändert 20 MHz) |
+| Zeit je Abtastung (`perf`: Rahmen + Auswertung) | 14,8 + 2,7 µs von 64 µs | 14,8 + 2,7 µs von 32 µs | 9,3 + 2,7 µs von 16 µs |
+| Probeaufnahmen | 40 | 100, dazu 100 mit versetzten Kanälen | 60, dazu 210 mit versetzten Kanälen |
+
+- In keiner der 510 Aufnahmen gibt es verlorene oder verspätete Abtastungen, Rahmen- oder Registerfehler. `selftest`
+  zeigt bei allen drei Raten keine Übertragungsfehler, der Kalibriersprung liegt 0,26 % neben dem Sollwert.
+- Aus den 100 Aufnahmen bei 31,25 kSPS: Rauschen 3,9 µV, Fehler der Spitzenlesung bei 290 µV 2,5 µV (0,9 %).
+- Nebenwirkung: Der Piezokanal rauscht bei 31,25 kSPS mit 24,7 statt 20,7 µV und bei 15,6 kSPS mit 13,2 statt
+  11,6 µV. Das ist bei allen langsameren SPI-Takten so (10 MHz: 24,3 µV), die Ursache ist nicht geklärt.
 
 Nicht gemessen: Kanal 2 mit dem neuen Takt (mit 20 MHz rauschte er mit demselben Streifen mit 4,7 µV), Platine 2, ein
 Streifen am Lauf mit langem Kabel. Dass die 11,9 µV des ersten Messtags dieselbe Ursache haben, liegt nahe (gleiche
@@ -412,7 +424,7 @@ Probeaufnahmen.
 | Taster (BOOT, RESET, Bedientaster) | noch nicht benutzt: scharf geschaltet wurde über das Programm, das Aufspielen gelang ohne Tastendruck |
 | LEDs | Die grüne Lade-LED (D2) und die grüne LED „scharf" (D3) leuchten. Die rote LED D4 leuchtet nur, wenn der Wandler nicht antwortet, und ist deshalb nicht bestätigt; die rote Lade-LED D1 lässt sich ohne Akku nicht prüfen |
 | 8-MHz-Takt | nicht am Oszilloskop gemessen |
-| Firmware | 2026-11-28.3 war die des Messtags und ist auf Platine 2. Auf Platine 1 ist seit dem 16.12.2026 der Versuchsstand `2026-12-16-versatz`; er enthält die Auslösung der Fassung 2026-12-04. Selbsttest, `perf` und Probeaufnahmen bei allen drei Abtastraten sind damit in Ordnung, ausgelöst über den Piezokanal. Die Auslösung über den Streifen ist weiter ungeprüft. Im Repository steht seit dem 18.12.2026 die Fassung `2026-12-18-versatz` mit dem langsameren SPI-Takt bei 15,6 und 31,25 kSPS: übersetzt, auf keiner Platine |
+| Firmware | 2026-11-28.3 war die des Messtags und ist auf Platine 2. Auf Platine 1 ist seit dem 16.12.2026 der Versuchsstand `2026-12-16-versatz`; er enthält die Auslösung der Fassung 2026-12-04. Selbsttest, `perf` und Probeaufnahmen bei allen drei Abtastraten sind damit in Ordnung, ausgelöst über den Piezokanal. Die Auslösung über den Streifen ist weiter ungeprüft. Seit dem 19.12.2026 trägt Platine 1 die Fassung `2026-12-18-versatz` mit dem langsameren SPI-Takt bei 15,6 und 31,25 kSPS; Selbsttest, `perf` und 510 Probeaufnahmen bei allen drei Raten sind damit in Ordnung (siehe „Ursache des Rauschens an Kanal 1") |
 | Versetzte Kanäle (`versatz`) | Versatz im Wandler an Platine 1 gemessen, mit Messstreifen noch nicht erprobt: [VERSETZTE-KANAELE.md](VERSETZTE-KANAELE.md) |
 
 ## Offene Punkte und Risiken
