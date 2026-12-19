@@ -69,6 +69,7 @@ static const int PWM_CH_CLK = 0, PWM_CH_EMU = 2;
 
 // ---- Wandler ----
 static const uint32_t ADC_CLK_HZ = 8000000;       // vom ESP32 erzeugt (Nennwert des Chips: 8,192 MHz)
+static const uint32_t APB_HZ = 80000000;          // daraus teilt der ESP32 den Takt des Wandlers und den SPI-Takt
 static const int GAIN_BRIDGE = 32;                // Kanal 0/1
 static const double VREF = 1.2;                   // interne Referenz
 static const double PIEZO_CF_NF = 100.0;          // C80; Ladung in pC = -Spannung in mV x 100
@@ -135,7 +136,7 @@ static volatile bool regFault = false;            // ein Register liess sich nic
 // Fehlersuche (Befehle raw, reg, init): der Aufnahme-Task fuehrt den Wunsch aus, weil ihm der SPI-Bus gehoert
 static volatile int dbgReq = 0;                   // 1 = Rahmen mitschreiben, 2 = Register lesen, 3 = neu einstellen
 static const int DBG_FRAMES = 8;
-static uint8_t dbgBuf[DBG_FRAMES][WORDS * 3];
+static uint8_t dbgBuf[DBG_FRAMES][FRAME_BYTES];
 static volatile int dbgN = 0;
 static uint16_t dbgReg[6];
 static bool clkOk = true;                         // der 8-MHz-Takt liess sich einstellen
@@ -144,8 +145,8 @@ static int spiInDelay = 0;                        // tatsaechlich verwendeter La
 #ifndef SPI_MODE
 #define SPI_MODE 1
 #endif
-#ifndef SPI_HZ
-#define SPI_HZ 20000000
+#ifndef SPI_DIVIDER
+#define SPI_DIVIDER 7                             // SPI-Takt = 80 MHz / SPI_DIVIDER = 11,43 MHz; nicht jeder Teiler ist erlaubt
 #endif
 #ifndef SPI_INDELAY
 #define SPI_INDELAY 20
@@ -159,28 +160,29 @@ static int spiInDelay = 0;                        // tatsaechlich verwendeter La
 
 static double sampleRate() { return (double)ADC_CLK_HZ / 2.0 / osr; }
 
-// SPI-Takt der Datenrahmen = 80 MHz (APB) / SPI_DIVIDER = 11,43 MHz. Weder er noch eine seiner unteren Oberwellen
-// darf auf einem ganzen Vielfachen der Modulatorfrequenz des Wandlers liegen (fMOD = Takt / 2 = 4 MHz): das faltet
-// ins Nutzband (Datenblatt 8.3.7). Mit 20 MHz (5 x fMOD) rauschte Kanal 1 mit Messstreifen bei 31,25 kSPS mit 9 bis
-// 11 uV, mit 11,43 MHz mit 3,8 uV, bei 15,6 kSPS mit 6,0 statt 2,6 uV (gemessen 18./19.12.2026, lite/README.md).
+// SPI-Takt = 80 MHz (APB) / SPI_DIVIDER = 11,43 MHz. Weder er noch eine seiner unteren Oberwellen darf auf einem
+// ganzen Vielfachen der Modulatorfrequenz des Wandlers liegen (fMOD = Takt / 2 = 4 MHz): das faltet ins Nutzband
+// (Datenblatt 8.3.7). Mit 20 MHz (5 x fMOD) rauschte Kanal 1 mit Messstreifen bei 31,25 kSPS mit 9 bis 11 uV, mit
+// 11,43 MHz mit 3,8 uV, bei 15,6 kSPS mit 6,0 statt 2,6 uV (gemessen 18./19.12.2026, lite/README.md).
 // Sauber sind die Teiler 7, 8, 9, 11 und 13; 4, 5, 10 stoeren mit der Grundwelle, 6 und 12 mit der dritten Oberwelle.
-static const int SPI_DIVIDER = 7;
+#define SPI_HARMONIC_OFF_FMOD(k) ((uint64_t)(k) * APB_HZ % ((uint64_t)SPI_DIVIDER * (ADC_CLK_HZ / 2)) != 0)
+static_assert(SPI_HARMONIC_OFF_FMOD(1) && SPI_HARMONIC_OFF_FMOD(3) && SPI_HARMONIC_OFF_FMOD(5),
+              "SPI-Takt oder seine 3. oder 5. Oberwelle liegt auf einem Vielfachen der Modulatorfrequenz des Wandlers");
 // Wortbreite der Rahmen in Byte: 3 (24 Bit), bei 62,5 kSPS 2 (16 Bit). Dort bleiben je Abtastung 16 us; der Rahmen
 // von 144 Bit braucht bei 11,43 MHz mit Auswertung 17,5 us (rund jede zehnte Abtastung ging verloren), der von 96 Bit
 // passt. Der Wandler schneidet dabei die unteren 8 Bit ab: 1,1 uV je Stufe bei Verstaerkung 32, gegen 5,6 uV Rauschen.
 static volatile int wordBytes = 3;
 static int wordBytesFor(int o) { return o == 64 ? 2 : 3; }
-// Takt und Bitzahl fuer frameFast() in die SPI-Register schreiben. Der Treiber kennt nur den Takt aus der
-// Geraeteeinstellung (SPI_HZ) und setzt die Bitzahl seines letzten Rahmens; deshalb nach jedem Rahmen des Treibers
-// und nach jedem Wechsel der Abtastrate aufrufen.
-static void spiApply() {
-  spi_dev_t *hw = &GPSPI2;
-  hw->clock.clkdiv_pre = 0;
-  hw->clock.clkcnt_n = SPI_DIVIDER - 1;
-  hw->clock.clkcnt_h = (SPI_DIVIDER + 1) / 2 - 1;
-  hw->clock.clkcnt_l = SPI_DIVIDER - 1;
-  hw->ms_dlen.ms_data_bitlen = WORDS * wordBytes * 8 - 1;
+// Wortbreite merken und die Bitzahl fuer frameFast() ins SPI-Register schreiben. Der Treiber setzt bei seinen eigenen
+// Rahmen dieselbe Bitzahl; wo keiner folgt (Zeittest), stuende sonst noch die alte.
+static void setWordBytes(int bytes) {
+  wordBytes = bytes;
+  GPSPI2.ms_dlen.ms_data_bitlen = WORDS * bytes * 8 - 1;
 }
+// MODE wie nach dem Einschalten (0510h), aber RESET-Bit geloescht (erscheint es spaeter wieder im Statuswort, hat der
+// Wandler neu gestartet und seine Einstellungen verloren); Bits 9:8 = Wortbreite, 00b = 16 Bit, 01b = 24 Bit
+// (Datenblatt Tabelle 8-16).
+[[maybe_unused]] static uint16_t modeValue(int bytes) { return bytes == 2 ? 0x0010 : 0x0110; }
 // Phase eines Wandlerkanals in Modulatortakten (0,25 us), erlaubt sind -OSR/2 bis OSR/2 - 1 (Datenblatt 8.3.10).
 // Negativ = der Kanal tastet frueher ab. Kanal 0 bleibt der Bezug. Bei versatz 2 eilt Kanal 1 voraus und nicht nach:
 // DRDY meldet den spaetesten Kanal (DRDY_SEL = 00b), so bleibt der Zeitpunkt der Abholung an Kanal 0 gebunden und
@@ -207,7 +209,6 @@ static void rateUpdate() {
   winPre = pre;
   winPost = post;
   winHold = (uint32_t)ceil(0.0003 * r);
-  spiApply();
   lateLimit_us = (uint32_t)(1.5e6 / r);
   period_us = (uint32_t)lround(1e6 / r);          // 16, 32 oder 64 us, jeweils genau
 }
@@ -259,15 +260,14 @@ static void frame(const uint8_t *tx, uint8_t *rx) {
   t.tx_buffer = tx;
   t.rx_buffer = rx;
   spi_device_polling_transmit(adc, &t);
-  spiApply();
 }
 
 // Rahmen senden und die Antwort lesen - direkt an der SPI-Hardware, ohne den Treiber. Gesendet werden lauter Nullen
 // (NULL-Befehl) oder die ersten 8 Byte eines Registerbefehls (word0, word1). Der Treiber braucht je Rahmen etwa 15 us
-// zusaetzlich zu den 7 us Uebertragung; damit waren 62,5 kSPS (16 us je Abtastung) nicht zu halten. Voraussetzung: der
-// Treiber hat vorher mindestens einen Rahmen uebertragen (stellt Modus und CS ein; Takt und Bitzahl setzt spiApply())
-// und der Bus gehoert diesem Task. BYTES ist die Rahmenlaenge als Konstante: so bleiben die Schleifen fest und
-// eingebettet (eine Laenge zur Laufzeit machte daraus Aufrufe).
+// zusaetzlich zur Uebertragung; damit waren 62,5 kSPS (16 us je Abtastung) nicht zu halten. Voraussetzung: der
+// Treiber hat vorher mindestens einen Rahmen uebertragen (stellt Takt, Modus und CS ein; die Bitzahl haelt
+// setWordBytes() nach) und der Bus gehoert diesem Task. BYTES ist die Rahmenlaenge als Konstante: so bleiben die
+// Schleifen ueber die Register fest und eingebettet.
 // Ablauf wie im Treiber (hal/spi_ll.h): Merker loeschen, Sendedaten schreiben, Einstellungen uebernehmen, starten.
 #ifndef SPI_FAST
 #define SPI_FAST 1
@@ -315,16 +315,16 @@ static inline void putWreg(uint8_t *tx, uint16_t addr, uint16_t value) {
   if (readReg(addr) != value) regFault = true;
 }
 
-// Wortbreite des Wandlers umstellen (MODE, Bits 9:8: 00b = 16 Bit, 01b = 24 Bit; Datenblatt Tabelle 8-16). Der
-// Schreibbefehl geht noch in der alten Breite hinaus. Ab welchem Rahmen der Wandler in der neuen antwortet, sagt das
-// Datenblatt nicht: zwei Rahmen verwerfen, dann das Register in der neuen Breite zuruecklesen.
+// Wortbreite des Wandlers umstellen. Der Schreibbefehl geht noch in der alten Breite hinaus. Ab welchem Rahmen der
+// Wandler in der neuen antwortet, sagt das Datenblatt nicht: zwei Rahmen verwerfen, dann das Register in der neuen
+// Breite zuruecklesen.
 [[maybe_unused]] static void setWordLength(int bytes) {
   if (bytes == wordBytes) return;
-  uint16_t mode = bytes == 2 ? 0x0010 : 0x0110;
+  uint16_t mode = modeValue(bytes);
   uint8_t tx[FRAME_BYTES] = {0}, rx[FRAME_BYTES];
   putWreg(tx, REG_MODE, mode);
   frame(tx, rx);
-  wordBytes = bytes;
+  setWordBytes(bytes);
   memset(tx, 0, sizeof tx);
   frame(tx, rx);
   frame(tx, rx);
@@ -334,7 +334,7 @@ static inline void putWreg(uint8_t *tx, uint16_t addr, uint16_t value) {
 // Den Rahmen einer Abtastung abholen; cmd: die ersten 8 Byte der Sendedaten, sonst Nullen
 HOT void fetchFrame(uint8_t *rx, const uint32_t cmd[2]) {
   if (SPI_FAST) {
-    if (wordBytes == 3) frameFast<WORDS * 3>(rx, cmd[0], cmd[1]);
+    if (wordBytes == 3) frameFast<FRAME_BYTES>(rx, cmd[0], cmd[1]);
     else frameFast<WORDS * 2>(rx, cmd[0], cmd[1]);
     return;
   }
@@ -386,7 +386,7 @@ static void sourceGain() { }
 HOT void sourceFrame(uint8_t *rx) { fetchFrame(rx, NO_CMD); }
 
 static void sourceRate() {
-  wordBytes = wordBytesFor(osr);
+  setWordBytes(wordBytesFor(osr));
   rateUpdate();
   pwmStart(PIN_EMU, PWM_CH_EMU, (uint32_t)sampleRate(), 8, 128);
   edgesHandled = edgesTotal();
@@ -471,11 +471,9 @@ static bool sourceBegin() {
   delay(2);
   digitalWrite(PIN_RST, HIGH);
   delay(RESET_WAIT_MS);
-  wordBytes = 3;                                  // nach dem Zuruecksetzen spricht der Wandler in 24-Bit-Worten
+  setWordBytes(3);                                // nach dem Zuruecksetzen spricht der Wandler in 24-Bit-Worten
   uint16_t id = readReg(REG_ID);
-  // MODE wie nach dem Einschalten (0510h), aber RESET-Bit geloescht. Erscheint es spaeter wieder im Statuswort,
-  // hat der Wandler neu gestartet und seine Einstellungen verloren.
-  setReg(REG_MODE, 0x0110);
+  setReg(REG_MODE, modeValue(3));
   sourceRate();
   sourceGain();
   Serial.printf("# ADC-Kennung 0x%04X (erwartet 0x24xx fuer ADS131M04)%s\n", id,
@@ -573,7 +571,8 @@ static void IRAM_ATTR acqTask(void *) {
     }
     if (backlog > statBacklogMax) statBacklogMax = backlog;
     if (backlog >= 2) statLost = statLost + 1;    // der Wandler puffert nur zwei Abtastungen (Datenblatt 8.5)
-    // Rahmen pruefen: Pruefsumme ueber Status + 4 Kanaele; Statuswort 01xxh = 24-Bit-Worte, kein Neustart, kein Fehlerbit
+    // Rahmen pruefen: Pruefsumme ueber Status + 4 Kanaele; Statuswort 01xxh (24-Bit-Worte) oder 00xxh (16-Bit-Worte):
+    // kein Neustart, kein Fehlerbit
     bool bad = true;
     if (wide ? crc16(rx, 15) != (uint16_t)(rx[15] << 8 | rx[16]) : crc16(rx, 10) != (uint16_t)(rx[10] << 8 | rx[11])) statCrc = statCrc + 1;
     // Bits 3:0 des Statusworts: der Kanal hat einen neuen Wert. Bei versetzten Kanaelen fehlt eines davon, wenn der ESP32
@@ -695,7 +694,7 @@ static double piezo_mV(double counts) { return counts * lsb_uV(gainPiezo) * 1e-3
 // Stand der Firmware und Kennung der Platine (P + die letzten drei Bytes der MAC-Adresse des ESP32). Beides steht in
 // der Statuszeile und in der Kopfzeile jeder Aufnahme, damit sich spaeter nachvollziehen laesst, womit gemessen wurde.
 // Das P haelt die Kennung fuer lesende Programme ein Text, auch wenn sie nur aus Ziffern besteht.
-#define FW_VERSION "2026-12-19-versatz"
+#define FW_VERSION "2026-12-19.2-versatz"
 static const char *boardId() {
   static char id[8];
   if (!id[0]) {
@@ -991,8 +990,9 @@ static void handle(String line) {
         Serial.printf(" crc_soll=%04X\n", crc16(dbgBuf[f], (WORDS - 1) * wb));
       }
     } else if (cmd == "reg") {
-      Serial.printf("reg id=%04X status=%04X mode=%04X clock=%04X gain=%04X ch1_cfg=%04X   (spi mode=%d hz=%d indelay=%d cspre=%d resetwait=%d)\n",
-                    dbgReg[0], dbgReg[1], dbgReg[2], dbgReg[3], dbgReg[4], dbgReg[5], SPI_MODE, 80000000 / SPI_DIVIDER, spiInDelay, SPI_CSPRE, RESET_WAIT_MS);
+      Serial.printf("reg id=%04X status=%04X mode=%04X clock=%04X gain=%04X ch1_cfg=%04X   (spi mode=%d hz=%d taktregister=%08X bits=%u indelay=%d cspre=%d resetwait=%d)\n",
+                    dbgReg[0], dbgReg[1], dbgReg[2], dbgReg[3], dbgReg[4], dbgReg[5], SPI_MODE, (int)(APB_HZ / SPI_DIVIDER),
+                    (unsigned)GPSPI2.clock.val, (unsigned)GPSPI2.ms_dlen.ms_data_bitlen + 1, spiInDelay, SPI_CSPRE, RESET_WAIT_MS);
     } else {
       statsReset();
       cmdStatus();
@@ -1025,16 +1025,16 @@ void setup() {
   spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_DISABLED);
   spi_device_interface_config_t dev = {};
   dev.mode = SPI_MODE;                            // 1: CPOL = 0, CPHA = 1
-  dev.clock_speed_hz = SPI_HZ;                    // Einstellung des Treibers; die Datenrahmen laufen mit SPI_DIVIDER
+  dev.clock_speed_hz = APB_HZ / SPI_DIVIDER;      // der Treiber stellt den Takt ein, frameFast() benutzt ihn weiter
   dev.spics_io_num = PIN_CS;
   // CS eine Bitdauer vor dem ersten Takt. Ohne das zieht der ESP32 in Modus 1 CS gleichzeitig mit der ersten
   // Taktflanke; der Wandler braucht mind. 16 ns davor (Datenblatt 6.6) und verpasst sonst den ersten Takt:
   // alle gelesenen Worte um ein Bit versetzt, kein Befehl kommt an (am Aufbau gefunden, 27.11.2026).
   dev.cs_ena_pretrans = SPI_CSPRE;
   dev.queue_size = 1;
-  // Der Wandler gibt seine Daten bis zu 20 ns nach der Taktflanke aus (Datenblatt 6.7), bei 20 MHz bleibt eine halbe
-  // Periode von 25 ns. Der Treiber soll das beim Einlesen beruecksichtigen. Zeigt der Selbsttest crc_fehler,
-  // hier den Takt auf 10 MHz senken.
+  // Der Wandler gibt seine Daten bis zu 20 ns nach der Taktflanke aus (Datenblatt 6.7); bis zur Abtastflanke bleiben
+  // bei 11,43 MHz mindestens 37,5 ns. Die Angabe dient dem Treiber nur zur Pruefung, auf dem ESP32-S3 verschiebt sie
+  // nichts. Zeigt der Selbsttest crc_fehler, einen groesseren der sauberen Teiler waehlen (SPI_DIVIDER).
   dev.input_delay_ns = SPI_INDELAY;
   if (spi_bus_add_device(SPI2_HOST, &dev, &adc) != ESP_OK) {
     dev.input_delay_ns = 0;
