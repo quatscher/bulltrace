@@ -358,7 +358,8 @@ Probe-Firmware, die einzelne Größen per Befehl umstellt:
   Nachbarkanal, die Hauptschleife der Firmware. Ein Gleichstrommodell der Masselagen ergibt für beide Kanäle
   denselben, viel zu kleinen Fehler (rund 3 µV je 100 mA).
 
-Die Firmware `2026-12-19-versatz` liest deshalb bei allen drei Raten mit 11,4 MHz (80 MHz / 7) aus. Bei 62,5 kSPS
+Die Firmware `2026-12-19.3-versatz` liest deshalb bei allen drei Raten mit 11,4 MHz (80 MHz / 7) aus; ein anderer
+Teiler, dessen Takt oder dritte oder fünfte Oberwelle auf ein Vielfaches von fMOD fiele, lässt sich nicht übersetzen. Bei 62,5 kSPS
 stellt sie den Wandler dazu auf 16-Bit-Worte um; er schneidet dann die unteren 8 Bit ab. Die Werte stehen in den
 Dateien weiter in µV, bei 62,5 kSPS in Stufen von 1,14 µV (Kanal 1 und 2) gegen 6 µV Rauschen; die Kopfzeile der
 Aufnahme nennt `wortbreite=16` oder `wortbreite=24`. Seit dem 19.12.2026 läuft die Fassung auf Platine 1 und ist
@@ -369,11 +370,12 @@ dort geprüft (Streifen an J3, USB):
 | Rauschen Kanal 1 (Selbsttest), vorher | 6,0 µV | 8,9 µV | 22 µV |
 | Rauschen Kanal 1 (Selbsttest), jetzt | 2,6 µV | 3,7 bis 3,8 µV | 6,0 bis 6,2 µV |
 | Datenblatt des Wandlers | – | 3,4 µV | 5,6 µV |
-| Zeit je Abtastung (`perf`: Rahmen + Auswertung) | 14,8 + 2,7 µs von 64 µs | 14,8 + 2,7 µs von 32 µs | 10,4 + 2,5 µs von 16 µs |
-| Probeaufnahmen mit der Fassung vom 19.12. | 30 | 60, dazu 60 mit versetzten Kanälen | 210, dazu 210 mit versetzten Kanälen |
+| Zeit je Abtastung (`perf`: Rahmen + Auswertung) | 14,5 + 2,8 µs von 64 µs | 14,6 + 2,7 µs von 32 µs | 10,0 + 2,4 µs von 16 µs |
+| Probeaufnahmen mit dieser Fassung | 30 | 60, dazu 60 mit versetzten Kanälen | 210, dazu 210 mit versetzten Kanälen |
 
 - In keiner der 570 Aufnahmen gibt es verlorene oder verspätete Abtastungen, Rahmen- oder Registerfehler (ebenso in
-  den 510 Aufnahmen mit der Fassung vom 18.12., die bei 62,5 kSPS noch mit 20 MHz las). `selftest` zeigt bei allen
+  je 570 Aufnahmen mit den beiden Vorfassungen vom 19.12. und in den 510 mit der Fassung vom 18.12., die bei
+  62,5 kSPS noch mit 20 MHz las). `selftest` zeigt bei allen
   drei Raten keine Übertragungsfehler, auch nicht in 40 Selbsttests bei 62,5 kSPS mit versetzten Kanälen.
 - Mehrfaches Umschalten zwischen den Raten und ein Neustart des Wandlers bei 62,5 kSPS laufen ohne Registerfehler.
   Der Kalibriersprung liegt bei 31,25 und 62,5 kSPS 0,3 % neben dem Sollwert; `versatztest` misst bei 62,5 kSPS
@@ -433,7 +435,7 @@ Probeaufnahmen.
 | Taster (BOOT, RESET, Bedientaster) | noch nicht benutzt: scharf geschaltet wurde über das Programm, das Aufspielen gelang ohne Tastendruck |
 | LEDs | Die grüne Lade-LED (D2) und die grüne LED „scharf" (D3) leuchten. Die rote LED D4 leuchtet nur, wenn der Wandler nicht antwortet, und ist deshalb nicht bestätigt; die rote Lade-LED D1 lässt sich ohne Akku nicht prüfen |
 | 8-MHz-Takt | nicht am Oszilloskop gemessen |
-| Firmware | 2026-11-28.3 war die des Messtags und ist auf Platine 2. Auf Platine 1 ist seit dem 16.12.2026 der Versuchsstand `2026-12-16-versatz`; er enthält die Auslösung der Fassung 2026-12-04. Selbsttest, `perf` und Probeaufnahmen bei allen drei Abtastraten sind damit in Ordnung, ausgelöst über den Piezokanal. Die Auslösung über den Streifen ist weiter ungeprüft. Seit dem 19.12.2026 trägt Platine 1 die Fassung `2026-12-19-versatz` mit dem langsameren SPI-Takt und 16-Bit-Worten bei 62,5 kSPS; Selbsttest, `perf` und 570 Probeaufnahmen bei allen drei Raten sind damit in Ordnung (siehe „Ursache des Rauschens an Kanal 1") |
+| Firmware | 2026-11-28.3 war die des Messtags und ist auf Platine 2. Auf Platine 1 ist seit dem 16.12.2026 der Versuchsstand `2026-12-16-versatz`; er enthält die Auslösung der Fassung 2026-12-04. Selbsttest, `perf` und Probeaufnahmen bei allen drei Abtastraten sind damit in Ordnung, ausgelöst über den Piezokanal. Die Auslösung über den Streifen ist weiter ungeprüft. Seit dem 19.12.2026 trägt Platine 1 die Fassung `2026-12-19.3-versatz` mit dem langsameren SPI-Takt und 16-Bit-Worten bei 62,5 kSPS; Selbsttest, `perf` und 570 Probeaufnahmen bei allen drei Raten sind damit in Ordnung (siehe „Ursache des Rauschens an Kanal 1") |
 | Versetzte Kanäle (`versatz`) | Versatz im Wandler an Platine 1 gemessen, mit Messstreifen noch nicht erprobt: [VERSETZTE-KANAELE.md](VERSETZTE-KANAELE.md) |
 
 ## Offene Punkte und Risiken

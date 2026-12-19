@@ -267,14 +267,15 @@ static void frame(const uint8_t *tx, uint8_t *rx) {
 // zusaetzlich zur Uebertragung; damit waren 62,5 kSPS (16 us je Abtastung) nicht zu halten. Voraussetzung: der
 // Treiber hat vorher mindestens einen Rahmen uebertragen (stellt Takt, Modus und CS ein; die Bitzahl haelt
 // setWordBytes() nach) und der Bus gehoert diesem Task. BYTES ist die Rahmenlaenge als Konstante: so bleiben die
-// Schleifen ueber die Register fest und eingebettet.
+// Schleifen ueber die Register fest und eingebettet. rx ist auf Worte ausgerichtet und fasst (BYTES + 3) / 4 Worte:
+// die Register landen ohne Umweg darin, in der Reihenfolge der Bytes auf der Leitung.
 // Ablauf wie im Treiber (hal/spi_ll.h): Merker loeschen, Sendedaten schreiben, Einstellungen uebernehmen, starten.
 #ifndef SPI_FAST
 #define SPI_FAST 1
 #endif
 // Was der Aufnahme-Task je Abtastung aufruft, wird in ihn eingebettet und liegt so mit ihm im internen Speicher
 #define HOT static inline __attribute__((always_inline))
-template <int BYTES> HOT void frameFast(uint8_t *rx, uint32_t word0, uint32_t word1) {
+template <int BYTES> HOT void frameFast(uint32_t *rx, uint32_t word0, uint32_t word1) {
   spi_dev_t *hw = &GPSPI2;
   hw->dma_int_clr.trans_done = 1;
   hw->data_buf[0] = word0;                        // immer alles schreiben: die Empfangsdaten ueberschreiben den Puffer
@@ -284,9 +285,7 @@ template <int BYTES> HOT void frameFast(uint8_t *rx, uint32_t word0, uint32_t wo
   while (hw->cmd.update) { }
   hw->cmd.usr = 1;
   while (!hw->dma_int_raw.trans_done) { }
-  uint32_t w[(BYTES + 3) / 4];
-  for (int i = 0; i < (BYTES + 3) / 4; i++) w[i] = hw->data_buf[i];
-  memcpy(rx, w, BYTES);
+  for (int i = 0; i < (BYTES + 3) / 4; i++) rx[i] = hw->data_buf[i];
 }
 
 // Schreibbefehl fuer ein Register an den Anfang eines Rahmens setzen: Befehl im ersten Wort, Wert im zweiten
@@ -331,16 +330,22 @@ static inline void putWreg(uint8_t *tx, uint16_t addr, uint16_t value) {
   if (readReg(REG_MODE) != mode) regFault = true;
 }
 
-// Den Rahmen einer Abtastung abholen; cmd: die ersten 8 Byte der Sendedaten, sonst Nullen
-HOT void fetchFrame(uint8_t *rx, const uint32_t cmd[2]) {
+// Empfangspuffer eines Rahmens: auf Worte ausgerichtet (siehe frameFast), gelesen wird er byteweise
+struct FrameBuf {
+  uint32_t w[(FRAME_BYTES + 3) / 4];
+  uint8_t *bytes() { return (uint8_t *)w; }
+};
+
+// Den Rahmen einer Abtastung abholen; cmd: die ersten 8 Byte der Sendedaten, sonst Nullen; wide: 24-Bit-Worte
+HOT void fetchFrame(FrameBuf &rx, const uint32_t cmd[2], bool wide) {
   if (SPI_FAST) {
-    if (wordBytes == 3) frameFast<FRAME_BYTES>(rx, cmd[0], cmd[1]);
-    else frameFast<WORDS * 2>(rx, cmd[0], cmd[1]);
+    if (wide) frameFast<FRAME_BYTES>(rx.w, cmd[0], cmd[1]);
+    else frameFast<WORDS * 2>(rx.w, cmd[0], cmd[1]);
     return;
   }
   uint8_t tx[FRAME_BYTES] = {0};
   memcpy(tx, cmd, 8);
-  frame(tx, rx);
+  frame(tx, rx.bytes());
 }
 static const uint32_t NO_CMD[2] = {0, 0};
 
@@ -350,6 +355,21 @@ static inline int32_t word24(const uint8_t *p) {
 // 16-Bit-Wort auf den Massstab der 24-Bit-Werte gebracht (x 256): Schwellen, lsb_uV() und Ausgabe gelten unveraendert
 static inline int32_t word16(const uint8_t *p) {
   return ((int32_t)((uint32_t)p[0] << 24 | (uint32_t)p[1] << 16)) >> 8;
+}
+
+// Aufbau eines Rahmens bei WB Byte je Wort: Statuswort, vier Werte, Pruefwort. Liest die vier Werte und prueft den
+// Rahmen: Pruefsumme ueber alles vor dem Pruefwort; Statuswort 01xxh (24-Bit-Worte) oder 00xxh (16-Bit-Worte), also
+// kein Neustart und kein Fehlerbit. allNew verlangt dazu die Bits 3:0 des Statusworts (der Kanal hat einen neuen
+// Wert): Bei versetzten Kanaelen fehlt eines davon, wenn der ESP32 eine Abtastung zu spaet abgeholt hat (gemessen
+// 16.12.2026 bei 62,5 kSPS: ab etwa 16 us); der Wert dieses Kanals gehoert dann nicht an seine Stelle. Danach laufen
+// die Kanaele von selbst wieder richtig. Ohne Versatz standen dabei immer alle vier Bits, dort sagt die Pruefung nichts.
+enum FrameCheck : uint8_t { FRAME_OK, FRAME_CRC, FRAME_STATUS };
+template <int WB> HOT FrameCheck decodeFrame(const uint8_t *rx, int32_t ch[4], bool allNew) {
+  for (int i = 0; i < 4; i++) ch[i] = WB == 3 ? word24(rx + WB * (i + 1)) : word16(rx + WB * (i + 1));
+  const int n = (WORDS - 1) * WB;
+  if (crc16(rx, n) != (uint16_t)(rx[n] << 8 | rx[n + 1])) return FRAME_CRC;
+  if (rx[0] != (WB == 3 ? 0x01 : 0x00) || (allNew && (rx[1] & 0x0F) != 0x0F)) return FRAME_STATUS;
+  return FRAME_OK;
 }
 
 // ---- Quelle der Abtastungen: der Wandler oder (Zeittest) selbst erzeugte Impulse ----
@@ -383,7 +403,7 @@ static uint32_t edgesTotal() {
 
 static void sourceGain() { }
 
-HOT void sourceFrame(uint8_t *rx) { fetchFrame(rx, NO_CMD); }
+HOT void sourceFrame(FrameBuf &rx, bool wide) { fetchFrame(rx, NO_CMD, wide); }
 
 static void sourceRate() {
   setWordBytes(wordBytesFor(osr));
@@ -433,14 +453,14 @@ static uint16_t chCfg(int ch, int mux) { return (uint16_t)((phaseTicks(ch, versa
 // Eingang, je Abtastung den naechsten. Der Rahmen ist so lang wie jeder andere: ein laengerer, der alle vier Kanaele
 // auf einmal umschaltet, dauert 24 us und bringt bei 62,5 kSPS selbst die Reihenfolge durcheinander, die gemessen
 // werden soll. Die Antwort darauf steht im naechsten Rahmen an Stelle des Statusworts.
-HOT void sourceFrame(uint8_t *rx) {
+HOT void sourceFrame(FrameBuf &rx, bool wide) {
   static int ch = 0;
   int mux = muxReq;
-  if (mux < 0) { fetchFrame(rx, NO_CMD); return; }
+  if (mux < 0) { fetchFrame(rx, NO_CMD, wide); return; }
   uint32_t cmd[2] = {0, 0};
   putWreg((uint8_t *)cmd, REG_CH0_CFG + 5 * ch, chCfg(ch, mux));
   portDISABLE_INTERRUPTS();                       // sonst verschiebt eine Unterbrechung den Zeitpunkt in muxDone um bis zu einige us
-  fetchFrame(rx, cmd);
+  fetchFrame(rx, cmd, wide);
   muxDone[ch] = esp_cpu_get_cycle_count();
   portENABLE_INTERRUPTS();
   if (++ch == 4) { ch = 0; muxReq = -1; }
@@ -497,7 +517,9 @@ static inline bool sourceWait(uint32_t &backlog) {
 // je nach Lage des Codes im Flash, in bis zu 8 von 200 Aufnahmen eine Abtastung zu spaet; aus dem internen Speicher in
 // keiner von 500 (gemessen 16.12.2026).
 static void IRAM_ATTR acqTask(void *) {
-  uint8_t tx[FRAME_BYTES] = {0}, rx[FRAME_BYTES];
+  uint8_t tx[FRAME_BYTES] = {0};
+  FrameBuf buf;
+  uint8_t *const rx = buf.bytes();
   spi_device_acquire_bus(adc, portMAX_DELAY);
   frame(tx, rx);                                  // der Treiber stellt die SPI-Hardware fuer frameFast() ein
   int64_t last = esp_timer_get_time();
@@ -530,17 +552,17 @@ static void IRAM_ATTR acqTask(void *) {
     if (statResetReq) { statsZero(); statResetReq = false; }
     uint32_t backlog = 0;
     if (!sourceWait(backlog)) { settle = SETTLE; continue; }   // keine Abtastung: oben weiter die Wuensche bedienen
+    const bool wide = wordBytes == 3;             // einmal je Durchlauf: Laenge und Aufbau des Rahmens
     uint32_t c0 = esp_cpu_get_cycle_count();
-    sourceFrame(rx);
+    sourceFrame(buf, wide);
     uint32_t c1 = esp_cpu_get_cycle_count();
     if (dbgReq == 1) { memcpy(dbgBuf[dbgN], rx, FRAME_BYTES); dbgN = dbgN + 1; if (dbgN >= DBG_FRAMES) dbgReq = 0; }
     int64_t now = esp_timer_get_time();
     uint32_t gap = (uint32_t)(now - last);
     last = now;
     Sample s;
-    bool wide = wordBytes == 3;
-    if (wide) for (int i = 0; i < 4; i++) s.ch[i] = word24(rx + 3 * (i + 1));
-    else for (int i = 0; i < 4; i++) s.ch[i] = word16(rx + 2 * (i + 1));
+    bool allNew = versatz != 1;
+    FrameCheck check = wide ? decodeFrame<3>(rx, s.ch, allNew) : decodeFrame<2>(rx, s.ch, allNew);
     uint32_t w = wr;
     ring[w & (RING - 1)] = s;
     wr = w + 1;
@@ -553,7 +575,7 @@ static void IRAM_ATTR acqTask(void *) {
       // Beim Umstellen von Rate oder Versatz kann in einem Kanal ein Wert mehr aufgelaufen sein als in den anderen.
       // Er bliebe im Zwischenspeicher des Wandlers liegen (zwei Werte je Kanal, Datenblatt 8.5.1.9.1) und der Kanal
       // waere von da an um eine ganze Periode verschoben. Zwei zusaetzliche Rahmen leeren den Speicher.
-      if (settle == SETTLE / 2) { fetchFrame(rx, NO_CMD); fetchFrame(rx, NO_CMD); }
+      if (settle == SETTLE / 2) { fetchFrame(buf, NO_CMD, wide); fetchFrame(buf, NO_CMD, wide); }
       blAcc0 = (int64_t)s.ch[0] << 11;
       blAcc3 = (int64_t)s.ch[3] << 11;
       overB = overP = 0;
@@ -571,17 +593,9 @@ static void IRAM_ATTR acqTask(void *) {
     }
     if (backlog > statBacklogMax) statBacklogMax = backlog;
     if (backlog >= 2) statLost = statLost + 1;    // der Wandler puffert nur zwei Abtastungen (Datenblatt 8.5)
-    // Rahmen pruefen: Pruefsumme ueber Status + 4 Kanaele; Statuswort 01xxh (24-Bit-Worte) oder 00xxh (16-Bit-Worte):
-    // kein Neustart, kein Fehlerbit
-    bool bad = true;
-    if (wide ? crc16(rx, 15) != (uint16_t)(rx[15] << 8 | rx[16]) : crc16(rx, 10) != (uint16_t)(rx[10] << 8 | rx[11])) statCrc = statCrc + 1;
-    // Bits 3:0 des Statusworts: der Kanal hat einen neuen Wert. Bei versetzten Kanaelen fehlt eines davon, wenn der ESP32
-    // eine Abtastung zu spaet abgeholt hat (gemessen 16.12.2026 bei 62,5 kSPS: ab etwa 16 us); der Wert dieses Kanals
-    // gehoert dann nicht an seine Stelle. Danach laufen die Kanaele von selbst wieder richtig. Ohne Versatz standen
-    // dabei immer alle vier Bits, dort sagt die Pruefung nichts.
-    else if (rx[0] != (wide ? 0x01 : 0x00) || (versatz != 1 && (rx[1] & 0x0F) != 0x0F)) statStatus = statStatus + 1;
-    else bad = false;
-    if (bad) { armBad++; lastBadAt = w; anyBad = true; }
+    if (check == FRAME_CRC) statCrc = statCrc + 1;
+    else if (check == FRAME_STATUS) statStatus = statStatus + 1;
+    if (check != FRAME_OK) { armBad++; lastBadAt = w; anyBad = true; }
 
     // Dehnung des Streifens hebt seinen Widerstand, SIG+ sinkt: Kanal 0 laeuft bei Druck immer ins Negative
     // (Schaltung, nicht Anschluss: der Streifen hat keine Polung). Nur diese Richtung loest aus.
@@ -694,7 +708,7 @@ static double piezo_mV(double counts) { return counts * lsb_uV(gainPiezo) * 1e-3
 // Stand der Firmware und Kennung der Platine (P + die letzten drei Bytes der MAC-Adresse des ESP32). Beides steht in
 // der Statuszeile und in der Kopfzeile jeder Aufnahme, damit sich spaeter nachvollziehen laesst, womit gemessen wurde.
 // Das P haelt die Kennung fuer lesende Programme ein Text, auch wenn sie nur aus Ziffern besteht.
-#define FW_VERSION "2026-12-19.2-versatz"
+#define FW_VERSION "2026-12-19.3-versatz"
 static const char *boardId() {
   static char id[8];
   if (!id[0]) {
