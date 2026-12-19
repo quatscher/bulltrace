@@ -88,6 +88,8 @@ Der Taster „START" auf der Platine schaltet ebenfalls scharf; die Aufnahme lan
     `waffe` (alle Maße und Einstellungen der Auswertung), `geraet` (Auslöseschwellen, Kennung der Platine, Stand
     der Firmware) und `pruefung` (letzter Selbsttest und Kalibriersprung vor dem Schuss). Die Kopfzeile des Geräts
     nennt Platine und Firmware ebenfalls (`id=`, `fw=`), sobald die Firmware vom 28.11.2026 aufgespielt ist.
+    Ab der Firmware vom 19.12.2026 steht dort auch `wortbreite=`: Bei 62,5 kSPS sendet der Wandler 16-Bit-Worte, die
+    Werte von Kanal 1 und 2 liegen dann in Stufen von 1,14 µV.
     Zeilen mit `#` sind Kommentare.
     Spalten: `t_us,kanal1_uV,kanal2_uV,bruecke_V,piezo_mV` (Rohwerte, Ruhepegel nicht abgezogen).
   - `sitzung.csv`: eine Zeile je Schuss mit den Kennwerten.
