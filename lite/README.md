@@ -2,11 +2,14 @@
 
 Zweck: mit möglichst wenig Elektronik echte Druckkurven am Lauf aufnehmen (Patronenlager und Mündung gleichzeitig)
 und dabei klären, ob dieser einfache Aufbau für den Abgleich mit der Ballistik-Simulation genügt.
-Stand 15.12.2026 (Platine r2 mit Versuchseingang für eine Piezofolie): zwei bestückte Platinen von JLCPCB sind seit
+Stand 19.12.2026 (Platine r2 mit Versuchseingang für eine Piezofolie): zwei bestückte Platinen von JLCPCB sind seit
 dem 27.11.2026 da. Beide sind am USB in Betrieb genommen: Rechner, Wandler, Takt und die Aufnahmekette arbeiten
 (siehe „Erste Inbetriebnahme"). Am ersten Messtag (4.12.2026) hat Platine 2 mit einem Messstreifen an Kanal 1 am
-Lauf 25 Schüsse .223 Rem. aufgezeichnet, versorgt nur über USB. **Noch nicht geprüft: der Kalibriersprung mit
-Streifen, Kanal 2 und der Piezo-Eingang mit Sensor, Akkubetrieb und Laden, die Taster, die Firmware 2026-12-04.**
+Lauf 25 Schüsse .223 Rem. aufgezeichnet, versorgt nur über USB. Die Ursache des Rauschens an Kanal 1 ist seit dem
+18.12.2026 bekannt: der SPI-Takt der Firmware. Die Fassung 2026-12-19.3-versatz liest langsamer aus und ist an
+Platine 1 am Schreibtisch geprüft (siehe „Ursache des Rauschens an Kanal 1"). **Noch nicht geprüft: Kanal 2 und der
+Kalibriersprung mit einem Streifen am Lauf, der Piezo-Eingang mit Sensor, Akkubetrieb und Laden, die Taster, die
+geänderte Auslösung über den Streifen.**
 Die ganze Liste steht unter „Was geprüft ist und was nicht".
 
 Quelle der Wahrheit: `gen/design_lite.py`, `gen/design_lite_adc.py`. Erzeugen und prüfen:
@@ -421,15 +424,15 @@ nachgebildet, es lief nicht die Firmware selbst):
 Commit zur Fassung 2026-12-04. Nach dem Aufspielen: `selftest` und `perf` bei allen drei Abtastraten, dann
 Probeaufnahmen.
 
-## Was geprüft ist und was nicht (Stand 15.12.2026)
+## Was geprüft ist und was nicht (Stand 19.12.2026)
 
 | Gegenstand | Stand |
 |---|---|
 | Rechner, Wandler, Takt, Aufnahmekette bei 15,6, 31,25 und 62,5 kSPS | an beiden Platinen am Schreibtisch geprüft (27. und 28.11.2026) |
 | Kanal 1 mit Messstreifen am Lauf | am ersten Messtag mit Platine 2 benutzt: 33 Aufnahmen in gut anderthalb Stunden, davon 25 Schüsse, keine mit verlorenen oder verspäteten Abtastungen. Brückenspannung 1,845 V (gerechnet 1,85 V), Ruhepegel −4,61 bis −4,71 mV (Messbereich ±37,5 mV) |
 | Rauschen von Kanal 1 mit Streifen | 11,9 µV statt der 3,4 µV des Datenblatts. Nachtrag 18.12.2026: Ursache ist der SPI-Takt von 20 MHz; mit 11,4 MHz am Schreibtisch 3,7 µV (siehe „Ursache des Rauschens an Kanal 1") |
-| Kalibriersprung | mit angeschlossenem Streifen noch nie ausgeführt |
-| Kanal 2 | noch nie mit einem Streifen benutzt |
+| Kalibriersprung | am 18. und 19.12.2026 mit einem losen Streifen an J3 am Schreibtisch ausgeführt: 0,3 % neben dem Sollwert. Mit einem Streifen am Lauf noch nie |
+| Kanal 2 | am Lauf noch nie benutzt. Am Schreibtisch am 18.12.2026 mit einem losen Streifen gemessen: 4,7 µV bei 31,25 kSPS, noch mit dem SPI-Takt von 20 MHz; mit dem neuen Takt nicht gemessen |
 | Piezo-Eingang | noch nie mit einer Folie benutzt; ohne Folie liegen Ruhepegel und Rauschen wie erwartet |
 | Versorgung | bisher nur über USB, auch am Messtag (4,15 bis 4,19 V). Ein Akku war noch nie angeschlossen: Akkubetrieb, Laden und Verpolschutz sind ungeprüft |
 | Taster (BOOT, RESET, Bedientaster) | noch nicht benutzt: scharf geschaltet wurde über das Programm, das Aufspielen gelang ohne Tastendruck |

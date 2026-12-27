@@ -50,9 +50,12 @@ Am 4.12.2026 hat BullTrace Lite 25 Schüsse aus einer .223 Rem. aufgezeichnet. D
 
 Beide Diagramme zeigen die Messungen dieses Artikels und sind englisch beschriftet. Der Artikel zeichnet die
 geglätteten Kurven aller sieben Serien; das linke Diagramm hier zeigt drei Serien mit langen Patronen und dazu die
-einzelnen Abtastwerte hinter den Linien. Die Punkte streuen um die Linien, weil die Messkette rauscht (rund 12 µV je
-Abtastung, hier etwa 130 bar; mehr als erwartet, Ursache offen, siehe [lite/README.md](lite/README.md)) und weil sich
-die Schüsse einer Serie unterscheiden. Der Ring steht über dem Scheitel der kräftigen Linie, weil das Glätten die
+einzelnen Abtastwerte hinter den Linien. Die Punkte streuen um die Linien, weil die Messkette an diesem Tag rauschte
+(rund 12 µV je Abtastung, hier etwa 130 bar) und weil sich die Schüsse einer Serie unterscheiden. Das war mehr
+Rauschen als erwartet. Am Schreibtisch hat sich als Ursache der SPI-Takt gezeigt, mit dem die Firmware den Wandler
+auslas; mit der Firmware, die jetzt im Repo liegt, zeigt die Platine dort 3,7 µV (siehe
+[lite/README.md](lite/README.md)). Ein Messtag mit dieser Firmware steht noch aus.
+Der Ring steht über dem Scheitel der kräftigen Linie, weil das Glätten die
 Kuppe einer Kurve abflacht, hier um 3 bis 4 %. Die Spitze eines Schusses wird deshalb nicht von der geglätteten Kurve
 abgelesen: Sie ist der Scheitel einer Ausgleichskurve durch die ungeglätteten Werte um die Spitze (siehe „Wie die
 Spitze gelesen wird" in [stand/README.md](stand/README.md)). Der höchste Einzelwert läge wegen des Rauschens zu hoch.
@@ -63,13 +66,15 @@ Die Ladungen gehören zu diesem einen Gewehr an diesem einen Tag und sind keine 
 | Teil | Ordner | Stand |
 |---|---|---|
 | **Platine:** BullTrace Lite r2 (ADS131M04 + ESP32-S3, zwei Kanäle, Versuchseingang für eine Piezofolie) | `lite/` | Gebaut (zwei bestückte Platinen von JLCPCB, geliefert am 27.11.2026) und in Betrieb genommen. Am ersten Messtag am 4.12.2026 benutzt, siehe [Erster Messtag](#erster-messtag); dort trug nur Kanal 1 einen Messstreifen, Kanal 2 und der Piezo-Eingang waren nicht angeschlossen. Versorgt wurde die Platine bisher nur über USB; ein Akku war noch nie angeschlossen. |
-| **Firmware** | `firmware/lite/` | Am Messtag wurde mit dem Stand 2026-11-28.3 gemessen. Im Repo liegt der Stand 2026-12-04 (Auslösung nach dem Messtag geändert): übersetzt, aber noch nicht am Gerät geprüft. |
+| **Firmware** | `firmware/lite/` | Am Messtag wurde mit dem Stand 2026-11-28.3 gemessen. Im Repo liegt der Stand 2026-12-19.3-versatz: Er liest den Wandler mit einem langsameren SPI-Takt aus (Rauschen von Kanal 1 am Schreibtisch 3,7 statt 8,9 µV bei 31,25 kSPS, 6 statt 22 µV bei 62,5 kSPS), enthält die nach dem Messtag geänderte Auslösung und kann Kanal 1 und 2 versetzt am selben Streifen abtasten (ein Versuch, siehe [lite/VERSETZTE-KANAELE.md](lite/VERSETZTE-KANAELE.md)). An einer Platine am Schreibtisch mit 570 Probeaufnahmen geprüft; an einem Messtag noch nicht benutzt. |
 | **Standprogramm:** BullTrace Stand | `stand/` | Am ersten Messtag benutzt (33 Aufnahmen in einer Sitzung). Ladung und Geschwindigkeit wurden dabei nicht eingetragen; der Druck in bar ist nachträglich gerechnet. |
 
 Die Unterlagen in `lite/` und `stand/` sind am 15.12.2026 auf den Stand nach dem ersten Messtag gebracht worden;
+am 19.12.2026 kam der Befund zum Rauschen dazu.
 [lite/README.md](lite/README.md) führt unter „Was geprüft ist und was nicht" auf, was am Gerät geprüft ist. Noch
-nicht geprüft sind der Kalibriersprung mit Messstreifen, Kanal 2 und der Piezo-Eingang mit Sensor, Akkubetrieb und
-Laden, die Taster und die Firmware 2026-12-04.
+nicht geprüft sind Kanal 2 und der Kalibriersprung mit einem Streifen am Lauf, der Piezo-Eingang mit Sensor,
+Akkubetrieb und Laden, die Taster, die nach dem Messtag geänderte Auslösung über den Streifen und die versetzten
+Kanäle mit Streifen.
 
 ### Der frühere große Entwurf
 

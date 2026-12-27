@@ -49,8 +49,11 @@ On 4 December 2026 BullTrace Lite recorded 25 shots from a .223 Rem. The write-u
 
 Both charts show the measurements of that article. The article draws the smoothed traces of all seven strings; the
 left chart here shows three strings with long cartridges and adds the single samples behind the lines. The dots
-scatter around the lines because the measuring chain is noisy (about 12 µV per sample, here roughly 130 bar; more than
-expected, cause open, see [lite/README.md](lite/README.md)) and because the shots of a string differ. The ring sits
+scatter around the lines because the measuring chain was noisy that day (about 12 µV per sample, here roughly
+130 bar) and because the shots of a string differ. That was more noise than expected. On the bench the cause turned
+out to be the SPI clock with which the firmware read the converter; with the firmware now in the repository the
+board shows 3.7 µV there (see [lite/README.md](lite/README.md)). A range day with that firmware is still to come.
+The ring sits
 above the top of the bold line because smoothing flattens the top of a trace, here by 3 to 4 %. The peak of a shot
 is therefore not taken from the smoothed trace: it is the top of a curve fitted to the unsmoothed samples around the
 peak (see "Wie die Spitze gelesen wird" in [stand/README.md](stand/README.md)). The highest single sample would be
@@ -62,13 +65,15 @@ recommendation.
 | Part | Folder | Status |
 |---|---|---|
 | **Board:** BullTrace Lite r2 (ADS131M04 + ESP32-S3, two channels, experimental input for a piezo film) | `lite/` | Built (two assembled boards from JLCPCB, delivered on 27 November 2026) and brought up. Used on the first range day on 4 December 2026, see [First range day](#first-range-day); only channel 1 carried a gauge there, channel 2 and the piezo input were not connected. So far the board has been powered from USB only; a battery has never been connected. |
-| **Firmware** | `firmware/lite/` | The range day was measured with version 2026-11-28.3. The version in the repository is 2026-12-04 (trigger changed after the range day): it compiles but has not yet been tested on the device. |
+| **Firmware** | `firmware/lite/` | The range day was measured with version 2026-11-28.3. The version in the repository is 2026-12-19.3-versatz: it reads the converter with a slower SPI clock (noise on channel 1 on the bench 3.7 instead of 8.9 µV at 31.25 kSPS, 6 instead of 22 µV at 62.5 kSPS), contains the trigger changed after the range day, and can sample channels 1 and 2 out of phase on one gauge (an experiment, see [lite/VERSETZTE-KANAELE.md](lite/VERSETZTE-KANAELE.md)). Tested on one board on the bench with 570 trial captures; not yet used on a range day. |
 | **Range program:** BullTrace Stand | `stand/` | Used on the first range day (33 captures in one session). Load and velocity were not entered there; the pressure in bar was calculated afterwards. |
 
 The documents in `lite/` and `stand/` were brought up to the state after the first range day on 15 December 2026;
+the noise finding was added on 19 December 2026.
 [lite/README.md](lite/README.md) lists under "Was geprüft ist und was nicht" (what has been tested and what has
-not) what has been tested on the device. Not yet tested: the calibration step with a gauge, channel 2 and the piezo
-input with a sensor, battery operation and charging, the buttons and firmware 2026-12-04.
+not) what has been tested on the device. Not yet tested: channel 2 and the calibration step with a gauge on a
+barrel, the piezo input with a sensor, battery operation and charging, the buttons, the trigger from the gauge as
+changed after the range day, and the out-of-phase channels with a gauge.
 
 ### The earlier full design
 

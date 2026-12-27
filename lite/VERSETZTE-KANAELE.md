@@ -71,8 +71,7 @@ liegen.
 Reihenfolge:
 
 1. Am Schreibtisch, ohne Umbau: 350 Ω an J3 und 350 Ω an J4 (jeweils Pin 1–2), dann `versatztest cal`. Das misst den
-   Versatz über die ganze Messkette samt Eingangsfiltern. Derselbe Aufbau beantwortet die offene Frage nach dem
-   Rauschen von Kanal 1 (siehe [README.md](README.md)).
+   Versatz über die ganze Messkette samt Eingangsfiltern.
 2. Umbau A, 350 Ω an das verbundene Kabel, `versatz 2`, `selftest`, `versatztest cal`.
 3. Streifen anschließen und eine Probeaufnahme machen.
 
@@ -90,7 +89,7 @@ Abholen immer ein vollständiges Paar bereit.
 
 ## Vier Kanäle: Vorgaben für eine nächste Platine
 
-Nichts davon ist entschieden oder gezeichnet.
+Nichts davon ist entschieden.
 
 - **Alle vier Eingänge an dieselbe Brücke, so gleich wie möglich:** dieselben Filterbauteile, dieselbe Anordnung,
   dieselben Lagen, vom gemeinsamen Punkt an der Brücke sternförmig zum Wandler. Je Kanal P und N eng nebeneinander.
